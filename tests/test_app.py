@@ -28,7 +28,8 @@ def test_languages_dict_structure():
         "no_account_yet", "login_failed", "username", "password", "account_created", "user_exists",
         "missing_credentials", "error_prefix", "login", "account_prefix",
         "change_password", "new_password", "confirm_password", "passwords_not_matching",
-        "password_changed", "delete_account", "delete_account_warning", "account_deleted"
+        "password_changed", "delete_account", "delete_account_warning", "account_deleted",
+        "confirm", "cancel"
     ]
     for lang, translations in LANGUAGES.items():
         assert lang in ["English", "Français", "Español"]

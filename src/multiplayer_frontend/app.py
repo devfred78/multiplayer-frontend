@@ -51,6 +51,8 @@ LANGUAGES = {
         "delete_account": "Delete Account",
         "delete_account_warning": "Are you sure you want to delete your account? This action is permanent.",
         "account_deleted": "Account deleted successfully",
+        "confirm": "Confirm",
+        "cancel": "Cancel",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -99,6 +101,8 @@ LANGUAGES = {
         "delete_account": "Supprimer le compte",
         "delete_account_warning": "Êtes-vous sûr de vouloir supprimer votre compte ? Cette action est définitive.",
         "account_deleted": "Compte supprimé avec succès",
+        "confirm": "Confirmer",
+        "cancel": "Annuler",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -147,6 +151,8 @@ LANGUAGES = {
         "delete_account": "Eliminar cuenta",
         "delete_account_warning": "¿Estás seguro de que deseas eliminar tu cuenta? Esta acción es permanente.",
         "account_deleted": "Cuenta eliminada con éxito",
+        "confirm": "Confirmar",
+        "cancel": "Cancelar",
     }
 }
 
@@ -250,37 +256,54 @@ def main():
                     
                     # Account deletion section
                     st.subheader(t["delete_account"])
-                    st.warning(t["delete_account_warning"])
-                    if st.button(t["delete_account"], key="delete_acc_btn", type="primary"):
-                        try:
-                            admin_client = multiplayer.ServerAdmin(
-                                host=server_host,
-                                port=server_port,
-                                auth_user=client.auth_user,
-                                auth_password=client.auth_password
-                            )
-                            admin_client.remove_persistent_player(client.auth_user)
-                            st.success(t["account_deleted"])
-                            
-                            # Logout from account after deletion
-                            if isinstance(client, multiplayer.ServerAdmin):
-                                new_client = multiplayer.ServerAdmin(
-                                    host=server_host,
-                                    port=server_port,
-                                    admin_password=st.session_state.admin_password
-                                )
-                            else:
-                                new_client = multiplayer.GameClient(
-                                    host=server_host,
-                                    port=server_port,
-                                    password=server_pass
-                                )
-                            st.session_state.client = new_client
-                            st.session_state.auth_user = ""
-                            st.session_state.auth_pass = ""
+                    
+                    if "confirm_delete" not in st.session_state:
+                        st.session_state.confirm_delete = False
+                        
+                    if not st.session_state.confirm_delete:
+                        if st.button(t["delete_account"], key="delete_acc_btn", type="primary"):
+                            st.session_state.confirm_delete = True
                             st.rerun()
-                        except Exception as e:
-                            st.error(f"{t['error_prefix']}: {e}")
+                    else:
+                        st.warning(t["delete_account_warning"])
+                        c1, c2 = st.columns(2)
+                        with c1:
+                            if st.button(t["confirm"], key="confirm_del_btn", type="primary"):
+                                try:
+                                    admin_client = multiplayer.ServerAdmin(
+                                        host=server_host,
+                                        port=server_port,
+                                        auth_user=client.auth_user,
+                                        auth_password=client.auth_password
+                                    )
+                                    admin_client.remove_persistent_player(client.auth_user)
+                                    st.success(t["account_deleted"])
+                                    
+                                    # Logout from account after deletion
+                                    if isinstance(client, multiplayer.ServerAdmin):
+                                        new_client = multiplayer.ServerAdmin(
+                                            host=server_host,
+                                            port=server_port,
+                                            admin_password=st.session_state.admin_password
+                                        )
+                                    else:
+                                        new_client = multiplayer.GameClient(
+                                            host=server_host,
+                                            port=server_port,
+                                            password=server_pass
+                                        )
+                                    st.session_state.client = new_client
+                                    st.session_state.auth_user = ""
+                                    st.session_state.auth_pass = ""
+                                    st.session_state.confirm_delete = False
+                                    st.rerun()
+                                except Exception as e:
+                                    st.error(f"{t['error_prefix']}: {e}")
+                                    st.session_state.confirm_delete = False
+                        with c2:
+                            if st.button(t["cancel"], key="cancel_del_btn"):
+                                st.session_state.confirm_delete = False
+                                st.rerun()
 
                     st.divider()
 
@@ -459,6 +482,6 @@ def main():
         else:
             st.write(t["connect_to_see"])
 
+
 if __name__ == "__main__":
     main()
-                   
