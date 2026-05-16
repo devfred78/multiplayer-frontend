@@ -14,9 +14,6 @@ LANGUAGES = {
         "server_password": "Server Password",
         "connect": "Connect",
         "disconnect": "Disconnect",
-        "role": "Role",
-        "player": "Player",
-        "admin": "Administrator",
         "admin_password": "Admin Password",
         "login_section": "Login to account",
         "auth_user": "Account Username",
@@ -64,9 +61,6 @@ LANGUAGES = {
         "server_password": "Mot de passe serveur",
         "connect": "Se connecter",
         "disconnect": "Se déconnecter",
-        "role": "Rôle",
-        "player": "Joueur",
-        "admin": "Administrateur",
         "admin_password": "Mot de passe Admin",
         "login_section": "Connexion au compte",
         "auth_user": "Nom d'utilisateur compte",
@@ -114,9 +108,6 @@ LANGUAGES = {
         "server_password": "Contraseña del servidor",
         "connect": "Conectar",
         "disconnect": "Desconectar",
-        "role": "Rol",
-        "player": "Jugador",
-        "admin": "Administrador",
         "admin_password": "Contraseña Admin",
         "login_section": "Iniciar sesión",
         "auth_user": "Usuario de la cuenta",
@@ -205,8 +196,6 @@ def main():
         server_host = st.text_input(t["host"], default_host)
         server_port = st.number_input(t["port"], value=default_port)
         server_pass = st.text_input(t["server_password"], value=default_pass, type="password")
-        
-        role = st.radio(t["role"], [t["player"], t["admin"]])
 
     top_col1, top_col2 = st.columns([3, 1])
     with top_col1:
@@ -341,7 +330,10 @@ def main():
                             else:
                                 try:
                                     # Create the new client with credentials
-                                    if role == t["admin"]:
+                                    # We try with GameClient first, it might fail if we need ServerAdmin
+                                    # but actually ServerAdmin is for server management.
+                                    # If the user provides an admin password, we can use ServerAdmin.
+                                    if st.session_state.admin_password:
                                         new_client = multiplayer.ServerAdmin(
                                             host=server_host,
                                             port=server_port,
@@ -400,34 +392,23 @@ def main():
 
     with st.sidebar:
         if "client" in st.session_state:
-            if role == t["admin"]:
-                st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
-            else:
-                st.session_state.admin_password = ""
+            st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
 
             st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
 
         else:
             if st.button(t["connect"]):
                 try:
-                    actual_pass = st.session_state.admin_password if role == t["admin"] and st.session_state.admin_password else server_pass
-                    
-                    if role == t["admin"]:
-                        client = multiplayer.ServerAdmin(
-                            host=server_host, 
-                            port=server_port, 
-                            admin_password=actual_pass,
-                            auth_user=st.session_state.auth_user if st.session_state.auth_user else None,
-                            auth_password=st.session_state.auth_pass if st.session_state.auth_pass else None
-                        )
-                    else:
-                        client = multiplayer.GameClient(
-                            host=server_host, 
-                            port=server_port,
-                            password=actual_pass,
-                            auth_user=st.session_state.auth_user if st.session_state.auth_user else None,
-                            auth_password=st.session_state.auth_pass if st.session_state.auth_pass else None
-                        )
+                    # Initial connection is always as Player (GameClient)
+                    # unless admin password is provided? 
+                    # User said: "on se connecte systématiquement avec un rôle Joueur"
+                    client = multiplayer.GameClient(
+                        host=server_host, 
+                        port=server_port,
+                        password=server_pass,
+                        auth_user=st.session_state.auth_user if st.session_state.auth_user else None,
+                        auth_password=st.session_state.auth_pass if st.session_state.auth_pass else None
+                    )
                     st.session_state.client = client
                     st.rerun()
                 except multiplayer.AuthenticationError:
