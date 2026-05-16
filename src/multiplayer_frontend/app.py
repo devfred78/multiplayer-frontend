@@ -43,6 +43,14 @@ LANGUAGES = {
         "error_prefix": "Error",
         "login": "Login",
         "account_prefix": "Account",
+        "change_password": "Change Password",
+        "new_password": "New Password",
+        "confirm_password": "Confirm Password",
+        "passwords_not_matching": "Passwords do not match",
+        "password_changed": "Password changed successfully!",
+        "delete_account": "Delete Account",
+        "delete_account_warning": "Are you sure you want to delete your account? This action is permanent.",
+        "account_deleted": "Account deleted successfully",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -83,6 +91,14 @@ LANGUAGES = {
         "error_prefix": "Erreur",
         "login": "Se connecter",
         "account_prefix": "Compte",
+        "change_password": "Changer le mot de passe",
+        "new_password": "Nouveau mot de passe",
+        "confirm_password": "Confirmer le mot de passe",
+        "passwords_not_matching": "Les mots de passe ne correspondent pas",
+        "password_changed": "Mot de passe changé avec succès !",
+        "delete_account": "Supprimer le compte",
+        "delete_account_warning": "Êtes-vous sûr de vouloir supprimer votre compte ? Cette action est définitive.",
+        "account_deleted": "Compte supprimé avec succès",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -123,6 +139,14 @@ LANGUAGES = {
         "error_prefix": "Error",
         "login": "Iniciar sesión",
         "account_prefix": "Cuenta",
+        "change_password": "Cambiar contraseña",
+        "new_password": "Nueva contraseña",
+        "confirm_password": "Confirmar contraseña",
+        "passwords_not_matching": "Las contraseñas no coinciden",
+        "password_changed": "¡Contraseña cambiada con éxito!",
+        "delete_account": "Eliminar cuenta",
+        "delete_account_warning": "¿Estás seguro de que deseas eliminar tu cuenta? Esta acción es permanente.",
+        "account_deleted": "Cuenta eliminada con éxito",
     }
 }
 
@@ -192,6 +216,74 @@ def main():
             
             if is_logged_in:
                 with st.expander(f"{t['account_prefix']}: {client.auth_user}"):
+                    # Password change section
+                    st.subheader(t["change_password"])
+                    new_pass = st.text_input(t["new_password"], type="password", key="new_pass")
+                    confirm_pass = st.text_input(t["confirm_password"], type="password", key="confirm_pass")
+                    if st.button(t["change_password"], key="change_pass_btn"):
+                        if new_pass != confirm_pass:
+                            st.error(t["passwords_not_matching"])
+                        elif not new_pass:
+                            st.warning(t["missing_credentials"])
+                        else:
+                            try:
+                                # Standard way to update self account if authorized on server
+                                # We need a ServerAdmin instance if GameClient doesn't have update_persistent_player
+                                # but actually multiplayer.ServerAdmin inherits from GameClient and has it.
+                                # However, our current 'client' might be a GameClient.
+                                admin_client = multiplayer.ServerAdmin(
+                                    host=server_host,
+                                    port=server_port,
+                                    auth_user=client.auth_user,
+                                    auth_password=client.auth_password
+                                )
+                                admin_client.update_persistent_player(client.auth_user, password=new_pass)
+                                st.success(t["password_changed"])
+                                # Update current client password in session state
+                                client.auth_password = new_pass
+                                st.session_state.auth_pass = new_pass
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"{t['error_prefix']}: {e}")
+                    
+                    st.divider()
+                    
+                    # Account deletion section
+                    st.subheader(t["delete_account"])
+                    st.warning(t["delete_account_warning"])
+                    if st.button(t["delete_account"], key="delete_acc_btn", type="primary"):
+                        try:
+                            admin_client = multiplayer.ServerAdmin(
+                                host=server_host,
+                                port=server_port,
+                                auth_user=client.auth_user,
+                                auth_password=client.auth_password
+                            )
+                            admin_client.remove_persistent_player(client.auth_user)
+                            st.success(t["account_deleted"])
+                            
+                            # Logout from account after deletion
+                            if isinstance(client, multiplayer.ServerAdmin):
+                                new_client = multiplayer.ServerAdmin(
+                                    host=server_host,
+                                    port=server_port,
+                                    admin_password=st.session_state.admin_password
+                                )
+                            else:
+                                new_client = multiplayer.GameClient(
+                                    host=server_host,
+                                    port=server_port,
+                                    password=server_pass
+                                )
+                            st.session_state.client = new_client
+                            st.session_state.auth_user = ""
+                            st.session_state.auth_pass = ""
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"{t['error_prefix']}: {e}")
+
+                    st.divider()
+
                     if st.button(t["disconnect"], key="logout_acc_btn"):
                         # To logout from account but stay on server, we need to recreate the client without auth
                         try:
