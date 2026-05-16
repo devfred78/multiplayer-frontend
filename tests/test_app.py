@@ -12,8 +12,16 @@ def test_get_language_name_en():
     assert get_language_name("en") == "🇺🇸 English"
     assert get_language_name("en-US") == "🇺🇸 English"
 
+def test_get_language_name_it():
+    assert get_language_name("it") == "🇮🇹 Italiano"
+    assert get_language_name("it-IT") == "🇮🇹 Italiano"
+
+def test_get_language_name_de():
+    assert get_language_name("de") == "🇩🇪 Deutsch"
+    assert get_language_name("de-DE") == "🇩🇪 Deutsch"
+
 def test_get_language_name_default():
-    assert get_language_name("de") == "🇺🇸 English"
+    assert get_language_name("pt") == "🇺🇸 English"
     assert get_language_name("") == "🇺🇸 English"
     assert get_language_name(None) == "🇺🇸 English"
 
@@ -39,7 +47,7 @@ def test_languages_dict_structure():
         "players", "observers", "infinite"
     ]
     for lang, translations in LANGUAGES.items():
-        assert lang in ["🇺🇸 English", "🇫🇷 Français", "🇪🇸 Español"]
+        assert lang in ["🇺🇸 English", "🇫🇷 Français", "🇪🇸 Español", "🇮🇹 Italiano", "🇩🇪 Deutsch"]
         for key in required_keys:
             assert key in translations
             assert isinstance(translations[key], str)

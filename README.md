@@ -1,4 +1,4 @@
-**English** | [Español](README.es.md) | [Français](README.fr.md)
+**English** | [Español](README.es.md) | [Français](README.fr.md) | [Italiano](README.it.md) | [Deutsch](README.de.md)
 
 # Multiplayer Frontend
 

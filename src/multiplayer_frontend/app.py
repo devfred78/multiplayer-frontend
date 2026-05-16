@@ -14,7 +14,9 @@ def load_translations():
     lang_map = {
         "en.json": "🇺🇸 English",
         "fr.json": "🇫🇷 Français",
-        "es.json": "🇪🇸 Español"
+        "es.json": "🇪🇸 Español",
+        "it.json": "🇮🇹 Italiano",
+        "de.json": "🇩🇪 Deutsch"
     }
     
     for filename, lang_name in lang_map.items():
@@ -37,6 +39,8 @@ def get_language_name(browser_locale: str) -> str:
     locale_mapping = {
         "fr": "🇫🇷 Français",
         "es": "🇪🇸 Español",
+        "it": "🇮🇹 Italiano",
+        "de": "🇩🇪 Deutsch",
         "en": "🇺🇸 English"
     }
     short_locale = browser_locale.split("-")[0] if browser_locale else "en"
@@ -60,7 +64,7 @@ def main():
         default_index = lang_options.index(st.session_state.selected_lang)
         
         selected_lang = st.selectbox(
-            "Language / Langue / Idioma",
+            "Language / Langue / Idioma / Lingua / Sprache",
             lang_options,
             index=default_index,
             key="lang_selector"
