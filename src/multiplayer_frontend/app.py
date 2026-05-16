@@ -42,6 +42,7 @@ LANGUAGES = {
         "missing_credentials": "Please enter a username and password",
         "error_prefix": "Error",
         "login": "Login",
+        "account_prefix": "Account",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -81,6 +82,7 @@ LANGUAGES = {
         "missing_credentials": "Veuillez entrer un nom d'utilisateur et un mot de passe",
         "error_prefix": "Erreur",
         "login": "Se connecter",
+        "account_prefix": "Compte",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -120,6 +122,7 @@ LANGUAGES = {
         "missing_credentials": "Por favor, introduzca un nombre de usuario y una contraseña",
         "error_prefix": "Error",
         "login": "Iniciar sesión",
+        "account_prefix": "Cuenta",
     }
 }
 
@@ -181,64 +184,93 @@ def main():
     
     with top_col2:
         if "client" in st.session_state:
-            with st.expander(t["login"]):
-                st.session_state.auth_user = st.text_input(t["auth_user"], value=st.session_state.auth_user, key="login_user")
-                st.session_state.auth_pass = st.text_input(t["auth_password"], value=st.session_state.auth_pass, type="password", key="login_pass")
-                
-                btn_col1, btn_col2 = st.columns(2)
-                with btn_col1:
-                    if st.button(t["connect"], key="login_btn"):
-                        if not st.session_state.auth_user or not st.session_state.auth_pass:
-                            st.warning(t["missing_credentials"])
-                        else:
-                            try:
-                                # Try to connect with these credentials to verify them
-                                if role == t["admin"]:
-                                    multiplayer.ServerAdmin(
-                                        host=server_host,
-                                        port=server_port,
-                                        admin_password=st.session_state.admin_password,
-                                        auth_user=st.session_state.auth_user,
-                                        auth_password=st.session_state.auth_pass
-                                    )
-                                else:
-                                    multiplayer.GameClient(
-                                        host=server_host,
-                                        port=server_port,
-                                        password=server_pass,
-                                        auth_user=st.session_state.auth_user,
-                                        auth_password=st.session_state.auth_pass
-                                    )
-                                
-                                # If successful, trigger a rerun to establish the persistent session client
-                                if "client" in st.session_state:
-                                    del st.session_state.client
-                                st.rerun()
-                            except multiplayer.AuthenticationError as e:
-                                error_msg = str(e)
-                                if "Invalid persistent player password" in error_msg or "Persistent player account not found" in error_msg:
-                                    st.error(t["login_failed"])
-                                else:
-                                    st.error(t["auth_error"])
-                            except Exception as e:
-                                st.error(f"{t['error_prefix']}: {e}")
-                
-                with btn_col2:
-                    if st.button(t["no_account_yet"], key="create_acc_btn"):
-                        if not st.session_state.auth_user or not st.session_state.auth_pass:
-                            st.warning(t["missing_credentials"])
-                        else:
-                            try:
-                                # Create a temporary client to perform the registration
-                                temp_client = multiplayer.GameClient(host=server_host, port=server_port)
-                                temp_client.create_account(st.session_state.auth_user, st.session_state.auth_pass)
-                                st.success(t["account_created"])
-                            except Exception as e:
-                                error_msg = str(e)
-                                if "UserAlreadyExistsError" in error_msg:
-                                    st.error(t["user_exists"])
-                                else:
+            client = st.session_state.client
+            # Check if we are logged into an account
+            is_logged_in = False
+            if hasattr(client, 'auth_user') and client.auth_user:
+                is_logged_in = True
+            
+            if is_logged_in:
+                with st.expander(f"{t['account_prefix']}: {client.auth_user}"):
+                    if st.button(t["disconnect"], key="logout_acc_btn"):
+                        # To logout from account but stay on server, we need to recreate the client without auth
+                        try:
+                            if isinstance(client, multiplayer.ServerAdmin):
+                                new_client = multiplayer.ServerAdmin(
+                                    host=server_host,
+                                    port=server_port,
+                                    admin_password=st.session_state.admin_password
+                                )
+                            else:
+                                new_client = multiplayer.GameClient(
+                                    host=server_host,
+                                    port=server_port,
+                                    password=server_pass
+                                )
+                            st.session_state.client = new_client
+                            st.session_state.auth_user = ""
+                            st.session_state.auth_pass = ""
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"{t['error_prefix']}: {e}")
+            else:
+                with st.expander(t["login"]):
+                    st.session_state.auth_user = st.text_input(t["auth_user"], value=st.session_state.auth_user, key="login_user")
+                    st.session_state.auth_pass = st.text_input(t["auth_password"], value=st.session_state.auth_pass, type="password", key="login_pass")
+                    
+                    btn_col1, btn_col2 = st.columns(2)
+                    with btn_col1:
+                        if st.button(t["connect"], key="login_btn"):
+                            if not st.session_state.auth_user or not st.session_state.auth_pass:
+                                st.warning(t["missing_credentials"])
+                            else:
+                                try:
+                                    # Create the new client with credentials
+                                    if role == t["admin"]:
+                                        new_client = multiplayer.ServerAdmin(
+                                            host=server_host,
+                                            port=server_port,
+                                            admin_password=st.session_state.admin_password,
+                                            auth_user=st.session_state.auth_user,
+                                            auth_password=st.session_state.auth_pass
+                                        )
+                                    else:
+                                        new_client = multiplayer.GameClient(
+                                            host=server_host,
+                                            port=server_port,
+                                            password=server_pass,
+                                            auth_user=st.session_state.auth_user,
+                                            auth_password=st.session_state.auth_pass
+                                        )
+                                    
+                                    # Update the session client
+                                    st.session_state.client = new_client
+                                    st.rerun()
+                                except multiplayer.AuthenticationError as e:
+                                    error_msg = str(e)
+                                    if "Invalid persistent player password" in error_msg or "Persistent player account not found" in error_msg:
+                                        st.error(t["login_failed"])
+                                    else:
+                                        st.error(t["auth_error"])
+                                except Exception as e:
                                     st.error(f"{t['error_prefix']}: {e}")
+                    
+                    with btn_col2:
+                        if st.button(t["no_account_yet"], key="create_acc_btn"):
+                            if not st.session_state.auth_user or not st.session_state.auth_pass:
+                                st.warning(t["missing_credentials"])
+                            else:
+                                try:
+                                    # Create a temporary client to perform the registration
+                                    temp_client = multiplayer.GameClient(host=server_host, port=server_port)
+                                    temp_client.create_account(st.session_state.auth_user, st.session_state.auth_pass)
+                                    st.success(t["account_created"])
+                                except Exception as e:
+                                    error_msg = str(e)
+                                    if "UserAlreadyExistsError" in error_msg:
+                                        st.error(t["user_exists"])
+                                    else:
+                                        st.error(f"{t['error_prefix']}: {e}")
 
     lib_version = getattr(multiplayer, '__version__', t["unknown"])
     st.success(f"{t['lib_loaded']} (version: {lib_version})")
