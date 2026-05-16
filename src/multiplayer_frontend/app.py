@@ -250,18 +250,20 @@ def main():
         if st.button(t["discover"]):
             with st.spinner(t["connecting"] + "..."):
                 servers = multiplayer.GameClient.discover_servers(timeout=2)
-                # Always include default local server
-                default_entry = {"name": t["default"], "host": "127.0.0.1", "port": 65432}
+                # Always include default local server (as tuple to match discover_servers return)
+                default_entry = ("127.0.0.1", 65432, t["default"])
                 st.session_state.discovered_servers = [default_entry] + servers
             
         # Display discovered servers
         if st.session_state.discovered_servers:
             st.write(f"### {t['servers_found']}")
             for srv in st.session_state.discovered_servers:
-                srv_label = f"{srv['name']} ({srv['host']}:{srv['port']})"
-                if st.button(srv_label, key=f"srv_{srv['host']}_{srv['port']}"):
-                    st.session_state.server_host_input = srv["host"]
-                    st.session_state.server_port_input = srv["port"]
+                # srv is (host, port, name)
+                host, port, name = srv
+                srv_label = f"{name} ({host}:{port})"
+                if st.button(srv_label, key=f"srv_{host}_{port}"):
+                    st.session_state.server_host_input = host
+                    st.session_state.server_port_input = port
                     st.rerun()
             st.divider()
 
