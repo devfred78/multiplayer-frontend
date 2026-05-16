@@ -633,8 +633,13 @@ def main():
                             state = game_info.get('state', 'unknown')
                             
                             # Map state to translated string
-                            status_key = f"status_{state}"
-                            display_status = t.get(status_key, state)
+                            # The state might be a string (from JSON) or an Enum member name/value
+                            state_str = str(state).lower()
+                            if "." in state_str:  # Handle Enum string representation like GameState.PENDING
+                                state_str = state_str.split(".")[-1]
+                            
+                            status_key = f"status_{state_str}"
+                            display_status = t.get(status_key, state_str)
                             
                             # Color coding based on status
                             colors = {
@@ -644,7 +649,7 @@ def main():
                                 "finished": "#DC2626",   # Red
                                 "unknown": "#4B5563"     # Gray
                             }
-                            bg_color = colors.get(state, colors["unknown"])
+                            bg_color = colors.get(state_str, colors["unknown"])
                             
                             # Custom CSS for the game box
                             st.markdown(
