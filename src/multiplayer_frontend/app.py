@@ -437,8 +437,8 @@ def main():
                                 player_map = st.session_state.client.list_all_players()
                                 if isinstance(player_map, dict):
                                     # Only persistent players can be group admins
-                                    persistent_player_names = [p['name'] for p in player_map.values() if p.get('is_persistent')]
-                                    player_options = [t["none"]] + sorted(persistent_player_names)
+                                    persistent_player_names = {p['name'] for p in player_map.values() if p.get('is_persistent')}
+                                    player_options = [t["none"]] + sorted(list(persistent_player_names))
                                 else:
                                     player_options = [t["none"]]
                                 
