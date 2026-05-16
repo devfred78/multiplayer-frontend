@@ -251,17 +251,23 @@ def main():
             with st.spinner(t["connecting"] + "..."):
                 servers = multiplayer.GameClient.discover_servers(timeout=2)
                 # Always include default local server (as tuple to match discover_servers return)
+                # Use translated "default" name
                 default_entry = ("127.0.0.1", 65432, t["default"])
                 st.session_state.discovered_servers = [default_entry] + servers
             
         # Display discovered servers
         if st.session_state.discovered_servers:
             st.write(f"### {t['servers_found']}")
-            for srv in st.session_state.discovered_servers:
+            for i, srv in enumerate(st.session_state.discovered_servers):
                 # srv is (host, port, name)
                 host, port, name = srv
+                
+                # If it's the default server (first entry), update its name if language changed
+                if i == 0 and host == "127.0.0.1" and port == 65432:
+                    name = t["default"]
+                    
                 srv_label = f"{name} ({host}:{port})"
-                if st.button(srv_label, key=f"srv_{host}_{port}"):
+                if st.button(srv_label, key=f"srv_{host}_{port}_{i}"):
                     st.session_state.server_host_input = host
                     st.session_state.server_port_input = int(port)
                     st.rerun()
