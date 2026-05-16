@@ -58,6 +58,7 @@ LANGUAGES = {
         "disconnect_warning": "Are you sure you want to disconnect from the server?",
         "error_listing_users": "Error listing users",
         "no_users": "No users online",
+        "server_name": "Server Name",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -113,6 +114,7 @@ LANGUAGES = {
         "disconnect_warning": "Êtes-vous sûr de vouloir vous déconnecter du serveur ?",
         "error_listing_users": "Erreur lors de la récupération des utilisateurs",
         "no_users": "Aucun utilisateur en ligne",
+        "server_name": "Nom du Serveur",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -168,6 +170,7 @@ LANGUAGES = {
         "disconnect_warning": "¿Estás seguro de que deseas desconectarte del servidor?",
         "error_listing_users": "Error al listar los usuarios",
         "no_users": "No hay usuarios en línea",
+        "server_name": "Nombre del Servidor",
     }
 }
 
@@ -409,6 +412,10 @@ def main():
                         try:
                             # Re-fetch info to get latest uptime
                             info = st.session_state.client.get_server_info()
+                            server_name = info.get("name")
+                            if server_name:
+                                st.write(f"**{t['server_name']}:** {server_name}")
+                            
                             uptime_sec = info.get("uptime", 0)
                             hours = int(uptime_sec // 3600)
                             minutes = int((uptime_sec % 3600) // 60)

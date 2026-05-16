@@ -30,7 +30,8 @@ def run_all():
         "--port", str(args.port),
         "--admin-password", "admin",
         "--persistence", "json",
-        "--persistence-path", persistence_path
+        "--persistence-path", persistence_path,
+        "--name", "test-multiplayer"
     ]
     if args.password:
         server_cmd.extend(["--password", args.password])
