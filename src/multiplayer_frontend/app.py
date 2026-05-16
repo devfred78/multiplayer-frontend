@@ -34,6 +34,7 @@ LANGUAGES = {
         "online_users": "Online Users",
         "connect_to_see": "Connect to see users.",
         "no_account_yet": "No account yet? Create one",
+        "login_failed": "Invalid username or password",
         "username": "Username",
         "password": "Password",
         "account_created": "Account created successfully!",
@@ -71,6 +72,7 @@ LANGUAGES = {
         "online_users": "Utilisateurs en ligne",
         "connect_to_see": "Connectez-vous pour voir les utilisateurs.",
         "no_account_yet": "Pas encore de compte ? En créer un",
+        "login_failed": "Nom d'utilisateur ou mot de passe incorrect",
         "username": "Nom d'utilisateur",
         "password": "Mot de passe",
         "account_created": "Compte créé avec succès !",
@@ -108,6 +110,7 @@ LANGUAGES = {
         "online_users": "Usuarios en línea",
         "connect_to_see": "Conéctate para ver los usuarios.",
         "no_account_yet": "¿Aún no tienes cuenta? Crea una",
+        "login_failed": "Nombre de usuario o contraseña incorrectos",
         "username": "Nombre de usuario",
         "password": "Contraseña",
         "account_created": "¡Cuenta creada con éxito!",
@@ -198,10 +201,40 @@ def main():
                 btn_col1, btn_col2 = st.columns(2)
                 with btn_col1:
                     if st.button(t["connect"], key="login_btn"):
-                        # Reconnect with auth
-                        if "client" in st.session_state:
-                            del st.session_state.client
-                        st.rerun()
+                        if not st.session_state.auth_user or not st.session_state.auth_pass:
+                            st.warning(t["missing_credentials"])
+                        else:
+                            try:
+                                # Try to connect with these credentials to verify them
+                                if role == t["admin"]:
+                                    multiplayer.ServerAdmin(
+                                        host=server_host,
+                                        port=server_port,
+                                        admin_password=st.session_state.admin_password,
+                                        auth_user=st.session_state.auth_user,
+                                        auth_password=st.session_state.auth_pass
+                                    )
+                                else:
+                                    multiplayer.GameClient(
+                                        host=server_host,
+                                        port=server_port,
+                                        password=server_pass,
+                                        auth_user=st.session_state.auth_user,
+                                        auth_password=st.session_state.auth_pass
+                                    )
+                                
+                                # If successful, trigger a rerun to establish the persistent session client
+                                if "client" in st.session_state:
+                                    del st.session_state.client
+                                st.rerun()
+                            except multiplayer.AuthenticationError as e:
+                                error_msg = str(e)
+                                if "Invalid persistent player password" in error_msg or "Persistent player account not found" in error_msg:
+                                    st.error(t["login_failed"])
+                                else:
+                                    st.error(t["auth_error"])
+                            except Exception as e:
+                                st.error(f"{t['error_prefix']}: {e}")
                 
                 with btn_col2:
                     if st.button(t["no_account_yet"], key="create_acc_btn"):

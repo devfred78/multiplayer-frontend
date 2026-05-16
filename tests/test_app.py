@@ -25,7 +25,7 @@ def test_languages_dict_structure():
         "status", "connecting", "connected", "connection_error", 
         "auth_error", "server_info", "version", "active_games", 
         "no_games", "not_connected", "online_users", "connect_to_see",
-        "no_account_yet", "username", "password", "account_created", "user_exists",
+        "no_account_yet", "login_failed", "username", "password", "account_created", "user_exists",
         "missing_credentials", "error_prefix"
     ]
     for lang, translations in LANGUAGES.items():
