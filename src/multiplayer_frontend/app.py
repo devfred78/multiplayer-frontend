@@ -147,7 +147,7 @@ LANGUAGES = {
         "status_pausing": "En pause",
         "status_finished": "Terminé",
         "finished_games": "Parties terminées",
-        "ended_at": "Terminé à",
+        "ended_at": "Terminé le",
         "no_finished_games": "Aucune partie terminée trouvée.",
     },
     "Español": {
@@ -219,7 +219,7 @@ LANGUAGES = {
         "status_pausing": "En pausa",
         "status_finished": "Terminado",
         "finished_games": "Partidas Terminadas",
-        "ended_at": "Terminado a las",
+        "ended_at": "Terminado el",
         "no_finished_games": "No se encontraron partidas terminadas.",
     }
 }
