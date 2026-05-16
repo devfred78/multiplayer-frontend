@@ -62,6 +62,10 @@ LANGUAGES = {
         "edit": "Edit",
         "save": "Save",
         "discoverable": "Discoverable",
+        "discover": "Discover",
+        "default": "Default",
+        "no_servers_found": "No servers found on local network",
+        "servers_found": "Servers found",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -121,6 +125,10 @@ LANGUAGES = {
         "edit": "Modifier",
         "save": "Enregistrer",
         "discoverable": "Peut être découvert",
+        "discover": "Découvrir",
+        "default": "Défaut",
+        "no_servers_found": "Aucun serveur trouvé sur le réseau local",
+        "servers_found": "Serveurs trouvés",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -180,6 +188,10 @@ LANGUAGES = {
         "edit": "Modificar",
         "save": "Guardar",
         "discoverable": "Puede ser descubierto",
+        "discover": "Descubrir",
+        "default": "Por defecto",
+        "no_servers_found": "No se encontraron servidores en la red local",
+        "servers_found": "Servidores encontrados",
     }
 }
 
@@ -227,10 +239,40 @@ def main():
     default_port = int(os.environ.get("SERVER_PORT", 65432))
     default_pass = os.environ.get("SERVER_PASSWORD", "")
 
+    # Discovery logic
+    if "discovered_servers" not in st.session_state:
+        st.session_state.discovered_servers = []
+
     with st.sidebar:
         st.header(t["server"])
-        server_host = st.text_input(t["host"], default_host)
-        server_port = st.number_input(t["port"], value=default_port)
+        
+        # Discovery button
+        if st.button(t["discover"]):
+            with st.spinner(t["connecting"] + "..."):
+                servers = multiplayer.GameClient.discover_servers(timeout=2)
+                # Always include default local server
+                default_entry = {"name": t["default"], "host": "127.0.0.1", "port": 65432}
+                st.session_state.discovered_servers = [default_entry] + servers
+            
+        # Display discovered servers
+        if st.session_state.discovered_servers:
+            st.write(f"### {t['servers_found']}")
+            for srv in st.session_state.discovered_servers:
+                srv_label = f"{srv['name']} ({srv['host']}:{srv['port']})"
+                if st.button(srv_label, key=f"srv_{srv['host']}_{srv['port']}"):
+                    st.session_state.server_host_input = srv["host"]
+                    st.session_state.server_port_input = srv["port"]
+                    st.rerun()
+            st.divider()
+
+        # Initialize input values in session state if not present
+        if "server_host_input" not in st.session_state:
+            st.session_state.server_host_input = default_host
+        if "server_port_input" not in st.session_state:
+            st.session_state.server_port_input = default_port
+
+        server_host = st.text_input(t["host"], key="server_host_input")
+        server_port = st.number_input(t["port"], key="server_port_input")
         server_pass = st.text_input(t["server_password"], value=default_pass, type="password")
 
     top_col1, top_col2 = st.columns([3, 1])
