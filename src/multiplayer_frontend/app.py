@@ -8,7 +8,7 @@ LANGUAGES = {
         "title": "🎮 Multiplayer Frontend",
         "lib_loaded": "Multiplayer library loaded",
         "unknown": "unknown",
-        "config": "Configuration",
+        "server": "Server",
         "host": "Server host",
         "port": "Port",
         "server_password": "Server Password",
@@ -58,7 +58,7 @@ LANGUAGES = {
         "title": "🎮 Interface Multijoueur",
         "lib_loaded": "Bibliothèque multijoueur chargée",
         "unknown": "inconnu",
-        "config": "Configuration",
+        "server": "Serveur",
         "host": "Hôte du serveur",
         "port": "Port",
         "server_password": "Mot de passe serveur",
@@ -108,7 +108,7 @@ LANGUAGES = {
         "title": "🎮 Interfaz Multijugador",
         "lib_loaded": "Biblioteca multijugador cargada",
         "unknown": "desconocido",
-        "config": "Configuración",
+        "server": "Servidor",
         "host": "Host del servidor",
         "port": "Puerto",
         "server_password": "Contraseña del servidor",
@@ -201,7 +201,7 @@ def main():
     default_pass = os.environ.get("SERVER_PASSWORD", "")
 
     with st.sidebar:
-        st.header(t["config"])
+        st.header(t["server"])
         server_host = st.text_input(t["host"], default_host)
         server_port = st.number_input(t["port"], value=default_port)
         server_pass = st.text_input(t["server_password"], value=default_pass, type="password")
