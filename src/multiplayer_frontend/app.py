@@ -745,50 +745,6 @@ def main():
         else:
             st.info(t["connect_to_see"])
 
-    @st.dialog(t["details"])
-    def show_game_details(ginfo):
-        st.write(f"### {ginfo.get('name', 'Game')}")
-        
-        # Date
-        end_time = ginfo.get('end_time')
-        if end_time:
-            try:
-                dt = datetime.fromisoformat(end_time)
-                locale_code = "en"
-                if selected_lang == "Français":
-                    locale_code = "fr"
-                elif selected_lang == "Español":
-                    locale_code = "es"
-                formatted_time = format_datetime(dt, format="medium", locale=locale_code)
-                st.write(f"**{t['ended_at']}:** {formatted_time}")
-            except Exception:
-                st.write(f"**{t['ended_at']}:** {end_time}")
-
-        # Players
-        st.write(f"**{t['players_list']}:**")
-        players = ginfo.get('players', [])
-        if players:
-            for p in players:
-                st.write(f"- {p}")
-        else:
-            st.write("-")
-
-        # Result
-        st.write(f"**{t['game_result']}:**")
-        custom_state = ginfo.get('custom_state', {})
-        if custom_state:
-            # Try to display in a nice way if it's a dict
-            if isinstance(custom_state, dict):
-                for k, v in custom_state.items():
-                    st.write(f"- {k}: {v}")
-            else:
-                st.write(f"- {custom_state}")
-        else:
-            st.write("-")
-
-        if st.button(t["close"]):
-            st.rerun()
-
     # Finished Games section for Admins
     if "client" in st.session_state and isinstance(st.session_state.client, multiplayer.ServerAdmin):
         st.divider()
@@ -800,6 +756,49 @@ def main():
             if finished_games:
                 for gid, ginfo in finished_games.items():
                     name = ginfo.get('name', gid)
+
+                    @st.dialog(name)
+                    def show_game_details(game_info):
+                        # Date
+                        end_time = game_info.get('end_time')
+                        if end_time:
+                            try:
+                                dt = datetime.fromisoformat(end_time)
+                                locale_code = "en"
+                                if selected_lang == "Français":
+                                    locale_code = "fr"
+                                elif selected_lang == "Español":
+                                    locale_code = "es"
+                                formatted_time = format_datetime(dt, format="medium", locale=locale_code)
+                                st.write(f"**{t['ended_at']}:** {formatted_time}")
+                            except Exception:
+                                st.write(f"**{t['ended_at']}:** {end_time}")
+
+                        # Players
+                        st.write(f"**{t['players_list']}:**")
+                        players = game_info.get('players', [])
+                        if players:
+                            for p in players:
+                                st.write(f"- {p}")
+                        else:
+                            st.write("-")
+
+                        # Result
+                        st.write(f"**{t['game_result']}:**")
+                        custom_state = game_info.get('custom_state', {})
+                        if custom_state:
+                            # Try to display in a nice way if it's a dict
+                            if isinstance(custom_state, dict):
+                                for k, v in custom_state.items():
+                                    st.write(f"- {k}: {v}")
+                            else:
+                                st.write(f"- {custom_state}")
+                        else:
+                            st.write("-")
+
+                        if st.button(t["close"]):
+                            st.rerun()
+
                     # Use 'end_time' from server response
                     end_time = ginfo.get('end_time')
                     formatted_time = ""
