@@ -68,6 +68,10 @@ LANGUAGES = {
         "servers_found": "Servers found",
         "play": "Play",
         "observe": "Observe",
+        "status_pending": "Pending",
+        "status_in_progress": "In Progress",
+        "status_pausing": "Pausing",
+        "status_finished": "Finished",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -133,6 +137,10 @@ LANGUAGES = {
         "servers_found": "Serveurs trouvés",
         "play": "Jouer",
         "observe": "Observer",
+        "status_pending": "En attente",
+        "status_in_progress": "En cours",
+        "status_pausing": "En pause",
+        "status_finished": "Terminé",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -198,6 +206,10 @@ LANGUAGES = {
         "servers_found": "Servidores encontrados",
         "play": "Jugar",
         "observe": "Observar",
+        "status_pending": "En espera",
+        "status_in_progress": "En curso",
+        "status_pausing": "En pausa",
+        "status_finished": "Terminado",
     }
 }
 
@@ -620,13 +632,17 @@ def main():
                         with game_cols[i % 2]:
                             state = game_info.get('state', 'unknown')
                             
+                            # Map state to translated string
+                            status_key = f"status_{state}"
+                            display_status = t.get(status_key, state)
+                            
                             # Color coding based on status
                             colors = {
-                                "pending": "#1E3A8A",    # Dark blue
-                                "in_progress": "#064E3B", # Dark green
-                                "pausing": "#78350F",    # Dark orange/brown
-                                "finished": "#7F1D1D",   # Dark red
-                                "unknown": "#374151"     # Gray
+                                "pending": "#2563EB",    # Blue
+                                "in_progress": "#16A34A", # Green
+                                "pausing": "#EA580C",    # Orange
+                                "finished": "#DC2626",   # Red
+                                "unknown": "#4B5563"     # Gray
                             }
                             bg_color = colors.get(state, colors["unknown"])
                             
@@ -647,7 +663,7 @@ def main():
                                     </div>
                                     <div style="font-size: 2em; margin: 10px 0;">♟️</div>
                                     <div style="font-size: 0.9em; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px;">
-                                        {state}
+                                        {display_status}
                                     </div>
                                 </div>
                                 """,
@@ -656,11 +672,21 @@ def main():
                             
                             # Action buttons
                             b1, b2 = st.columns(2)
+                            
+                            # Check if joining is possible
+                            max_players = game_info.get('max_players')
+                            current_players = len(game_info.get('players', []))
+                            max_observers = game_info.get('max_observers')
+                            current_observers = len(game_info.get('observers', []))
+                            
+                            can_play = state != "finished" and (max_players is None or current_players < max_players)
+                            can_observe = state != "finished" and (max_observers is None or current_observers < max_observers)
+
                             with b1:
-                                if state != "finished":
+                                if can_play:
                                     st.button(t["play"], key=f"play_{game_id}", use_container_width=True)
                             with b2:
-                                if state in ["in_progress", "pausing"]:
+                                if can_observe:
                                     st.button(t["observe"], key=f"observe_{game_id}", use_container_width=True)
                 else:
                     st.info(t["no_games"])
