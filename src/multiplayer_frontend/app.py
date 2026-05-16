@@ -33,12 +33,13 @@ LANGUAGES = {
         "not_connected": "Not connected",
         "online_users": "Online Users",
         "connect_to_see": "Connect to see users.",
-        "create_account": "Create persistent account",
+        "no_account_yet": "No account yet? Create one",
         "username": "Username",
         "password": "Password",
         "account_created": "Account created successfully!",
         "user_exists": "User already exists",
-        "logout_account": "Logout from account",
+        "missing_credentials": "Please enter a username and password",
+        "error_prefix": "Error",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -69,12 +70,13 @@ LANGUAGES = {
         "not_connected": "Non connecté",
         "online_users": "Utilisateurs en ligne",
         "connect_to_see": "Connectez-vous pour voir les utilisateurs.",
-        "create_account": "Créer un compte persistant",
+        "no_account_yet": "Pas encore de compte ? En créer un",
         "username": "Nom d'utilisateur",
         "password": "Mot de passe",
         "account_created": "Compte créé avec succès !",
         "user_exists": "L'utilisateur existe déjà",
-        "logout_account": "Se déconnecter du compte",
+        "missing_credentials": "Veuillez entrer un nom d'utilisateur et un mot de passe",
+        "error_prefix": "Erreur",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -93,7 +95,7 @@ LANGUAGES = {
         "login_section": "Iniciar sesión",
         "auth_user": "Usuario de la cuenta",
         "auth_password": "Contraseña de la cuenta",
-        "status": "Estado del servidor",
+        "status": "Estado del serveur",
         "connecting": "Intentando conectar a",
         "connected": "Conectado a",
         "connection_error": "Error de conexión",
@@ -105,12 +107,13 @@ LANGUAGES = {
         "not_connected": "No conectado",
         "online_users": "Usuarios en línea",
         "connect_to_see": "Conéctate para ver los usuarios.",
-        "create_account": "Crear cuenta persistente",
+        "no_account_yet": "¿Aún no tienes cuenta? Crea una",
         "username": "Nombre de usuario",
         "password": "Contraseña",
         "account_created": "¡Cuenta creada con éxito!",
         "user_exists": "El usuario ya existe",
-        "logout_account": "Cerrar sesión de la cuenta",
+        "missing_credentials": "Por favor, introduzca un nombre de usuario y una contraseña",
+        "error_prefix": "Error",
     }
 }
 
@@ -187,18 +190,35 @@ def main():
 
             st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
 
-            # Persistent account login
+            # Persistent account login and creation
             with st.expander(t["login_section"]):
                 st.session_state.auth_user = st.text_input(t["auth_user"], value=st.session_state.auth_user, key="login_user")
                 st.session_state.auth_pass = st.text_input(t["auth_password"], value=st.session_state.auth_pass, type="password", key="login_pass")
-                if st.button(t["logout_account"]):
-                    # To "logout", we just clear the auth fields in session state
-                    # and we recreate the client without auth.
-                    st.session_state.auth_user = ""
-                    st.session_state.auth_pass = ""
-                    if "client" in st.session_state:
-                        del st.session_state.client
-                    st.rerun()
+                
+                btn_col1, btn_col2 = st.columns(2)
+                with btn_col1:
+                    if st.button(t["connect"], key="login_btn"):
+                        # Reconnect with auth
+                        if "client" in st.session_state:
+                            del st.session_state.client
+                        st.rerun()
+                
+                with btn_col2:
+                    if st.button(t["no_account_yet"], key="create_acc_btn"):
+                        if not st.session_state.auth_user or not st.session_state.auth_pass:
+                            st.warning(t["missing_credentials"])
+                        else:
+                            try:
+                                # Create a temporary client to perform the registration
+                                temp_client = multiplayer.GameClient(host=server_host, port=server_port)
+                                temp_client.create_account(st.session_state.auth_user, st.session_state.auth_pass)
+                                st.success(t["account_created"])
+                            except Exception as e:
+                                error_msg = str(e)
+                                if "UserAlreadyExistsError" in error_msg:
+                                    st.error(t["user_exists"])
+                                else:
+                                    st.error(f"{t['error_prefix']}: {e}")
         else:
             if st.button(t["connect"]):
                 try:
@@ -231,24 +251,6 @@ def main():
         
         st.divider()
         
-        if "client" in st.session_state:
-            # Persistent account creation
-            with st.expander(t["create_account"]):
-                new_user = st.text_input(t["username"], key="new_user")
-                new_pass = st.text_input(t["password"], type="password", key="new_pass")
-                if st.button(t["create_account"], key="create_acc_btn"):
-                    try:
-                        # Create a temporary client to perform the registration
-                        temp_client = multiplayer.GameClient(host=server_host, port=server_port)
-                        temp_client.create_account(new_user, new_pass)
-                        st.success(t["account_created"])
-                    except Exception as e:
-                        error_msg = str(e)
-                        if "UserAlreadyExistsError" in error_msg:
-                            st.error(t["user_exists"])
-                        else:
-                            st.error(f"Error: {e}")
-
     col1, col2 = st.columns(2)
     
     with col1:
