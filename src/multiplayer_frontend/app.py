@@ -155,6 +155,11 @@ def main():
     lib_version = getattr(multiplayer, '__version__', t["unknown"])
     st.success(f"{t['lib_loaded']} (version: {lib_version})")
 
+    # Initialize credentials with empty strings to avoid UnboundLocalError
+    auth_user = ""
+    auth_pass = ""
+    admin_password = ""
+
     # Interface for the server
     with st.sidebar:
         st.header(t["config"])
