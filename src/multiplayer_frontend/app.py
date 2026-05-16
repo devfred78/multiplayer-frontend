@@ -66,6 +66,8 @@ LANGUAGES = {
         "default": "Default",
         "no_servers_found": "No servers found on local network",
         "servers_found": "Servers found",
+        "play": "Play",
+        "observe": "Observe",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -129,6 +131,8 @@ LANGUAGES = {
         "default": "Défaut",
         "no_servers_found": "Aucun serveur trouvé sur le réseau local",
         "servers_found": "Serveurs trouvés",
+        "play": "Jouer",
+        "observe": "Observer",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -192,6 +196,8 @@ LANGUAGES = {
         "default": "Por defecto",
         "no_servers_found": "No se encontraron servidores en la red local",
         "servers_found": "Servidores encontrados",
+        "play": "Jugar",
+        "observe": "Observar",
     }
 }
 
@@ -608,9 +614,54 @@ def main():
             try:
                 games = st.session_state.client.list_games()
                 if games:
-                    for game_id, game_info in games.items():
-                        st.write(f"**{game_info.get('name', game_id)}** ({game_id})")
-                        st.write(f"Users: {', '.join(game_info.get('players', []))}")
+                    # Display games in a grid (2 columns)
+                    game_cols = st.columns(2)
+                    for i, (game_id, game_info) in enumerate(games.items()):
+                        with game_cols[i % 2]:
+                            state = game_info.get('state', 'unknown')
+                            
+                            # Color coding based on status
+                            colors = {
+                                "pending": "#1E3A8A",    # Dark blue
+                                "in_progress": "#064E3B", # Dark green
+                                "pausing": "#78350F",    # Dark orange/brown
+                                "finished": "#7F1D1D",   # Dark red
+                                "unknown": "#374151"     # Gray
+                            }
+                            bg_color = colors.get(state, colors["unknown"])
+                            
+                            # Custom CSS for the game box
+                            st.markdown(
+                                f"""
+                                <div style="
+                                    background-color: {bg_color};
+                                    padding: 15px;
+                                    border-radius: 10px;
+                                    margin-bottom: 10px;
+                                    color: white;
+                                    text-align: center;
+                                    border: 1px solid rgba(255,255,255,0.1);
+                                ">
+                                    <div style="font-size: 1.2em; font-weight: bold; margin-bottom: 5px;">
+                                        {game_info.get('name', game_id)}
+                                    </div>
+                                    <div style="font-size: 2em; margin: 10px 0;">♟️</div>
+                                    <div style="font-size: 0.9em; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px;">
+                                        {state}
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True
+                            )
+                            
+                            # Action buttons
+                            b1, b2 = st.columns(2)
+                            with b1:
+                                if state != "finished":
+                                    st.button(t["play"], key=f"play_{game_id}", use_container_width=True)
+                            with b2:
+                                if state in ["in_progress", "pausing"]:
+                                    st.button(t["observe"], key=f"observe_{game_id}", use_container_width=True)
                 else:
                     st.info(t["no_games"])
             except Exception as e:
