@@ -433,10 +433,9 @@ def main():
                             
                             # Group Admin selection
                             try:
-                                # list_all_players returns a dict with status and data
-                                players_data = st.session_state.client.list_all_players()
-                                if isinstance(players_data, dict) and players_data.get('status') == 'success':
-                                    player_map = players_data.get('data', {})
+                                # list_all_players returns the player map directly if successful, or raises exception
+                                player_map = st.session_state.client.list_all_players()
+                                if isinstance(player_map, dict):
                                     # Only persistent players can be group admins
                                     persistent_player_names = [p['name'] for p in player_map.values() if p.get('is_persistent')]
                                     player_options = [t["none"]] + sorted(persistent_player_names)
