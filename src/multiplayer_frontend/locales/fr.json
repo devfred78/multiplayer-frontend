@@ -79,5 +79,14 @@
     "infinite": "infini",
     "filter_by_group": "Filtrer par groupe",
     "filter_all": "Tous les groupes",
-    "group_none": "Aucun groupe"
+    "group_none": "Aucun groupe",
+    "manage_groups": "Gérer les Groupes",
+    "create_group": "Créer un groupe",
+    "group_name": "Nom du groupe",
+    "group_logo": "Logo (Emoji)",
+    "group_admin": "Administrateur de groupe (optionnel)",
+    "delete_group_warning": "Êtes-vous sûr de vouloir supprimer ce groupe ? Les parties deviendront sans groupe.",
+    "group_created": "Groupe créé avec succès !",
+    "group_deleted": "Groupe supprimé avec succès !",
+    "none": "Aucun"
 }

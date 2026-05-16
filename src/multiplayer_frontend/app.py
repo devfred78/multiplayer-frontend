@@ -303,6 +303,8 @@ def main():
         st.session_state.auth_pass = ""
     if "confirm_server_disconnect" not in st.session_state:
         st.session_state.confirm_server_disconnect = False
+    if "group_to_delete" not in st.session_state:
+        st.session_state.group_to_delete = None
 
     with st.sidebar:
         if "client" in st.session_state:
@@ -384,6 +386,85 @@ def main():
 
                     show_server_uptime()
                     st.write(f"**{t['tls_active']}:** {'✅' if server_info.get('use_tls') else '❌'}")
+
+                    # Manage Groups section
+                    st.divider()
+                    st.subheader(t["manage_groups"])
+                    
+                    # 1. List existing groups with delete option
+                    try:
+                        all_groups = st.session_state.client.list_groups()
+                        for gid, grp in all_groups.items():
+                            g_col1, g_col2 = st.columns([4, 1])
+                            with g_col1:
+                                g_logo = grp.attributes.get("logo", "🎲")
+                                st.write(f"{g_logo} {grp.name}")
+                            with g_col2:
+                                if st.button("🗑️", key=f"del_grp_{gid}"):
+                                    st.session_state.group_to_delete = gid
+                                    st.rerun()
+                        
+                        if st.session_state.get("group_to_delete"):
+                            gid = st.session_state.group_to_delete
+                            g_name = all_groups[gid].name
+                            st.warning(f"{t['delete_group_warning']} ({g_name})")
+                            gd_col1, gd_col2 = st.columns(2)
+                            with gd_col1:
+                                if st.button(t["confirm"], key="conf_del_grp"):
+                                    st.session_state.client.remove_group(gid)
+                                    st.session_state.group_to_delete = None
+                                    st.success(t["group_deleted"])
+                                    st.rerun()
+                            with gd_col2:
+                                if st.button(t["cancel"], key="canc_del_grp"):
+                                    st.session_state.group_to_delete = None
+                                    st.rerun()
+                    except Exception as e:
+                        st.error(f"Error listing groups: {e}")
+
+                    # 2. Create new group form
+                    with st.expander(t["create_group"]):
+                        with st.form("create_group_form"):
+                            new_g_name = st.text_input(t["group_name"])
+                            
+                            # Emoji list
+                            emojis = ["🎲", "🎮", "🕹️", "🃏", "👾", "🧩", "🎯", "🎨", "🎭", "🎬", "🎤", "🎧", "🎼", "🎹", "🥁", "🎷", "🎺", "🎸", "🎻"]
+                            new_g_logo = st.selectbox(t["group_logo"], options=emojis)
+                            
+                            # Group Admin selection
+                            try:
+                                all_players = st.session_state.client.list_all_players()
+                                player_names = [p['name'] for p in all_players]
+                                player_options = [t["none"]] + sorted(player_names)
+                                new_g_admin = st.selectbox(t["group_admin"], options=player_options)
+                            except Exception:
+                                player_options = [t["none"]]
+                                new_g_admin = st.selectbox(t["group_admin"], options=player_options)
+                                
+                            submit_create_grp = st.form_submit_button(t["create_group"])
+                            
+                            if submit_create_grp:
+                                if not new_g_name:
+                                    st.error("Group name is required")
+                                else:
+                                    try:
+                                        # If admin selected, we might need to handle it.
+                                        # The server API might expect a password for the group admin.
+                                        # Or perhaps we just create the group and then assign the admin?
+                                        # GameClient.create_group(name, admin_password=None, **attributes)
+                                        # If we specify an admin name, maybe it goes in attributes or handled separately?
+                                        # The requirement says "il peut définir optionnellement un administrateur de groupe à choisir parmi les comptes de joueurs."
+                                        
+                                        attrs = {"logo": new_g_logo}
+                                        if new_g_admin != t["none"]:
+                                            attrs["admin_user"] = new_g_admin
+                                        
+                                        st.session_state.client.create_group(new_g_name, **attrs)
+                                        st.success(t["group_created"])
+                                        st.rerun()
+                                    except Exception as e:
+                                        st.error(f"Error creating group: {e}")
+
                 except (multiplayer.AuthenticationError, Exception) as e:
                     # Not an admin or error getting info
                     if "Invalid persistent player password" in str(e):

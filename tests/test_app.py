@@ -45,7 +45,9 @@ def test_languages_dict_structure():
         "finished_games", "ended_at", "no_finished_games",
         "details", "players_list", "game_result", "duration", "close",
         "players", "observers", "infinite",
-        "filter_by_group", "filter_all", "group_none"
+        "filter_by_group", "filter_all", "group_none",
+        "manage_groups", "create_group", "group_name", "group_logo", "group_admin",
+        "delete_group_warning", "group_created", "group_deleted", "none"
     ]
     for lang, translations in LANGUAGES.items():
         assert lang in ["🇺🇸 English", "🇫🇷 Français", "🇪🇸 Español", "🇮🇹 Italiano", "🇩🇪 Deutsch"]

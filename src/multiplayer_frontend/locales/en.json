@@ -79,5 +79,14 @@
     "infinite": "infinite",
     "filter_by_group": "Filter by group",
     "filter_all": "All groups",
-    "group_none": "No group"
+    "group_none": "No group",
+    "manage_groups": "Manage Groups",
+    "create_group": "Create group",
+    "group_name": "Group name",
+    "group_logo": "Logo (Emoji)",
+    "group_admin": "Group Admin (optional)",
+    "delete_group_warning": "Are you sure you want to delete this group? Games will become groupless.",
+    "group_created": "Group created successfully!",
+    "group_deleted": "Group deleted successfully!",
+    "none": "None"
 }
