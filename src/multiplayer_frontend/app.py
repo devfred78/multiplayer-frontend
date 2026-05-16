@@ -391,27 +391,9 @@ def main():
                         pass
                     pass
             
-            # Show online users
-            st.divider()
-            st.subheader(t["online_users"])
-            if "client" in st.session_state:
-                try:
-                    users = st.session_state.client.list_users()
-                    if users:
-                        for user in users:
-                            st.write(f"👤 {user}")
-                    else:
-                        st.info(t["no_users"])
-                except Exception as e:
-                    if "Invalid persistent player password" in str(e):
-                        st.info(t["no_users"])
-                    else:
-                        st.error(f"{t['error_listing_users']}: {e}")
-            else:
-                st.info(t["connect_to_see"])
-
+            # Disconnect button (Server level)
             if not st.session_state.confirm_server_disconnect:
-                if st.button(t["disconnect"]):
+                if st.button(t["disconnect"], key="disconnect_server_btn"):
                     st.session_state.confirm_server_disconnect = True
                     st.rerun()
             else:
@@ -431,6 +413,25 @@ def main():
                     if st.button(t["cancel"], key="cancel_server_disconnect_btn"):
                         st.session_state.confirm_server_disconnect = False
                         st.rerun()
+
+            # Show online users
+            st.divider()
+            st.subheader(t["online_users"])
+            if "client" in st.session_state:
+                try:
+                    users = st.session_state.client.list_users()
+                    if users:
+                        for user in users:
+                            st.write(f"👤 {user}")
+                    else:
+                        st.info(t["no_users"])
+                except Exception as e:
+                    if "Invalid persistent player password" in str(e):
+                        st.info(t["no_users"])
+                    else:
+                        st.error(f"{t['error_listing_users']}: {e}")
+            else:
+                st.info(t["connect_to_see"])
 
         else:
             if st.button(t["connect"]):
