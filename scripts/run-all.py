@@ -23,7 +23,8 @@ def run_all():
         "--host", args.host, 
         "--port", str(args.port),
         "--admin-password", "admin",
-        "--persistence", "none"
+        "--persistence", "json",
+        "--persistence-path", "server_data.json"
     ]
     if args.password:
         server_cmd.extend(["--password", args.password])
