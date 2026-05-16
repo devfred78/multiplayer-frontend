@@ -28,3 +28,7 @@ pip install -e ../multiplayer # or via git for production
 ```bash
 streamlit run src/multiplayer_frontend/app.py
 ```
+
+---
+
+*Available in other languages: [Français (French)](README.fr.md), [Español (Spanish)](README.es.md)*
