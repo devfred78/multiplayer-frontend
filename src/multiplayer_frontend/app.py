@@ -359,7 +359,11 @@ def main():
                 else:
                     st.write(t["no_games"])
             except Exception as e:
-                st.error(f"Error listing games: {e}")
+                error_msg = str(e)
+                if "Persistent player account not found" in error_msg:
+                    st.write(t["no_games"])
+                else:
+                    st.error(f"Error listing games: {e}")
         else:
             st.write(t["connect_to_see"])
 
