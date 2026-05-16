@@ -72,6 +72,9 @@ LANGUAGES = {
         "status_in_progress": "In Progress",
         "status_pausing": "Pausing",
         "status_finished": "Finished",
+        "finished_games": "Finished Games",
+        "ended_at": "Ended at",
+        "no_finished_games": "No finished games found.",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -141,6 +144,9 @@ LANGUAGES = {
         "status_in_progress": "En cours",
         "status_pausing": "En pause",
         "status_finished": "Terminé",
+        "finished_games": "Parties terminées",
+        "ended_at": "Terminé à",
+        "no_finished_games": "Aucune partie terminée trouvée.",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -210,6 +216,9 @@ LANGUAGES = {
         "status_in_progress": "En curso",
         "status_pausing": "En pausa",
         "status_finished": "Terminado",
+        "finished_games": "Partidas Terminadas",
+        "ended_at": "Terminado a las",
+        "no_finished_games": "No se encontraron partidas terminadas.",
     }
 }
 
@@ -721,6 +730,34 @@ def main():
                     st.error(f"{t['error_listing_users']}: {e}")
         else:
             st.info(t["connect_to_see"])
+
+    # Finished Games section for Admins
+    if "client" in st.session_state and isinstance(st.session_state.client, multiplayer.ServerAdmin):
+        st.divider()
+        st.subheader(t["finished_games"])
+        try:
+            games = st.session_state.client.list_all_server_games()
+            finished_games = {gid: ginfo for gid, ginfo in games.items() if str(ginfo.get('state', '')).lower().endswith('finished')}
+            
+            if finished_games:
+                for gid, ginfo in finished_games.items():
+                    name = ginfo.get('name', gid)
+                    end_time = ginfo.get('end_time')
+                    if end_time:
+                        # end_time is ISO string, try to format it a bit nicer
+                        try:
+                            from datetime import datetime
+                            dt = datetime.fromisoformat(end_time)
+                            formatted_time = dt.strftime("%Y-%m-%d %H:%M:%S")
+                        except Exception:
+                            formatted_time = end_time
+                        st.write(f"🏁 **{name}** — {t['ended_at']}: {formatted_time}")
+                    else:
+                        st.write(f"🏁 **{name}**")
+            else:
+                st.info(t["no_finished_games"])
+        except Exception as e:
+            st.error(f"Error listing finished games: {e}")
 
 if __name__ == "__main__":
     main()
