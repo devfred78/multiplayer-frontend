@@ -50,6 +50,7 @@ La aplicación frontend ahora integra la biblioteca `multiplayer` para comunicar
 - Conexión automática al servidor usando `GameClient`.
 - Acceso de administrador usando `ServerAdmin` para ver la configuración del servidor.
 - Listado en tiempo real de partidas activas.
+- Creación de cuentas de jugador persistentes.
 - Licencia MIT.
 
 ---

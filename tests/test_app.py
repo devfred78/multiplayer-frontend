@@ -23,7 +23,8 @@ def test_languages_dict_structure():
         "connect", "role", "player", "admin", "admin_password",
         "status", "connecting", "connected", "connection_error", 
         "auth_error", "server_info", "version", "active_games", 
-        "no_games", "not_connected", "online_users", "connect_to_see"
+        "no_games", "not_connected", "online_users", "connect_to_see",
+        "create_account", "username", "password", "account_created", "user_exists"
     ]
     for lang, translations in LANGUAGES.items():
         assert lang in ["English", "Français", "Español"]

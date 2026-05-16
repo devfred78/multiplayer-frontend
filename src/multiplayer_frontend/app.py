@@ -27,6 +27,11 @@ LANGUAGES = {
         "not_connected": "Not connected",
         "online_users": "Online Users",
         "connect_to_see": "Connect to see users.",
+        "create_account": "Create persistent account",
+        "username": "Username",
+        "password": "Password",
+        "account_created": "Account created successfully!",
+        "user_exists": "User already exists",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -52,6 +57,11 @@ LANGUAGES = {
         "not_connected": "Non connecté",
         "online_users": "Utilisateurs en ligne",
         "connect_to_see": "Connectez-vous pour voir les utilisateurs.",
+        "create_account": "Créer un compte persistant",
+        "username": "Nom d'utilisateur",
+        "password": "Mot de passe",
+        "account_created": "Compte créé avec succès !",
+        "user_exists": "L'utilisateur existe déjà",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -77,6 +87,11 @@ LANGUAGES = {
         "not_connected": "No conectado",
         "online_users": "Usuarios en línea",
         "connect_to_see": "Conéctate para ver los usuarios.",
+        "create_account": "Crear cuenta persistente",
+        "username": "Nombre de usuario",
+        "password": "Contraseña",
+        "account_created": "¡Cuenta creada con éxito!",
+        "user_exists": "El usuario ya existe",
     }
 }
 
@@ -136,6 +151,24 @@ def main():
             admin_password = st.text_input(t["admin_password"], type="password")
             
         connect_btn = st.button(t["connect"])
+        st.divider()
+        
+        # Persistent account creation
+        with st.expander(t["create_account"]):
+            new_user = st.text_input(t["username"], key="new_user")
+            new_pass = st.text_input(t["password"], type="password", key="new_pass")
+            if st.button(t["create_account"], key="create_acc_btn"):
+                try:
+                    # Create a temporary client to perform the registration
+                    temp_client = multiplayer.GameClient(host=server_host, port=server_port)
+                    temp_client.create_account(new_user, new_pass)
+                    st.success(t["account_created"])
+                except Exception as e:
+                    error_msg = str(e)
+                    if "UserAlreadyExistsError" in error_msg:
+                        st.error(t["user_exists"])
+                    else:
+                        st.error(f"Error: {e}")
 
     col1, col2 = st.columns(2)
     

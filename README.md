@@ -50,6 +50,7 @@ The frontend application now integrates the `multiplayer` library to communicate
 - Automatic server connection using `GameClient`.
 - Administrator access using `ServerAdmin` to view server configuration.
 - Real-time listing of active games.
+- Persistent player account creation.
 - MIT License.
 
 ---
