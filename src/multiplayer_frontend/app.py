@@ -56,6 +56,7 @@ LANGUAGES = {
         "logging_active": "Logging Active",
         "server_details": "Server Details",
         "disconnect_warning": "Are you sure you want to disconnect from the server?",
+        "error_listing_users": "Error listing users",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -109,6 +110,7 @@ LANGUAGES = {
         "logging_active": "Journalisation active",
         "server_details": "Détails du Serveur",
         "disconnect_warning": "Êtes-vous sûr de vouloir vous déconnecter du serveur ?",
+        "error_listing_users": "Erreur lors de la récupération des utilisateurs",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -162,6 +164,7 @@ LANGUAGES = {
         "logging_active": "Registro activo",
         "server_details": "Detalles del Servidor",
         "disconnect_warning": "¿Estás seguro de que deseas desconectarte del servidor?",
+        "error_listing_users": "Error al listar los usuarios",
     }
 }
 
@@ -513,7 +516,7 @@ def main():
                 else:
                     st.write("No users online.")
             except Exception as e:
-                st.error(f"Error listing users: {e}")
+                st.error(f"{t['error_listing_users']}: {e}")
         else:
             st.info(t["connect_to_see"])
 
