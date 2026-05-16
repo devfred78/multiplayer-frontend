@@ -124,6 +124,30 @@ def main():
         server_port = st.number_input(t["port"], key="server_port_input", step=1)
         server_pass = st.text_input(t["server_password"], value=default_pass, type="password")
 
+        # Disconnect button (Server level)
+        if "client" in st.session_state:
+            if not st.session_state.confirm_server_disconnect:
+                if st.button(t["disconnect"], key="disconnect_server_btn"):
+                    st.session_state.confirm_server_disconnect = True
+                    st.rerun()
+            else:
+                st.warning(t["disconnect_warning"])
+                cd1, cd2 = st.columns(2)
+                with cd1:
+                    def perform_disconnect():
+                        st.session_state.pop("client", None)
+                        st.session_state.auth_user = ""
+                        st.session_state.auth_pass = ""
+                        st.session_state.confirm_server_disconnect = False
+
+                    if st.button(t["confirm"], key="confirm_server_disconnect_btn", type="primary"):
+                        perform_disconnect()
+                        st.rerun()
+                with cd2:
+                    if st.button(t["cancel"], key="cancel_server_disconnect_btn"):
+                        st.session_state.confirm_server_disconnect = False
+                        st.rerun()
+
     top_col1, top_col2 = st.columns([3, 1])
     with top_col1:
         st.title(t["title"])
@@ -478,29 +502,6 @@ def main():
                         pass
                     pass
             
-            # Disconnect button (Server level)
-            if not st.session_state.confirm_server_disconnect:
-                if st.button(t["disconnect"], key="disconnect_server_btn"):
-                    st.session_state.confirm_server_disconnect = True
-                    st.rerun()
-            else:
-                st.warning(t["disconnect_warning"])
-                cd1, cd2 = st.columns(2)
-                with cd1:
-                    def perform_disconnect():
-                        st.session_state.pop("client", None)
-                        st.session_state.auth_user = ""
-                        st.session_state.auth_pass = ""
-                        st.session_state.confirm_server_disconnect = False
-
-                    if st.button(t["confirm"], key="confirm_server_disconnect_btn", type="primary"):
-                        perform_disconnect()
-                        st.rerun()
-                with cd2:
-                    if st.button(t["cancel"], key="cancel_server_disconnect_btn"):
-                        st.session_state.confirm_server_disconnect = False
-                        st.rerun()
-
             # Show online users
             st.divider()
             st.subheader(t["online_users"])
