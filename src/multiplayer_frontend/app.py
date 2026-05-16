@@ -50,6 +50,12 @@ LANGUAGES = {
         "account_deleted": "Account deleted successfully",
         "confirm": "Confirm",
         "cancel": "Cancel",
+        "uptime": "Uptime",
+        "connected_clients": "Connected Clients",
+        "tls_active": "TLS Active",
+        "persistent_players_active": "Account Creation Active",
+        "logging_active": "Logging Active",
+        "server_details": "Server Details",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -97,6 +103,12 @@ LANGUAGES = {
         "account_deleted": "Compte supprimé avec succès",
         "confirm": "Confirmer",
         "cancel": "Annuler",
+        "uptime": "Temps d'activité",
+        "connected_clients": "Clients connectés",
+        "tls_active": "TLS Activé",
+        "persistent_players_active": "Création de compte active",
+        "logging_active": "Journalisation active",
+        "server_details": "Détails du Serveur",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -144,6 +156,12 @@ LANGUAGES = {
         "account_deleted": "Cuenta eliminada con éxito",
         "confirm": "Confirmar",
         "cancel": "Cancelar",
+        "uptime": "Tiempo de actividad",
+        "connected_clients": "Clientes conectados",
+        "tls_active": "TLS Activado",
+        "persistent_players_active": "Creación de cuenta activa",
+        "logging_active": "Registro activo",
+        "server_details": "Detalles del Servidor",
     }
 }
 
@@ -393,6 +411,24 @@ def main():
     with st.sidebar:
         if "client" in st.session_state:
             st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
+
+            # Show server details if admin
+            if isinstance(st.session_state.client, multiplayer.ServerAdmin):
+                try:
+                    server_info = st.session_state.client.get_server_info()
+                    st.divider()
+                    st.subheader(t["server_details"])
+                    
+                    uptime_sec = server_info.get("uptime", 0)
+                    uptime_str = f"{int(uptime_sec // 3600)}h {int((uptime_sec % 3600) // 60)}m"
+                    st.write(f"**{t['uptime']}:** {uptime_str}")
+                    st.write(f"**{t['connected_clients']}:** {server_info.get('connected_clients', 0)}")
+                    st.write(f"**{t['tls_active']}:** {'✅' if server_info.get('use_tls') else '❌'}")
+                    st.write(f"**{t['persistent_players_active']}:** {'✅' if server_info.get('persistent_players_active') else '❌'}")
+                    st.write(f"**{t['logging_active']}:** {'✅' if server_info.get('logging_active') else '❌'}")
+                except Exception:
+                    # Not an admin or error getting info
+                    pass
 
             st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
 
