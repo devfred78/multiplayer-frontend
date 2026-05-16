@@ -82,6 +82,9 @@ LANGUAGES = {
         "game_result": "Result",
         "duration": "Duration",
         "close": "Close",
+        "players": "Players",
+        "observers": "Observers",
+        "infinite": "infinite",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -159,6 +162,9 @@ LANGUAGES = {
         "game_result": "Résultat",
         "duration": "Durée",
         "close": "Fermer",
+        "players": "Joueurs",
+        "observers": "Observateurs",
+        "infinite": "infini",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -236,6 +242,9 @@ LANGUAGES = {
         "game_result": "Resultado",
         "duration": "Duración",
         "close": "Cerrar",
+        "players": "Jugadores",
+        "observers": "Observadores",
+        "infinite": "infinito",
     }
 }
 
@@ -677,6 +686,25 @@ def main():
                             }
                             bg_color = colors.get(state_str, colors["unknown"])
                             
+                            # Check if joining is possible
+                            max_players = game_info.get('max_players')
+                            current_players = len(game_info.get('players', []))
+                            max_observers = game_info.get('max_observers')
+                            current_observers = len(game_info.get('observers', []))
+                            
+                            # Display remaining slots
+                            players_text = f"{t['players']}: "
+                            if max_players is None:
+                                players_text += t["infinite"]
+                            else:
+                                players_text += f"{max_players - current_players}"
+                                
+                            observers_text = f"{t['observers']}: "
+                            if max_observers is None:
+                                observers_text += t["infinite"]
+                            else:
+                                observers_text += f"{max_observers - current_observers}"
+
                             # Custom CSS for the game box
                             st.markdown(
                                 f"""
@@ -693,8 +721,11 @@ def main():
                                         {game_info.get('name', game_id)}
                                     </div>
                                     <div style="font-size: 2em; margin: 10px 0;">♟️</div>
-                                    <div style="font-size: 0.9em; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px;">
+                                    <div style="font-size: 0.9em; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px;">
                                         {display_status}
+                                    </div>
+                                    <div style="font-size: 0.8em; opacity: 0.9;">
+                                        {players_text} | {observers_text}
                                     </div>
                                 </div>
                                 """,
@@ -703,12 +734,6 @@ def main():
                             
                             # Action buttons
                             b1, b2 = st.columns(2)
-                            
-                            # Check if joining is possible
-                            max_players = game_info.get('max_players')
-                            current_players = len(game_info.get('players', []))
-                            max_observers = game_info.get('max_observers')
-                            current_observers = len(game_info.get('observers', []))
                             
                             can_play = state != "finished" and (max_players is None or current_players < max_players)
                             can_observe = state != "finished" and (max_observers is None or current_observers < max_observers)

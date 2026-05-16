@@ -35,7 +35,8 @@ def test_languages_dict_structure():
         "discover", "default", "no_servers_found", "servers_found", "play", "observe",
         "status_pending", "status_in_progress", "status_pausing", "status_finished",
         "finished_games", "ended_at", "no_finished_games",
-        "details", "players_list", "game_result", "duration", "close"
+        "details", "players_list", "game_result", "duration", "close",
+        "players", "observers", "infinite"
     ]
     for lang, translations in LANGUAGES.items():
         assert lang in ["English", "Français", "Español"]
