@@ -196,10 +196,9 @@ def main():
             if role == t["admin"]:
                 admin_password = st.text_input(t["admin_password"], type="password")
                 
-            connect_btn = st.button(t["disconnect"])
-            if connect_btn:
-                del st.session_state.client
-                st.rerun()
+            st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
+            # No need for connect_btn assignment here as we use on_click or handle it below
+            connect_btn = False 
         else:
             connect_btn = st.button(t["connect"])
         
@@ -227,7 +226,7 @@ def main():
     
     with col1:
         st.subheader(t["status"])
-        if ("client" not in st.session_state and connect_btn) or "client" in st.session_state:
+        if connect_btn or "client" in st.session_state:
             try:
                 if "client" not in st.session_state:
                     # Use admin_password for ServerAdmin if role is admin
