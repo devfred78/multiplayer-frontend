@@ -1,6 +1,8 @@
 import streamlit as st
 import multiplayer
 import os
+from datetime import datetime
+from babel.dates import format_datetime
 
 # Translation dictionary
 LANGUAGES = {
@@ -745,11 +747,17 @@ def main():
                     # Use 'end_time' from server response
                     end_time = ginfo.get('end_time')
                     if end_time:
-                        # end_time is ISO string, try to format it a bit nicer
+                        # end_time is ISO string, format it using babel for localization
                         try:
-                            from datetime import datetime
                             dt = datetime.fromisoformat(end_time)
-                            formatted_time = dt.strftime("%Y-%m-%d %H:%M:%S")
+                            # Get the current locale code (e.g., 'en', 'fr', 'es')
+                            locale_code = "en"
+                            if selected_lang == "Français":
+                                locale_code = "fr"
+                            elif selected_lang == "Español":
+                                locale_code = "es"
+                                
+                            formatted_time = format_datetime(dt, format="medium", locale=locale_code)
                         except Exception:
                             formatted_time = end_time
                         st.write(f"🏁 **{name}** — {t['ended_at']}: {formatted_time}")
@@ -762,4 +770,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-        
+                 
