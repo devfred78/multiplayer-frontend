@@ -263,7 +263,7 @@ def main():
                 srv_label = f"{name} ({host}:{port})"
                 if st.button(srv_label, key=f"srv_{host}_{port}"):
                     st.session_state.server_host_input = host
-                    st.session_state.server_port_input = port
+                    st.session_state.server_port_input = int(port)
                     st.rerun()
             st.divider()
 
@@ -274,7 +274,7 @@ def main():
             st.session_state.server_port_input = default_port
 
         server_host = st.text_input(t["host"], key="server_host_input")
-        server_port = st.number_input(t["port"], key="server_port_input")
+        server_port = st.number_input(t["port"], key="server_port_input", step=1)
         server_pass = st.text_input(t["server_password"], value=default_pass, type="password")
 
     top_col1, top_col2 = st.columns([3, 1])
