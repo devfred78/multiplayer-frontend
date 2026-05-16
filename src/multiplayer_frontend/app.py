@@ -59,6 +59,9 @@ LANGUAGES = {
         "error_listing_users": "Error listing users",
         "no_users": "No users online",
         "server_name": "Server Name",
+        "edit": "Edit",
+        "save": "Save",
+        "discoverable": "Discoverable",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -115,6 +118,9 @@ LANGUAGES = {
         "error_listing_users": "Erreur lors de la récupération des utilisateurs",
         "no_users": "Aucun utilisateur en ligne",
         "server_name": "Nom du Serveur",
+        "edit": "Modifier",
+        "save": "Enregistrer",
+        "discoverable": "Peut être découvert",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -171,6 +177,9 @@ LANGUAGES = {
         "error_listing_users": "Error al listar los usuarios",
         "no_users": "No hay usuarios en línea",
         "server_name": "Nombre del Servidor",
+        "edit": "Modificar",
+        "save": "Guardar",
+        "discoverable": "Puede ser descubierto",
     }
 }
 
@@ -412,10 +421,25 @@ def main():
                         try:
                             # Re-fetch info to get latest uptime
                             info = st.session_state.client.get_server_info()
-                            server_name = info.get("name")
-                            if server_name:
-                                st.write(f"**{t['server_name']}:** {server_name}")
                             
+                            # Server Name
+                            s1, s2 = st.columns([3, 1])
+                            with s1:
+                                if st.session_state.get("editing_server_name"):
+                                    new_name = st.text_input(t["server_name"], value=info.get("name", ""), label_visibility="collapsed")
+                                    if st.button(t["save"], key="save_name_btn"):
+                                        st.session_state.client.set_server_name(new_name)
+                                        st.session_state.editing_server_name = False
+                                        st.rerun()
+                                else:
+                                    server_name = info.get("name")
+                                    if server_name:
+                                        st.write(f"**{t['server_name']}:** {server_name}")
+                            with s2:
+                                if st.button(t["edit"], key="edit_name_btn"):
+                                    st.session_state.editing_server_name = not st.session_state.get("editing_server_name")
+                                    st.rerun()
+
                             uptime_sec = info.get("uptime", 0)
                             hours = int(uptime_sec // 3600)
                             minutes = int((uptime_sec % 3600) // 60)
@@ -423,13 +447,43 @@ def main():
                             uptime_str = f"{hours}h {minutes:02d}m {seconds:02d}s"
                             st.write(f"**{t['uptime']}:** {uptime_str}")
                             st.write(f"**{t['connected_clients']}:** {info.get('connected_clients', 0)}")
+                            
+                            # Persistent Players Active
+                            p1, p2 = st.columns([3, 1])
+                            with p1:
+                                is_active = info.get('persistent_players_active')
+                                st.write(f"**{t['persistent_players_active']}:** {'✅' if is_active else '❌'}")
+                            with p2:
+                                if st.button(t["edit"], key="edit_pp_btn"):
+                                    st.session_state.client.set_persistent_players_enabled(not is_active)
+                                    st.rerun()
+                            
+                            # Logging Active
+                            l1, l2 = st.columns([3, 1])
+                            with l1:
+                                is_logging = info.get('logging_active')
+                                st.write(f"**{t['logging_active']}:** {'✅' if is_logging else '❌'}")
+                            with l2:
+                                if st.button(t["edit"], key="edit_log_btn"):
+                                    st.session_state.client.set_logging_enabled(not is_logging)
+                                    st.rerun()
+
+                            # Discoverable (Hidden inverse)
+                            d1, d2 = st.columns([3, 1])
+                            with d1:
+                                is_hidden = info.get('hidden', False)
+                                is_discoverable = not is_hidden
+                                st.write(f"**{t['discoverable']}:** {'✅' if is_discoverable else '❌'}")
+                            with d2:
+                                if st.button(t["edit"], key="edit_hidden_btn"):
+                                    st.session_state.client.set_server_hidden(not is_hidden)
+                                    st.rerun()
+
                         except Exception:
                             st.write(f"**{t['uptime']}:** {t['unknown']}")
 
                     show_server_uptime()
                     st.write(f"**{t['tls_active']}:** {'✅' if server_info.get('use_tls') else '❌'}")
-                    st.write(f"**{t['persistent_players_active']}:** {'✅' if server_info.get('persistent_players_active') else '❌'}")
-                    st.write(f"**{t['logging_active']}:** {'✅' if server_info.get('logging_active') else '❌'}")
                 except (multiplayer.AuthenticationError, Exception):
                     # Not an admin or error getting info
                     pass
