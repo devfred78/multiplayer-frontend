@@ -1,3 +1,5 @@
+**English** | [Español](README.es.md) | [Français](README.fr.md)
+
 # Multiplayer Frontend
 
 Web interface to access a server created by the `multiplayer` library.
@@ -57,7 +59,3 @@ The frontend application now integrates the `multiplayer` library to communicate
 - Real-time listing of active games.
 - Persistent player account creation.
 - MIT License.
-
----
-
-*Available in other languages:
