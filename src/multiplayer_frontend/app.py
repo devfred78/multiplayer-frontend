@@ -80,6 +80,7 @@ LANGUAGES = {
         "details": "Details",
         "players_list": "Players",
         "game_result": "Result",
+        "duration": "Duration",
         "close": "Close",
     },
     "Français": {
@@ -156,6 +157,7 @@ LANGUAGES = {
         "details": "Détails",
         "players_list": "Joueurs",
         "game_result": "Résultat",
+        "duration": "Durée",
         "close": "Fermer",
     },
     "Español": {
@@ -232,6 +234,7 @@ LANGUAGES = {
         "details": "Detalles",
         "players_list": "Jugadores",
         "game_result": "Resultado",
+        "duration": "Duración",
         "close": "Cerrar",
     }
 }
@@ -773,6 +776,31 @@ def main():
                                 st.write(f"**{t['ended_at']}:** {formatted_time}")
                             except Exception:
                                 st.write(f"**{t['ended_at']}:** {end_time}")
+
+                        # Duration
+                        start_time = game_info.get('start_time')
+                        if start_time and end_time:
+                            try:
+                                dt_start = datetime.fromisoformat(start_time)
+                                dt_end = datetime.fromisoformat(end_time)
+                                duration = dt_end - dt_start
+                                
+                                # Format duration
+                                seconds = int(duration.total_seconds())
+                                hours = seconds // 3600
+                                minutes = (seconds % 3600) // 60
+                                remaining_seconds = seconds % 60
+                                
+                                duration_str = ""
+                                if hours > 0:
+                                    duration_str += f"{hours}h "
+                                if minutes > 0 or hours > 0:
+                                    duration_str += f"{minutes:02d}m "
+                                duration_str += f"{remaining_seconds:02d}s"
+                                
+                                st.write(f"**{t['duration']}:** {duration_str}")
+                            except Exception:
+                                pass
 
                         # Players
                         st.write(f"**{t['players_list']}:**")
