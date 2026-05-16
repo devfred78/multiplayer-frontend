@@ -1,34 +1,87 @@
 import streamlit as st
 import multiplayer
 
+# Translation dictionary
+LANGUAGES = {
+    "English": {
+        "title": "🎮 Multiplayer Frontend",
+        "lib_loaded": "Multiplayer library loaded",
+        "unknown": "unknown",
+        "config": "Configuration",
+        "host": "Server host",
+        "port": "Port",
+        "connect": "Connect",
+        "status": "Server Status",
+        "connecting": "Attempting to connect to",
+        "not_connected": "Not connected",
+        "online_users": "Online Users",
+        "connect_to_see": "Connect to see users.",
+    },
+    "Français": {
+        "title": "🎮 Interface Multijoueur",
+        "lib_loaded": "Bibliothèque multijoueur chargée",
+        "unknown": "inconnu",
+        "config": "Configuration",
+        "host": "Hôte du serveur",
+        "port": "Port",
+        "connect": "Se connecter",
+        "status": "État du serveur",
+        "connecting": "Tentative de connexion à",
+        "not_connected": "Non connecté",
+        "online_users": "Utilisateurs en ligne",
+        "connect_to_see": "Connectez-vous pour voir les utilisateurs.",
+    },
+    "Español": {
+        "title": "🎮 Interfaz Multijugador",
+        "lib_loaded": "Biblioteca multijugador cargada",
+        "unknown": "desconocido",
+        "config": "Configuración",
+        "host": "Host del servidor",
+        "port": "Puerto",
+        "connect": "Conectar",
+        "status": "Estado del servidor",
+        "connecting": "Intentando conectar a",
+        "not_connected": "No conectado",
+        "online_users": "Usuarios en línea",
+        "connect_to_see": "Conéctate para ver los usuarios.",
+    }
+}
+
 def main():
     st.set_page_config(page_title="Multiplayer Frontend", layout="wide")
     
-    st.title("🎮 Multiplayer Frontend")
+    # Language selector in sidebar
+    with st.sidebar:
+        selected_lang = st.selectbox("Language / Langue / Idioma", list(LANGUAGES.keys()))
+        t = LANGUAGES[selected_lang]
+        st.divider()
+
+    st.title(t["title"])
     
-    st.success(f"Multiplayer library loaded (version: {getattr(multiplayer, '__version__', 'unknown')})")
+    version = getattr(multiplayer, '__version__', t["unknown"])
+    st.success(f"{t['lib_loaded']} (version: {version})")
 
     # Interface simulation for the server
     with st.sidebar:
-        st.header("Configuration")
-        server_host = st.text_input("Server host", "localhost")
-        server_port = st.number_input("Port", value=8000)
-        connect_btn = st.button("Connect")
+        st.header(t["config"])
+        server_host = st.text_input(t["host"], "localhost")
+        server_port = st.number_input(t["port"], value=8000)
+        connect_btn = st.button(t["connect"])
 
     col1, col2 = st.columns(2)
     
     with col1:
-        st.subheader("Server Status")
+        st.subheader(t["status"])
         if connect_btn:
-            st.info(f"Attempting to connect to {server_host}:{server_port}...")
+            st.info(f"{t['connecting']} {server_host}:{server_port}...")
             # Here we would call a function from the multiplayer library
             # e.g.: client = multiplayer.Client(server_host, server_port)
         else:
-            st.write("Not connected")
+            st.write(t["not_connected"])
 
     with col2:
-        st.subheader("Online Users")
-        st.write("Connect to see users.")
+        st.subheader(t["online_users"])
+        st.write(t["connect_to_see"])
 
 if __name__ == "__main__":
     main()
