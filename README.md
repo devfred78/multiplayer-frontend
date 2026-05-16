@@ -9,14 +9,13 @@ Interface web pour accéder à un serveur créé par la bibliothèque `multiplay
 #### Mode Développement (Local)
 Pour installer le projet et la bibliothèque `multiplayer` en mode éditable depuis le dossier parent :
 ```bash
-uv sync --group dev
+uv sync
 ```
 
-#### Mode Production
-Pour installer la version de production (définie dans `pyproject.toml` ou via installation directe) :
+#### Mode Production (GitHub)
+Pour forcer l'installation de la version de production depuis GitHub (en ignorant la source locale) :
 ```bash
-uv pip install .
-uv pip install git+https://github.com/devfred78/multiplayer.git@1.0.0
+uv sync --no-dev --no-sources
 ```
 
 ### Sans uv (pip)
