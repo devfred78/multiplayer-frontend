@@ -433,9 +433,16 @@ def main():
                             
                             # Group Admin selection
                             try:
-                                all_players = st.session_state.client.list_all_players()
-                                player_names = [p['name'] for p in all_players]
-                                player_options = [t["none"]] + sorted(player_names)
+                                # list_all_players returns a dict with status and data
+                                players_data = st.session_state.client.list_all_players()
+                                if isinstance(players_data, dict) and players_data.get('status') == 'success':
+                                    player_map = players_data.get('data', {})
+                                    # Only persistent players can be group admins
+                                    persistent_player_names = [p['name'] for p in player_map.values() if p.get('is_persistent')]
+                                    player_options = [t["none"]] + sorted(persistent_player_names)
+                                else:
+                                    player_options = [t["none"]]
+                                
                                 new_g_admin = st.selectbox(t["group_admin"], options=player_options)
                             except Exception:
                                 player_options = [t["none"]]
