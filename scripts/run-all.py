@@ -15,6 +15,12 @@ def run_all():
     # Paths
     multiplayer_server_script = os.path.join("..", "multiplayer", "src", "multiplayer", "run_server.py")
     frontend_app = os.path.join("src", "multiplayer_frontend", "app.py")
+    persistence_dir = os.path.join("tests", "server_data")
+    persistence_path = os.path.join(persistence_dir, "server_data.json")
+
+    # Ensure persistence directory exists
+    if not os.path.exists(persistence_dir):
+        os.makedirs(persistence_dir)
 
     # Start multiplayer server
     print(f"🚀 Starting multiplayer server on {args.host}:{args.port}...")
@@ -24,7 +30,7 @@ def run_all():
         "--port", str(args.port),
         "--admin-password", "admin",
         "--persistence", "json",
-        "--persistence-path", "server_data.json"
+        "--persistence-path", persistence_path
     ]
     if args.password:
         server_cmd.extend(["--password", args.password])
