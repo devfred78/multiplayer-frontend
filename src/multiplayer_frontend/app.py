@@ -47,19 +47,22 @@ LANGUAGES = {
     }
 }
 
-def main():
-    st.set_page_config(page_title="Multiplayer Frontend", layout="wide")
-
-    # Mapping of ISO codes to language names in LANGUAGES
+def get_language_name(browser_locale: str) -> str:
+    """Map ISO locale code to language name."""
     locale_mapping = {
         "fr": "Français",
         "es": "Español",
         "en": "English"
     }
+    short_locale = browser_locale.split("-")[0] if browser_locale else "en"
+    return locale_mapping.get(short_locale, "English")
+
+def main():
+    st.set_page_config(page_title="Multiplayer Frontend", layout="wide")
 
     # Detect browser language
-    browser_locale = st.context.locale.split("-")[0] if st.context.locale else "en"
-    default_lang_name = locale_mapping.get(browser_locale, "English")
+    browser_locale = st.context.locale if st.context.locale else "en"
+    default_lang_name = get_language_name(browser_locale)
 
     # Initialize language in session state
     if "selected_lang" not in st.session_state:

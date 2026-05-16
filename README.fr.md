@@ -29,6 +29,11 @@ pip install -e ../multiplayer # ou via git pour la production
 streamlit run src/multiplayer_frontend/app.py
 ```
 
+## Lancement des tests
+```bash
+uv run pytest
+```
+
 ---
 
 *Disponible en d'autres langues : [English (Anglais)](README.md), [Español (Espagnol)](README.es.md)*
