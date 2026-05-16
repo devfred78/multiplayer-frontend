@@ -1,30 +1,30 @@
 # Multiplayer Frontend
 
-Interface web pour accéder à un serveur créé par la bibliothèque `multiplayer`.
+Web interface to access a server created by the `multiplayer` library.
 
 ## Installation
 
-### Avec uv (recommandé)
+### Using uv (recommended)
 
-#### Mode Développement (Local)
-Pour installer le projet et la bibliothèque `multiplayer` en mode éditable depuis le dossier parent :
+#### Development Mode (Local)
+To install the project and the `multiplayer` library in editable mode from the parent directory:
 ```bash
 uv sync
 ```
 
-#### Mode Production (GitHub)
-Pour forcer l'installation de la version de production depuis GitHub (en ignorant la source locale) :
+#### Production Mode (GitHub)
+To force the installation of the production version from GitHub (ignoring the local source):
 ```bash
 uv sync --no-dev --no-sources
 ```
 
-### Sans uv (pip)
+### Without uv (pip)
 ```bash
 pip install -e .
-pip install -e ../multiplayer # ou via git pour la production
+pip install -e ../multiplayer # or via git for production
 ```
 
-## Lancement de l'application
+## Running the application
 ```bash
 streamlit run src/multiplayer_frontend/app.py
 ```

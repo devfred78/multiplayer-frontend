@@ -6,29 +6,29 @@ def main():
     
     st.title("🎮 Multiplayer Frontend")
     
-    st.success(f"Bibliothèque `multiplayer` chargée (version: {getattr(multiplayer, '__version__', 'inconnue')})")
+    st.success(f"Multiplayer library loaded (version: {getattr(multiplayer, '__version__', 'unknown')})")
 
-    # Simulation d'interface pour le serveur
+    # Interface simulation for the server
     with st.sidebar:
         st.header("Configuration")
-        server_host = st.text_input("Hôte du serveur", "localhost")
+        server_host = st.text_input("Server host", "localhost")
         server_port = st.number_input("Port", value=8000)
-        connect_btn = st.button("Se connecter")
+        connect_btn = st.button("Connect")
 
     col1, col2 = st.columns(2)
     
     with col1:
-        st.subheader("État du serveur")
+        st.subheader("Server Status")
         if connect_btn:
-            st.info(f"Tentative de connexion à {server_host}:{server_port}...")
-            # Ici on appellerait une fonction de la lib multiplayer
-            # ex: client = multiplayer.Client(server_host, server_port)
+            st.info(f"Attempting to connect to {server_host}:{server_port}...")
+            # Here we would call a function from the multiplayer library
+            # e.g.: client = multiplayer.Client(server_host, server_port)
         else:
-            st.write("Non connecté")
+            st.write("Not connected")
 
     with col2:
-        st.subheader("Utilisateurs en ligne")
-        st.write("Connectez-vous pour voir les utilisateurs.")
+        st.subheader("Online Users")
+        st.write("Connect to see users.")
 
 if __name__ == "__main__":
     main()

@@ -1,7 +1,7 @@
 [project]
 name = "multiplayer-frontend"
 version = "0.1.0"
-description = "Interface web pour le serveur multiplayer"
+description = "Web interface for the multiplayer server"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
