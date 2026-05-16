@@ -180,6 +180,13 @@ def main():
         role = st.radio(t["role"], [t["player"], t["admin"]])
         
         if "client" in st.session_state:
+            if role == t["admin"]:
+                st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
+            else:
+                st.session_state.admin_password = ""
+
+            st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
+
             # Persistent account login
             with st.expander(t["login_section"]):
                 st.session_state.auth_user = st.text_input(t["auth_user"], value=st.session_state.auth_user, key="login_user")
@@ -192,13 +199,6 @@ def main():
                     if "client" in st.session_state:
                         del st.session_state.client
                     st.rerun()
-
-            if role == t["admin"]:
-                st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
-            else:
-                st.session_state.admin_password = ""
-                
-            st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
         else:
             if st.button(t["connect"]):
                 try:
