@@ -18,7 +18,13 @@ def run_all():
 
     # Start multiplayer server
     print(f"🚀 Starting multiplayer server on {args.host}:{args.port}...")
-    server_cmd = [sys.executable, multiplayer_server_script, "--host", args.host, "--port", str(args.port)]
+    server_cmd = [
+        sys.executable, multiplayer_server_script, 
+        "--host", args.host, 
+        "--port", str(args.port),
+        "--admin-password", "admin",
+        "--persistence", "none"
+    ]
     if args.password:
         server_cmd.extend(["--password", args.password])
         

@@ -168,16 +168,16 @@ def main():
         
         role = st.radio(t["role"], [t["player"], t["admin"]])
         
-        # Persistent account login
-        with st.expander(t["login_section"]):
-            auth_user = st.text_input(t["auth_user"], key="login_user")
-            auth_pass = st.text_input(t["auth_password"], type="password", key="login_pass")
-
-        admin_password = ""
-        if role == t["admin"]:
-            admin_password = st.text_input(t["admin_password"], type="password")
-            
         if "client" in st.session_state:
+            # Persistent account login
+            with st.expander(t["login_section"]):
+                auth_user = st.text_input(t["auth_user"], key="login_user")
+                auth_pass = st.text_input(t["auth_password"], type="password", key="login_pass")
+
+            admin_password = ""
+            if role == t["admin"]:
+                admin_password = st.text_input(t["admin_password"], type="password")
+                
             connect_btn = st.button(t["disconnect"])
             if connect_btn:
                 del st.session_state.client
@@ -187,22 +187,23 @@ def main():
         
         st.divider()
         
-        # Persistent account creation
-        with st.expander(t["create_account"]):
-            new_user = st.text_input(t["username"], key="new_user")
-            new_pass = st.text_input(t["password"], type="password", key="new_pass")
-            if st.button(t["create_account"], key="create_acc_btn"):
-                try:
-                    # Create a temporary client to perform the registration
-                    temp_client = multiplayer.GameClient(host=server_host, port=server_port)
-                    temp_client.create_account(new_user, new_pass)
-                    st.success(t["account_created"])
-                except Exception as e:
-                    error_msg = str(e)
-                    if "UserAlreadyExistsError" in error_msg:
-                        st.error(t["user_exists"])
-                    else:
-                        st.error(f"Error: {e}")
+        if "client" in st.session_state:
+            # Persistent account creation
+            with st.expander(t["create_account"]):
+                new_user = st.text_input(t["username"], key="new_user")
+                new_pass = st.text_input(t["password"], type="password", key="new_pass")
+                if st.button(t["create_account"], key="create_acc_btn"):
+                    try:
+                        # Create a temporary client to perform the registration
+                        temp_client = multiplayer.GameClient(host=server_host, port=server_port)
+                        temp_client.create_account(new_user, new_pass)
+                        st.success(t["account_created"])
+                    except Exception as e:
+                        error_msg = str(e)
+                        if "UserAlreadyExistsError" in error_msg:
+                            st.error(t["user_exists"])
+                        else:
+                            st.error(f"Error: {e}")
 
     col1, col2 = st.columns(2)
     
