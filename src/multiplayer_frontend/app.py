@@ -742,6 +742,7 @@ def main():
             if finished_games:
                 for gid, ginfo in finished_games.items():
                     name = ginfo.get('name', gid)
+                    # Use 'end_time' from server response
                     end_time = ginfo.get('end_time')
                     if end_time:
                         # end_time is ISO string, try to format it a bit nicer
