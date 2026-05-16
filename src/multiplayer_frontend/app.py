@@ -55,6 +55,7 @@ LANGUAGES = {
         "persistent_players_active": "Account Creation Active",
         "logging_active": "Logging Active",
         "server_details": "Server Details",
+        "disconnect_warning": "Are you sure you want to disconnect from the server?",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -107,6 +108,7 @@ LANGUAGES = {
         "persistent_players_active": "Création de compte active",
         "logging_active": "Journalisation active",
         "server_details": "Détails du Serveur",
+        "disconnect_warning": "Êtes-vous sûr de vouloir vous déconnecter du serveur ?",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -159,6 +161,7 @@ LANGUAGES = {
         "persistent_players_active": "Creación de cuenta activa",
         "logging_active": "Registro activo",
         "server_details": "Detalles del Servidor",
+        "disconnect_warning": "¿Estás seguro de que deseas desconectarte del servidor?",
     }
 }
 
@@ -378,6 +381,8 @@ def main():
         st.session_state.auth_user = ""
     if "auth_pass" not in st.session_state:
         st.session_state.auth_pass = ""
+    if "confirm_server_disconnect" not in st.session_state:
+        st.session_state.confirm_server_disconnect = False
 
     with st.sidebar:
         if "client" in st.session_state:
@@ -412,7 +417,27 @@ def main():
                     # Not an admin or error getting info
                     pass
 
-            st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
+            if not st.session_state.confirm_server_disconnect:
+                if st.button(t["disconnect"]):
+                    st.session_state.confirm_server_disconnect = True
+                    st.rerun()
+            else:
+                st.warning(t["disconnect_warning"])
+                cd1, cd2 = st.columns(2)
+                with cd1:
+                    def perform_disconnect():
+                        st.session_state.pop("client", None)
+                        st.session_state.auth_user = ""
+                        st.session_state.auth_pass = ""
+                        st.session_state.confirm_server_disconnect = False
+
+                    if st.button(t["confirm"], key="confirm_server_disconnect_btn", type="primary"):
+                        perform_disconnect()
+                        st.rerun()
+                with cd2:
+                    if st.button(t["cancel"], key="cancel_server_disconnect_btn"):
+                        st.session_state.confirm_server_disconnect = False
+                        st.rerun()
 
         else:
             if st.button(t["connect"]):
@@ -457,30 +482,4 @@ def main():
                 
             except Exception as e:
                 st.error(f"Error: {e}")
-                if "client" in st.session_state:
-                    del st.session_state.client
-        else:
-            st.write(t["not_connected"])
-
-    with col2:
-        st.subheader(t["active_games"])
-        if "client" in st.session_state:
-            try:
-                games = st.session_state.client.list_games()
-                if games:
-                    for gid, gdata in games.items():
-                        st.write(f"**{gid}**: {gdata.get('name', t['unknown'])} ({gdata.get('state', t['unknown'])})")
-                else:
-                    st.write(t["no_games"])
-            except Exception as e:
-                error_msg = str(e)
-                if "Persistent player account not found" in error_msg:
-                    st.write(t["no_games"])
-                else:
-                    st.error(f"Error listing games: {e}")
-        else:
-            st.write(t["connect_to_see"])
-
-
-if __name__ == "__main__":
-    main()
+        

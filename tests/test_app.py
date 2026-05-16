@@ -30,7 +30,7 @@ def test_languages_dict_structure():
         "change_password", "new_password", "confirm_password", "passwords_not_matching",
         "password_changed", "delete_account", "delete_account_warning", "account_deleted",
         "confirm", "cancel", "uptime", "connected_clients", "tls_active",
-        "persistent_players_active", "logging_active", "server_details"
+        "persistent_players_active", "logging_active", "server_details", "disconnect_warning"
     ]
     for lang, translations in LANGUAGES.items():
         assert lang in ["English", "Français", "Español"]
