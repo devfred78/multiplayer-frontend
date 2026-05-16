@@ -549,23 +549,9 @@ def main():
     with col1:
         st.subheader(t["status"])
         if "client" in st.session_state:
-            try:
-                client = st.session_state.client
-                st.success(f"{t['connected']} {server_host}:{server_port}")
-                
-                if isinstance(client, multiplayer.ServerAdmin):
-                    st.markdown(f"### {t['server_info']}")
-                    try:
-                        info = client.get_server_info()
-                        st.json(info)
-                    except Exception as e:
-                        if "Invalid persistent player password" in str(e):
-                            st.error(t["login_failed"])
-                        else:
-                            st.error(f"Error fetching info: {e}")
-                
-            except Exception as e:
-                st.error(f"Error: {e}")
+            st.success(f"{t['connected']} {server_host}:{server_port}")
+        else:
+            st.info(t["not_connected"])
 
         st.subheader(t["active_games"])
         if "client" in st.session_state:
