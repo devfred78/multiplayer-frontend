@@ -49,10 +49,37 @@ LANGUAGES = {
 
 def main():
     st.set_page_config(page_title="Multiplayer Frontend", layout="wide")
+
+    # Mapping of ISO codes to language names in LANGUAGES
+    locale_mapping = {
+        "fr": "Français",
+        "es": "Español",
+        "en": "English"
+    }
+
+    # Detect browser language
+    browser_locale = st.context.locale.split("-")[0] if st.context.locale else "en"
+    default_lang_name = locale_mapping.get(browser_locale, "English")
+
+    # Initialize language in session state
+    if "selected_lang" not in st.session_state:
+        st.session_state.selected_lang = default_lang_name
     
     # Language selector in sidebar
     with st.sidebar:
-        selected_lang = st.selectbox("Language / Langue / Idioma", list(LANGUAGES.keys()))
+        # We use the session state value for the index
+        lang_options = list(LANGUAGES.keys())
+        default_index = lang_options.index(st.session_state.selected_lang)
+        
+        selected_lang = st.selectbox(
+            "Language / Langue / Idioma",
+            lang_options,
+            index=default_index,
+            key="lang_selector"
+        )
+        
+        # Update session state if changed
+        st.session_state.selected_lang = selected_lang
         t = LANGUAGES[selected_lang]
         st.divider()
 
