@@ -482,4 +482,41 @@ def main():
                 
             except Exception as e:
                 st.error(f"Error: {e}")
+
+        st.subheader(t["active_games"])
+        if "client" in st.session_state:
+            try:
+                games = st.session_state.client.list_games()
+                if games:
+                    for game_id, game_info in games.items():
+                        st.write(f"**{game_info.get('name', game_id)}** ({game_id})")
+                        st.write(f"Users: {', '.join(game_info.get('players', []))}")
+                else:
+                    st.info(t["no_games"])
+            except Exception as e:
+                error_msg = str(e)
+                if "Persistent player account not found" in error_msg:
+                    st.info(t["no_games"])
+                else:
+                    st.error(f"Error listing games: {e}")
+        else:
+            st.info(t["not_connected"])
+
+    with col2:
+        st.subheader(t["online_users"])
+        if "client" in st.session_state:
+            try:
+                users = st.session_state.client.list_users()
+                if users:
+                    for user in users:
+                        st.write(f"👤 {user}")
+                else:
+                    st.write("No users online.")
+            except Exception as e:
+                st.error(f"Error listing users: {e}")
+        else:
+            st.info(t["connect_to_see"])
+
+if __name__ == "__main__":
+    main()
         
