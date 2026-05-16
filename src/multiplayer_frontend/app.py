@@ -1,27 +1,12 @@
 import streamlit as st
-import os
-
-try:
-    import multiplayer
-    MULTIPLAYER_AVAILABLE = True
-except ImportError:
-    MULTIPLAYER_AVAILABLE = False
+import multiplayer
 
 def main():
     st.set_page_config(page_title="Multiplayer Frontend", layout="wide")
     
     st.title("🎮 Multiplayer Frontend")
     
-    if not MULTIPLAYER_AVAILABLE:
-        st.error("La bibliothèque `multiplayer` n'est pas installée.")
-        st.info("""
-        Pour l'installer :
-        - **Développement** : `pip install -e ../multiplayer`
-        - **Production** : `pip install git+https://github.com/devfred78/multiplayer.git@1.0.0`
-        """)
-        return
-
-    st.success(f"Bibliothèque `multiplayer` détectée (version: {getattr(multiplayer, '__version__', 'inconnue')})")
+    st.success(f"Bibliothèque `multiplayer` chargée (version: {getattr(multiplayer, '__version__', 'inconnue')})")
 
     # Simulation d'interface pour le serveur
     with st.sidebar:

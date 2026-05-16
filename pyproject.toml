@@ -8,6 +8,14 @@ dependencies = [
     "streamlit>=1.35.0",
 ]
 
+[dependency-groups]
+dev = [
+    "multiplayer",
+]
+
+[tool.uv.sources]
+multiplayer = { path = "../multiplayer", editable = true }
+
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
