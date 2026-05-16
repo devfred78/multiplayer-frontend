@@ -76,5 +76,8 @@
     "close": "Fermer",
     "players": "Joueurs",
     "observers": "Observateurs",
-    "infinite": "infini"
+    "infinite": "infini",
+    "filter_by_group": "Filtrer par groupe",
+    "filter_all": "Tous les groupes",
+    "group_none": "Aucun groupe"
 }
