@@ -29,9 +29,21 @@ pip install -e ../multiplayer # or via git for production
 streamlit run src/multiplayer_frontend/app.py
 ```
 
+## Run both server and frontend
+To launch both the multiplayer server and the frontend interface at once:
+```bash
+uv run python scripts/run-all.py
+```
+
 ## Running tests
 ```bash
 uv run pytest
+```
+
+## Project validation
+To run both linting (ruff) and tests:
+```bash
+uv run python scripts/check-project.py
 ```
 
 ---
