@@ -388,10 +388,23 @@ def main():
                     st.divider()
                     st.subheader(t["server_details"])
                     
-                    uptime_sec = server_info.get("uptime", 0)
-                    uptime_str = f"{int(uptime_sec // 3600)}h {int((uptime_sec % 3600) // 60)}m"
-                    st.write(f"**{t['uptime']}:** {uptime_str}")
-                    st.write(f"**{t['connected_clients']}:** {server_info.get('connected_clients', 0)}")
+                    # Use a fragment to auto-update the server info every second
+                    @st.fragment(run_every=1)
+                    def show_server_uptime():
+                        try:
+                            # Re-fetch info to get latest uptime
+                            info = st.session_state.client.get_server_info()
+                            uptime_sec = info.get("uptime", 0)
+                            hours = int(uptime_sec // 3600)
+                            minutes = int((uptime_sec % 3600) // 60)
+                            seconds = int(uptime_sec % 60)
+                            uptime_str = f"{hours}h {minutes:02d}m {seconds:02d}s"
+                            st.write(f"**{t['uptime']}:** {uptime_str}")
+                            st.write(f"**{t['connected_clients']}:** {info.get('connected_clients', 0)}")
+                        except Exception:
+                            st.write(f"**{t['uptime']}:** {t['unknown']}")
+
+                    show_server_uptime()
                     st.write(f"**{t['tls_active']}:** {'✅' if server_info.get('use_tls') else '❌'}")
                     st.write(f"**{t['persistent_players_active']}:** {'✅' if server_info.get('persistent_players_active') else '❌'}")
                     st.write(f"**{t['logging_active']}:** {'✅' if server_info.get('logging_active') else '❌'}")
