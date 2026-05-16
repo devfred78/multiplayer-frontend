@@ -484,8 +484,11 @@ def main():
 
                     show_server_uptime()
                     st.write(f"**{t['tls_active']}:** {'✅' if server_info.get('use_tls') else '❌'}")
-                except (multiplayer.AuthenticationError, Exception):
+                except (multiplayer.AuthenticationError, Exception) as e:
                     # Not an admin or error getting info
+                    if "Invalid persistent player password" in str(e):
+                        # Show error in the auth section instead of here
+                        pass
                     pass
 
             if not st.session_state.confirm_server_disconnect:
@@ -549,7 +552,10 @@ def main():
                         info = client.get_server_info()
                         st.json(info)
                     except Exception as e:
-                        st.error(f"Error fetching info: {e}")
+                        if "Invalid persistent player password" in str(e):
+                            st.error(t["login_failed"])
+                        else:
+                            st.error(f"Error fetching info: {e}")
                 
             except Exception as e:
                 st.error(f"Error: {e}")
@@ -566,7 +572,7 @@ def main():
                     st.info(t["no_games"])
             except Exception as e:
                 error_msg = str(e)
-                if "Persistent player account not found" in error_msg:
+                if "Persistent player account not found" in error_msg or "Invalid persistent player password" in error_msg:
                     st.info(t["no_games"])
                 else:
                     st.error(f"Error listing games: {e}")
@@ -584,7 +590,10 @@ def main():
                 else:
                     st.write(t["no_users"])
             except Exception as e:
-                st.error(f"{t['error_listing_users']}: {e}")
+                if "Invalid persistent player password" in str(e):
+                    st.write(t["no_users"])
+                else:
+                    st.error(f"{t['error_listing_users']}: {e}")
         else:
             st.info(t["connect_to_see"])
 
