@@ -1,0 +1,53 @@
+# --- SECURITY (CRITICAL) ---
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+.secrets.baseline
+cert/
+
+# --- PYTHON ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv
+venv/
+ENV/
+env/
+build/
+dist/
+*.egg-info/
+
+# --- TESTS & QUALITY ---
+.pytest_cache/
+.tox/
+.nox/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# --- DOCKER ---
+.docker/
+# We keep the Dockerfile, but we mostly forget the persistent data
+
+# Use a more specific rule for ignored data to avoid blocking subdirectories
+/data/
+db_data/
+
+# --- IDE (VS Code, PyCharm) ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- PROJECT SPECIFICS --
+resources/
+
+# Local configuration and documentation
+private-doc/
