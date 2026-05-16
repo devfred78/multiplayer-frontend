@@ -14,7 +14,6 @@ LANGUAGES = {
         "server_password": "Server Password",
         "connect": "Connect",
         "disconnect": "Disconnect",
-        "admin_password": "Admin Password",
         "login_section": "Login to account",
         "auth_user": "Account Username",
         "auth_password": "Account Password",
@@ -67,7 +66,6 @@ LANGUAGES = {
         "server_password": "Mot de passe serveur",
         "connect": "Se connecter",
         "disconnect": "Se déconnecter",
-        "admin_password": "Mot de passe Admin",
         "login_section": "Connexion au compte",
         "auth_user": "Nom d'utilisateur compte",
         "auth_password": "Mot de passe compte",
@@ -120,7 +118,6 @@ LANGUAGES = {
         "server_password": "Contraseña del servidor",
         "connect": "Conectar",
         "disconnect": "Desconectar",
-        "admin_password": "Contraseña Admin",
         "login_section": "Iniciar sesión",
         "auth_user": "Usuario de la cuenta",
         "auth_password": "Contraseña de la cuenta",
@@ -287,18 +284,11 @@ def main():
                                     st.success(t["account_deleted"])
                                     
                                     # Logout from account after deletion
-                                    if st.session_state.admin_password:
-                                        new_client = multiplayer.ServerAdmin(
-                                            host=server_host,
-                                            port=server_port,
-                                            admin_password=st.session_state.admin_password
-                                        )
-                                    else:
-                                        new_client = multiplayer.GameClient(
-                                            host=server_host,
-                                            port=server_port,
-                                            password=server_pass
-                                        )
+                                    new_client = multiplayer.GameClient(
+                                        host=server_host,
+                                        port=server_port,
+                                        password=server_pass
+                                    )
                                     st.session_state.client = new_client
                                     st.session_state.auth_user = ""
                                     st.session_state.auth_pass = ""
@@ -317,19 +307,12 @@ def main():
                     if st.button(t["disconnect"], key="logout_acc_btn"):
                         # To logout from account but stay on server, we need to recreate the client without auth
                         try:
-                            # Revert to a basic client or keep ServerAdmin but without user auth
-                            if st.session_state.admin_password:
-                                new_client = multiplayer.ServerAdmin(
-                                    host=server_host,
-                                    port=server_port,
-                                    admin_password=st.session_state.admin_password
-                                )
-                            else:
-                                new_client = multiplayer.GameClient(
-                                    host=server_host,
-                                    port=server_port,
-                                    password=server_pass
-                                )
+                            # Revert to a basic client
+                            new_client = multiplayer.GameClient(
+                                host=server_host,
+                                port=server_port,
+                                password=server_pass
+                            )
                             st.session_state.client = new_client
                             st.session_state.auth_user = ""
                             st.session_state.auth_pass = ""
@@ -350,23 +333,13 @@ def main():
                                 try:
                                     # Create the new client with credentials
                                     # We use ServerAdmin if we have a persistent account, 
-                                    # it will handle permissions based on user role or admin password.
-                                    if st.session_state.admin_password or st.session_state.auth_user:
-                                        new_client = multiplayer.ServerAdmin(
-                                            host=server_host,
-                                            port=server_port,
-                                            admin_password=st.session_state.admin_password if st.session_state.admin_password else None,
-                                            auth_user=st.session_state.auth_user,
-                                            auth_password=st.session_state.auth_pass
-                                        )
-                                    else:
-                                        new_client = multiplayer.GameClient(
-                                            host=server_host,
-                                            port=server_port,
-                                            password=server_pass,
-                                            auth_user=st.session_state.auth_user,
-                                            auth_password=st.session_state.auth_pass
-                                        )
+                                    # it will handle permissions based on user role.
+                                    new_client = multiplayer.ServerAdmin(
+                                        host=server_host,
+                                        port=server_port,
+                                        auth_user=st.session_state.auth_user,
+                                        auth_password=st.session_state.auth_pass
+                                    )
                                     
                                     # Update the session client
                                     st.session_state.client = new_client
@@ -405,13 +378,9 @@ def main():
         st.session_state.auth_user = ""
     if "auth_pass" not in st.session_state:
         st.session_state.auth_pass = ""
-    if "admin_password" not in st.session_state:
-        st.session_state.admin_password = ""
 
     with st.sidebar:
         if "client" in st.session_state:
-            st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
-
             # Show server details if admin
             if isinstance(st.session_state.client, multiplayer.ServerAdmin):
                 try:
