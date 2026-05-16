@@ -77,6 +77,10 @@ LANGUAGES = {
         "finished_games": "Finished Games",
         "ended_at": "Ended at",
         "no_finished_games": "No finished games found.",
+        "details": "Details",
+        "players_list": "Players",
+        "game_result": "Result",
+        "close": "Close",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -149,6 +153,10 @@ LANGUAGES = {
         "finished_games": "Parties terminées",
         "ended_at": "Terminé le",
         "no_finished_games": "Aucune partie terminée trouvée.",
+        "details": "Détails",
+        "players_list": "Joueurs",
+        "game_result": "Résultat",
+        "close": "Fermer",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -221,6 +229,10 @@ LANGUAGES = {
         "finished_games": "Partidas Terminadas",
         "ended_at": "Terminado el",
         "no_finished_games": "No se encontraron partidas terminadas.",
+        "details": "Detalles",
+        "players_list": "Jugadores",
+        "game_result": "Resultado",
+        "close": "Cerrar",
     }
 }
 
@@ -733,6 +745,50 @@ def main():
         else:
             st.info(t["connect_to_see"])
 
+    @st.dialog(t["details"])
+    def show_game_details(ginfo):
+        st.write(f"### {ginfo.get('name', 'Game')}")
+        
+        # Date
+        end_time = ginfo.get('end_time')
+        if end_time:
+            try:
+                dt = datetime.fromisoformat(end_time)
+                locale_code = "en"
+                if selected_lang == "Français":
+                    locale_code = "fr"
+                elif selected_lang == "Español":
+                    locale_code = "es"
+                formatted_time = format_datetime(dt, format="medium", locale=locale_code)
+                st.write(f"**{t['ended_at']}:** {formatted_time}")
+            except Exception:
+                st.write(f"**{t['ended_at']}:** {end_time}")
+
+        # Players
+        st.write(f"**{t['players_list']}:**")
+        players = ginfo.get('players', [])
+        if players:
+            for p in players:
+                st.write(f"- {p}")
+        else:
+            st.write("-")
+
+        # Result
+        st.write(f"**{t['game_result']}:**")
+        custom_state = ginfo.get('custom_state', {})
+        if custom_state:
+            # Try to display in a nice way if it's a dict
+            if isinstance(custom_state, dict):
+                for k, v in custom_state.items():
+                    st.write(f"- {k}: {v}")
+            else:
+                st.write(f"- {custom_state}")
+        else:
+            st.write("-")
+
+        if st.button(t["close"]):
+            st.rerun()
+
     # Finished Games section for Admins
     if "client" in st.session_state and isinstance(st.session_state.client, multiplayer.ServerAdmin):
         st.divider()
@@ -746,23 +802,25 @@ def main():
                     name = ginfo.get('name', gid)
                     # Use 'end_time' from server response
                     end_time = ginfo.get('end_time')
+                    formatted_time = ""
                     if end_time:
-                        # end_time is ISO string, format it using babel for localization
                         try:
                             dt = datetime.fromisoformat(end_time)
-                            # Get the current locale code (e.g., 'en', 'fr', 'es')
                             locale_code = "en"
                             if selected_lang == "Français":
                                 locale_code = "fr"
                             elif selected_lang == "Español":
                                 locale_code = "es"
-                                
-                            formatted_time = format_datetime(dt, format="medium", locale=locale_code)
+                            formatted_time = format_datetime(dt, format="short", locale=locale_code)
                         except Exception:
                             formatted_time = end_time
-                        st.write(f"🏁 **{name}** — {t['ended_at']}: {formatted_time}")
-                    else:
-                        st.write(f"🏁 **{name}**")
+                    
+                    label = f"🏁 {name}"
+                    if formatted_time:
+                        label += f" — {formatted_time}"
+                    
+                    if st.button(label, key=f"details_{gid}"):
+                        show_game_details(ginfo)
             else:
                 st.info(t["no_finished_games"])
         except Exception as e:
