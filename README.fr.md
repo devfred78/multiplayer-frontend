@@ -34,6 +34,10 @@ Pour lancer simultanément le serveur multijoueur et l'interface frontend :
 ```bash
 uv run python scripts/run-all.py
 ```
+Vous pouvez également spécifier l'hôte, le port et le mot de passe du serveur :
+```bash
+uv run python scripts/run-all.py --host 0.0.0.0 --port 12345 --password mysecret
+```
 
 ## Lancement des tests
 ```bash
@@ -47,7 +51,8 @@ uv run python scripts/check-project.py
 ```
 
 L'application frontend intègre désormais la bibliothèque `multiplayer` pour communiquer avec un serveur en cours d'exécution. Elle prend en charge :
-- Connexion automatique au serveur via `GameClient`.
+- Connexion automatique au serveur via `GameClient` (avec mot de passe optionnel).
+- Connexion au compte persistant (Nom d'utilisateur/Mot de passe).
 - Accès administrateur via `ServerAdmin` pour visualiser la configuration du serveur.
 - Liste en temps réel des parties actives.
 - Création de comptes de joueurs persistants.
@@ -55,4 +60,4 @@ L'application frontend intègre désormais la bibliothèque `multiplayer` pour c
 
 ---
 
-*Disponible en d'autres langues : [English (Anglais)](README.md), [Español (Espagnol)](README.es.md)*
+*Dispo

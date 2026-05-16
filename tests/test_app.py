@@ -20,7 +20,8 @@ def test_get_language_name_default():
 def test_languages_dict_structure():
     required_keys = [
         "title", "lib_loaded", "unknown", "config", "host", "port", 
-        "connect", "role", "player", "admin", "admin_password",
+        "server_password", "connect", "disconnect", "role", "player", 
+        "admin", "admin_password", "login_section", "auth_user", "auth_password",
         "status", "connecting", "connected", "connection_error", 
         "auth_error", "server_info", "version", "active_games", 
         "no_games", "not_connected", "online_users", "connect_to_see",

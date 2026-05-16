@@ -2,16 +2,28 @@ import subprocess
 import time
 import sys
 import os
+import argparse
 
 def run_all():
+    parser = argparse.ArgumentParser(description="Run multiplayer server and frontend.")
+    parser.add_argument("--host", default="127.0.0.1", help="Server host (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=65432, help="Server port (default: 65432)")
+    parser.add_argument("--password", help="Server password")
+    
+    args = parser.parse_args()
+
     # Paths
     multiplayer_server_script = os.path.join("..", "multiplayer", "src", "multiplayer", "run_server.py")
     frontend_app = os.path.join("src", "multiplayer_frontend", "app.py")
 
     # Start multiplayer server
-    print("🚀 Starting multiplayer server...")
+    print(f"🚀 Starting multiplayer server on {args.host}:{args.port}...")
+    server_cmd = [sys.executable, multiplayer_server_script, "--host", args.host, "--port", str(args.port)]
+    if args.password:
+        server_cmd.extend(["--password", args.password])
+        
     server_process = subprocess.Popen(
-        [sys.executable, multiplayer_server_script, "--host", "127.0.0.1", "--port", "65432"],
+        server_cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True
@@ -27,21 +39,28 @@ def run_all():
         print(f"STDERR: {stderr}")
         sys.exit(1)
 
-    print("✅ Multiplayer server started on 127.0.0.1:65432")
+    print(f"✅ Multiplayer server started on {args.host}:{args.port}")
 
     # Start streamlit frontend
     print("🚀 Starting multiplayer frontend...")
     frontend_process = None
     try:
+        # Prepare environment variables for frontend
+        env = os.environ.copy()
+        env["SERVER_HOST"] = args.host
+        env["SERVER_PORT"] = str(args.port)
+        if args.password:
+            env["SERVER_PASSWORD"] = args.password
+
         # We use 'uv run streamlit run' if available, otherwise just 'streamlit run'
         # Since the user uses uv, we'll try uv first
         cmd = ["uv", "run", "streamlit", "run", frontend_app]
         
-        frontend_process = subprocess.Popen(cmd)
+        frontend_process = subprocess.Popen(cmd, env=env)
         
         print("\n---")
         print("Both servers are running!")
-        print("Multiplayer Server: 127.0.0.1:65432")
+        print(f"Multiplayer Server: {args.host}:{args.port}")
         print("Frontend: Check the Streamlit URL above (usually http://localhost:8501)")
         print("Press Ctrl+C to stop both servers.")
         print("---\n")

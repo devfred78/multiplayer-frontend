@@ -34,6 +34,10 @@ To launch both the multiplayer server and the frontend interface at once:
 ```bash
 uv run python scripts/run-all.py
 ```
+You can also specify the server host, port and password:
+```bash
+uv run python scripts/run-all.py --host 0.0.0.0 --port 12345 --password mysecret
+```
 
 ## Running tests
 ```bash
@@ -47,7 +51,8 @@ uv run python scripts/check-project.py
 ```
 
 The frontend application now integrates the `multiplayer` library to communicate with a running server. It supports:
-- Automatic server connection using `GameClient`.
+- Automatic server connection using `GameClient` (with optional password).
+- Persistent account login (Username/Password).
 - Administrator access using `ServerAdmin` to view server configuration.
 - Real-time listing of active games.
 - Persistent player account creation.
@@ -55,4 +60,4 @@ The frontend application now integrates the `multiplayer` library to communicate
 
 ---
 
-*Available in other languages: [Français (French)](README.fr.md), [Español (Spanish)](README.es.md)*
+*Available in other languages:

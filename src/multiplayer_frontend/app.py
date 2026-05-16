@@ -1,5 +1,6 @@
 import streamlit as st
 import multiplayer
+import os
 
 # Translation dictionary
 LANGUAGES = {
@@ -10,11 +11,16 @@ LANGUAGES = {
         "config": "Configuration",
         "host": "Server host",
         "port": "Port",
+        "server_password": "Server Password",
         "connect": "Connect",
+        "disconnect": "Disconnect",
         "role": "Role",
         "player": "Player",
         "admin": "Administrator",
         "admin_password": "Admin Password",
+        "login_section": "Login to account",
+        "auth_user": "Account Username",
+        "auth_password": "Account Password",
         "status": "Server Status",
         "connecting": "Attempting to connect to",
         "connected": "Connected to",
@@ -40,11 +46,16 @@ LANGUAGES = {
         "config": "Configuration",
         "host": "Hôte du serveur",
         "port": "Port",
+        "server_password": "Mot de passe serveur",
         "connect": "Se connecter",
+        "disconnect": "Se déconnecter",
         "role": "Rôle",
         "player": "Joueur",
         "admin": "Administrateur",
         "admin_password": "Mot de passe Admin",
+        "login_section": "Connexion au compte",
+        "auth_user": "Nom d'utilisateur compte",
+        "auth_password": "Mot de passe compte",
         "status": "État du serveur",
         "connecting": "Tentative de connexion à",
         "connected": "Connecté à",
@@ -70,11 +81,16 @@ LANGUAGES = {
         "config": "Configuración",
         "host": "Host del servidor",
         "port": "Puerto",
+        "server_password": "Contraseña del servidor",
         "connect": "Conectar",
+        "disconnect": "Desconectar",
         "role": "Rol",
         "player": "Jugador",
         "admin": "Administrador",
         "admin_password": "Contraseña Admin",
+        "login_section": "Iniciar sesión",
+        "auth_user": "Usuario de la cuenta",
+        "auth_password": "Contraseña de la cuenta",
         "status": "Estado del servidor",
         "connecting": "Intentando conectar a",
         "connected": "Conectado a",
@@ -142,15 +158,33 @@ def main():
     # Interface for the server
     with st.sidebar:
         st.header(t["config"])
-        server_host = st.text_input(t["host"], "localhost")
-        server_port = st.number_input(t["port"], value=65432)
+        default_host = os.environ.get("SERVER_HOST", "localhost")
+        default_port = int(os.environ.get("SERVER_PORT", 65432))
+        default_pass = os.environ.get("SERVER_PASSWORD", "")
+
+        server_host = st.text_input(t["host"], default_host)
+        server_port = st.number_input(t["port"], value=default_port)
+        server_pass = st.text_input(t["server_password"], value=default_pass, type="password")
         
         role = st.radio(t["role"], [t["player"], t["admin"]])
+        
+        # Persistent account login
+        with st.expander(t["login_section"]):
+            auth_user = st.text_input(t["auth_user"], key="login_user")
+            auth_pass = st.text_input(t["auth_password"], type="password", key="login_pass")
+
         admin_password = ""
         if role == t["admin"]:
             admin_password = st.text_input(t["admin_password"], type="password")
             
-        connect_btn = st.button(t["connect"])
+        if "client" in st.session_state:
+            connect_btn = st.button(t["disconnect"])
+            if connect_btn:
+                del st.session_state.client
+                st.rerun()
+        else:
+            connect_btn = st.button(t["connect"])
+        
         st.divider()
         
         # Persistent account creation
@@ -174,19 +208,30 @@ def main():
     
     with col1:
         st.subheader(t["status"])
-        if connect_btn or "client" in st.session_state:
+        if ("client" not in st.session_state and connect_btn) or "client" in st.session_state:
             try:
-                if connect_btn or "client" not in st.session_state:
+                if "client" not in st.session_state:
+                    # Use admin_password for ServerAdmin if role is admin
+                    # otherwise use server_pass for GameClient
+                    # BUT both can also use auth_user/auth_password
+                    
+                    actual_pass = admin_password if role == t["admin"] and admin_password else server_pass
+
                     if role == t["admin"]:
                         client = multiplayer.ServerAdmin(
                             host=server_host, 
                             port=server_port, 
-                            admin_password=admin_password
+                            admin_password=actual_pass,
+                            auth_user=auth_user if auth_user else None,
+                            auth_password=auth_pass if auth_pass else None
                         )
                     else:
                         client = multiplayer.GameClient(
                             host=server_host, 
-                            port=server_port
+                            port=server_port,
+                            password=actual_pass,
+                            auth_user=auth_user if auth_user else None,
+                            auth_password=auth_pass if auth_pass else None
                         )
                     st.session_state.client = client
                 
