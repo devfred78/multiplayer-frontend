@@ -330,12 +330,17 @@ def main():
                             st.error(f"{t['error_prefix']}: {e}")
             else:
                 with st.expander(t["login"]):
-                    st.session_state.auth_user = st.text_input(t["auth_user"], value=st.session_state.auth_user, key="login_user")
-                    st.session_state.auth_pass = st.text_input(t["auth_password"], value=st.session_state.auth_pass, type="password", key="login_pass")
-                    
-                    btn_col1, btn_col2 = st.columns(2)
-                    with btn_col1:
-                        if st.button(t["connect"], key="login_btn"):
+                    with st.form("login_form"):
+                        st.session_state.auth_user = st.text_input(t["auth_user"], value=st.session_state.auth_user, key="login_user")
+                        st.session_state.auth_pass = st.text_input(t["auth_password"], value=st.session_state.auth_pass, type="password", key="login_pass")
+                        
+                        btn_col1, btn_col2 = st.columns(2)
+                        with btn_col1:
+                            login_submit = st.form_submit_button(t["connect"])
+                        with btn_col2:
+                            create_submit = st.form_submit_button(t["no_account_yet"])
+
+                        if login_submit:
                             if not st.session_state.auth_user or not st.session_state.auth_pass:
                                 st.warning(t["missing_credentials"])
                             else:
@@ -361,9 +366,8 @@ def main():
                                         st.error(t["auth_error"])
                                 except Exception as e:
                                     st.error(f"{t['error_prefix']}: {e}")
-                    
-                    with btn_col2:
-                        if st.button(t["no_account_yet"], key="create_acc_btn"):
+
+                        if create_submit:
                             if not st.session_state.auth_user or not st.session_state.auth_pass:
                                 st.warning(t["missing_credentials"])
                             else:
