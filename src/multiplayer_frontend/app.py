@@ -390,6 +390,25 @@ def main():
                         # Show error in the auth section instead of here
                         pass
                     pass
+            
+            # Show online users
+            st.divider()
+            st.subheader(t["online_users"])
+            if "client" in st.session_state:
+                try:
+                    users = st.session_state.client.list_users()
+                    if users:
+                        for user in users:
+                            st.write(f"👤 {user}")
+                    else:
+                        st.info(t["no_users"])
+                except Exception as e:
+                    if "Invalid persistent player password" in str(e):
+                        st.info(t["no_users"])
+                    else:
+                        st.error(f"{t['error_listing_users']}: {e}")
+            else:
+                st.info(t["connect_to_see"])
 
             if not st.session_state.confirm_server_disconnect:
                 if st.button(t["disconnect"]):
@@ -437,171 +456,150 @@ def main():
         
         st.divider()
         
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        st.subheader(t["status"])
-        if "client" in st.session_state:
-            st.success(f"{t['connected']} {server_host}:{server_port}")
-        else:
-            st.info(t["not_connected"])
+    st.subheader(t["status"])
+    if "client" in st.session_state:
+        st.success(f"{t['connected']} {server_host}:{server_port}")
+    else:
+        st.info(t["not_connected"])
 
-        st.subheader(t["active_games"])
-        if "client" in st.session_state:
-            try:
-                # Get groups to identify game groups and logos
-                groups = st.session_state.client.list_groups()
-                group_map = {} # game_id -> (group_name, logo)
-                available_groups = []
-                
-                for gid, grp in groups.items():
-                    g_name = grp.name
-                    g_logo = grp.attributes.get("logo", "🎲")
-                    available_groups.append(g_name)
-                    # We need to know which games belong to which group
-                    # list_group_games gives us the IDs
-                    try:
-                        group_games = grp.list_games()
-                        for game_id in group_games:
-                            group_map[game_id] = (g_name, g_logo)
-                    except Exception:
-                        pass
+    st.subheader(t["active_games"])
+    if "client" in st.session_state:
+        try:
+            # Get groups to identify game groups and logos
+            groups = st.session_state.client.list_groups()
+            group_map = {} # game_id -> (group_name, logo)
+            available_groups = []
+            
+            for gid, grp in groups.items():
+                g_name = grp.name
+                g_logo = grp.attributes.get("logo", "🎲")
+                available_groups.append(g_name)
+                # We need to know which games belong to which group
+                # list_group_games gives us the IDs
+                try:
+                    group_games = grp.list_games()
+                    for game_id in group_games:
+                        group_map[game_id] = (g_name, g_logo)
+                except Exception:
+                    pass
 
-                # Filter UI
-                filter_options = [t["filter_all"]] + sorted(available_groups) + [t["group_none"]]
-                selected_filter = st.selectbox(t["filter_by_group"], options=filter_options, label_visibility="collapsed")
+            # Filter UI
+            filter_options = [t["filter_all"]] + sorted(available_groups) + [t["group_none"]]
+            selected_filter = st.selectbox(t["filter_by_group"], options=filter_options, label_visibility="collapsed")
 
-                games = st.session_state.client.list_games()
-                if games:
-                    # Filter games based on selection
-                    filtered_games = {}
-                    for gid, g_info in games.items():
-                        g_group_name, _ = group_map.get(gid, (None, None))
-                        
-                        if selected_filter == t["filter_all"]:
-                            filtered_games[gid] = g_info
-                        elif selected_filter == t["group_none"] and g_group_name is None:
-                            filtered_games[gid] = g_info
-                        elif selected_filter == g_group_name:
-                            filtered_games[gid] = g_info
+            games = st.session_state.client.list_games()
+            if games:
+                # Filter games based on selection
+                filtered_games = {}
+                for gid, g_info in games.items():
+                    g_group_name, _ = group_map.get(gid, (None, None))
+                    
+                    if selected_filter == t["filter_all"]:
+                        filtered_games[gid] = g_info
+                    elif selected_filter == t["group_none"] and g_group_name is None:
+                        filtered_games[gid] = g_info
+                    elif selected_filter == g_group_name:
+                        filtered_games[gid] = g_info
 
-                    if not filtered_games:
-                        st.info(t["no_games"])
-                    else:
-                        # Display games in a grid (2 columns)
-                        game_cols = st.columns(2)
-                        for i, (game_id, game_info) in enumerate(filtered_games.items()):
-                            with game_cols[i % 2]:
-                                state = game_info.get('state', 'unknown')
+                if not filtered_games:
+                    st.info(t["no_games"])
+                else:
+                    # Display games in a grid (3 columns)
+                    game_cols = st.columns(3)
+                    for i, (game_id, game_info) in enumerate(filtered_games.items()):
+                        with game_cols[i % 3]:
+                            state = game_info.get('state', 'unknown')
+                            
+                            # Get group logo
+                            _, group_logo = group_map.get(game_id, (None, "🎲"))
+                            
+                            # Map state to translated string
+                            # The state might be a string (from JSON) or an Enum member name/value
+                            state_str = str(state).lower()
+                            if "." in state_str:  # Handle Enum string representation like GameState.PENDING
+                                state_str = state_str.split(".")[-1]
+                            
+                            status_key = f"status_{state_str}"
+                            display_status = t.get(status_key, state_str)
+                            
+                            # Color coding based on status
+                            colors = {
+                                "pending": "#2563EB",    # Blue
+                                "in_progress": "#16A34A", # Green
+                                "pausing": "#EA580C",    # Orange
+                                "finished": "#DC2626",   # Red
+                                "unknown": "#4B5563"     # Gray
+                            }
+                            bg_color = colors.get(state_str, colors["unknown"])
+                            
+                            # Check if joining is possible
+                            max_players = game_info.get('max_players')
+                            current_players = len(game_info.get('players', []))
+                            max_observers = game_info.get('max_observers')
+                            current_observers = len(game_info.get('observers', []))
+                            
+                            # Display remaining slots
+                            players_text = f"{t['players']}: "
+                            if max_players is None:
+                                players_text += t["infinite"]
+                            else:
+                                players_text += f"{max_players - current_players}"
                                 
-                                # Get group logo
-                                _, group_logo = group_map.get(game_id, (None, "🎲"))
-                                
-                                # Map state to translated string
-                                # The state might be a string (from JSON) or an Enum member name/value
-                                state_str = str(state).lower()
-                                if "." in state_str:  # Handle Enum string representation like GameState.PENDING
-                                    state_str = state_str.split(".")[-1]
-                                
-                                status_key = f"status_{state_str}"
-                                display_status = t.get(status_key, state_str)
-                                
-                                # Color coding based on status
-                                colors = {
-                                    "pending": "#2563EB",    # Blue
-                                    "in_progress": "#16A34A", # Green
-                                    "pausing": "#EA580C",    # Orange
-                                    "finished": "#DC2626",   # Red
-                                    "unknown": "#4B5563"     # Gray
-                                }
-                                bg_color = colors.get(state_str, colors["unknown"])
-                                
-                                # Check if joining is possible
-                                max_players = game_info.get('max_players')
-                                current_players = len(game_info.get('players', []))
-                                max_observers = game_info.get('max_observers')
-                                current_observers = len(game_info.get('observers', []))
-                                
-                                # Display remaining slots
-                                players_text = f"{t['players']}: "
-                                if max_players is None:
-                                    players_text += t["infinite"]
-                                else:
-                                    players_text += f"{max_players - current_players}"
-                                    
-                                observers_text = f"{t['observers']}: "
-                                if max_observers is None:
-                                    observers_text += t["infinite"]
-                                else:
-                                    observers_text += f"{max_observers - current_observers}"
+                            observers_text = f"{t['observers']}: "
+                            if max_observers is None:
+                                observers_text += t["infinite"]
+                            else:
+                                observers_text += f"{max_observers - current_observers}"
 
-                                # Custom CSS for the game box
-                                st.markdown(
-                                    f"""
-                                    <div style="
-                                        background-color: {bg_color};
-                                        padding: 15px;
-                                        border-radius: 10px;
-                                        margin-bottom: 10px;
-                                        color: white;
-                                        text-align: center;
-                                        border: 1px solid rgba(255,255,255,0.1);
-                                    ">
-                                        <div style="font-size: 1.2em; font-weight: bold; margin-bottom: 5px;">
-                                            {game_info.get('name', game_id)}
-                                        </div>
-                                        <div style="font-size: 2em; margin: 10px 0;">{group_logo}</div>
-                                        <div style="font-size: 0.9em; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px;">
-                                            {display_status}
-                                        </div>
-                                        <div style="font-size: 0.8em; opacity: 0.9;">
-                                            {players_text} | {observers_text}
-                                        </div>
+                            # Custom CSS for the game box
+                            st.markdown(
+                                f"""
+                                <div style="
+                                    background-color: {bg_color};
+                                    padding: 15px;
+                                    border-radius: 10px;
+                                    margin-bottom: 10px;
+                                    color: white;
+                                    text-align: center;
+                                    border: 1px solid rgba(255,255,255,0.1);
+                                ">
+                                    <div style="font-size: 1.2em; font-weight: bold; margin-bottom: 5px;">
+                                        {game_info.get('name', game_id)}
                                     </div>
-                                    """,
-                                    unsafe_allow_html=True
-                                )
-                                
-                                # Action buttons
-                                b1, b2 = st.columns(2)
-                                
-                                can_play = state != "finished" and (max_players is None or current_players < max_players)
-                                can_observe = state != "finished" and (max_observers is None or current_observers < max_observers)
+                                    <div style="font-size: 2em; margin: 10px 0;">{group_logo}</div>
+                                    <div style="font-size: 0.9em; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px;">
+                                        {display_status}
+                                    </div>
+                                    <div style="font-size: 0.8em; opacity: 0.9;">
+                                        {players_text} | {observers_text}
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True
+                            )
+                            
+                            # Action buttons
+                            b1, b2 = st.columns(2)
+                            
+                            can_play = state != "finished" and (max_players is None or current_players < max_players)
+                            can_observe = state != "finished" and (max_observers is None or current_observers < max_observers)
 
-                                with b1:
-                                    if can_play:
-                                        st.button(t["play"], key=f"play_{game_id}", use_container_width=True)
-                                with b2:
-                                    if can_observe:
-                                        st.button(t["observe"], key=f"observe_{game_id}", use_container_width=True)
-                else:
-                    st.info(t["no_games"])
-            except Exception as e:
-                error_msg = str(e)
-                if "Persistent player account not found" in error_msg or "Invalid persistent player password" in error_msg:
-                    st.info(t["no_games"])
-                else:
-                    st.error(f"Error listing games: {e}")
-        else:
-            st.info(t["not_connected"])
-
-    with col2:
-        st.subheader(t["online_users"])
-        if "client" in st.session_state:
-            try:
-                users = st.session_state.client.list_users()
-                if users:
-                    for user in users:
-                        st.write(f"👤 {user}")
-                else:
-                    st.info(t["no_users"])
-            except Exception as e:
-                if "Invalid persistent player password" in str(e):
-                    st.info(t["no_users"])
-                else:
-                    st.error(f"{t['error_listing_users']}: {e}")
-        else:
-            st.info(t["connect_to_see"])
+                            with b1:
+                                if can_play:
+                                    st.button(t["play"], key=f"play_{game_id}", use_container_width=True)
+                            with b2:
+                                if can_observe:
+                                    st.button(t["observe"], key=f"observe_{game_id}", use_container_width=True)
+            else:
+                st.info(t["no_games"])
+        except Exception as e:
+            error_msg = str(e)
+            if "Persistent player account not found" in error_msg or "Invalid persistent player password" in error_msg:
+                st.info(t["no_games"])
+            else:
+                st.error(f"Error listing games: {e}")
+    else:
+        st.info(t["not_connected"])
 
     # Finished Games section for Admins
     if "client" in st.session_state and isinstance(st.session_state.client, multiplayer.ServerAdmin):
