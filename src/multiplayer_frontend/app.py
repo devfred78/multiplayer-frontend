@@ -159,9 +159,12 @@ def main():
     st.success(f"{t['lib_loaded']} (version: {lib_version})")
 
     # Initialize credentials with empty strings to avoid UnboundLocalError
-    auth_user = ""
-    auth_pass = ""
-    admin_password = ""
+    if "auth_user" not in st.session_state:
+        st.session_state.auth_user = ""
+    if "auth_pass" not in st.session_state:
+        st.session_state.auth_pass = ""
+    if "admin_password" not in st.session_state:
+        st.session_state.admin_password = ""
 
     # Interface for the server
     with st.sidebar:
@@ -179,28 +182,52 @@ def main():
         if "client" in st.session_state:
             # Persistent account login
             with st.expander(t["login_section"]):
-                auth_user = st.text_input(t["auth_user"], key="login_user")
-                auth_pass = st.text_input(t["auth_password"], type="password", key="login_pass")
+                st.session_state.auth_user = st.text_input(t["auth_user"], value=st.session_state.auth_user, key="login_user")
+                st.session_state.auth_pass = st.text_input(t["auth_password"], value=st.session_state.auth_pass, type="password", key="login_pass")
                 if st.button(t["logout_account"]):
                     # To "logout", we just clear the auth fields in session state
-                    # and we might need to recreate the client without auth if we want to stay connected to the server
-                    # but usually logout means disconnecting or switching user.
-                    # Simplest for now: clear auth session state if we had any, 
-                    # but here auth_user/auth_pass are local variables.
-                    # Actually, if the client was created with auth, we need to recreate it.
+                    # and we recreate the client without auth.
+                    st.session_state.auth_user = ""
+                    st.session_state.auth_pass = ""
                     if "client" in st.session_state:
                         del st.session_state.client
-                        st.rerun()
+                    st.rerun()
 
-            admin_password = ""
             if role == t["admin"]:
-                admin_password = st.text_input(t["admin_password"], type="password")
+                st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
+            else:
+                st.session_state.admin_password = ""
                 
             st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
-            # No need for connect_btn assignment here as we use on_click or handle it below
-            connect_btn = False 
         else:
-            connect_btn = st.button(t["connect"])
+            if st.button(t["connect"]):
+                try:
+                    actual_pass = st.session_state.admin_password if role == t["admin"] and st.session_state.admin_password else server_pass
+                    
+                    if role == t["admin"]:
+                        client = multiplayer.ServerAdmin(
+                            host=server_host, 
+                            port=server_port, 
+                            admin_password=actual_pass,
+                            auth_user=st.session_state.auth_user if st.session_state.auth_user else None,
+                            auth_password=st.session_state.auth_pass if st.session_state.auth_pass else None
+                        )
+                    else:
+                        client = multiplayer.GameClient(
+                            host=server_host, 
+                            port=server_port,
+                            password=actual_pass,
+                            auth_user=st.session_state.auth_user if st.session_state.auth_user else None,
+                            auth_password=st.session_state.auth_pass if st.session_state.auth_pass else None
+                        )
+                    st.session_state.client = client
+                    st.rerun()
+                except multiplayer.AuthenticationError:
+                    st.error(t["auth_error"])
+                except multiplayer.ConnectionError:
+                    st.error(t["connection_error"])
+                except Exception as e:
+                    st.error(f"Error: {e}")
         
         st.divider()
         
@@ -226,33 +253,8 @@ def main():
     
     with col1:
         st.subheader(t["status"])
-        if connect_btn or "client" in st.session_state:
+        if "client" in st.session_state:
             try:
-                if "client" not in st.session_state:
-                    # Use admin_password for ServerAdmin if role is admin
-                    # otherwise use server_pass for GameClient
-                    # BUT both can also use auth_user/auth_password
-                    
-                    actual_pass = admin_password if role == t["admin"] and admin_password else server_pass
-
-                    if role == t["admin"]:
-                        client = multiplayer.ServerAdmin(
-                            host=server_host, 
-                            port=server_port, 
-                            admin_password=actual_pass,
-                            auth_user=auth_user if auth_user else None,
-                            auth_password=auth_pass if auth_pass else None
-                        )
-                    else:
-                        client = multiplayer.GameClient(
-                            host=server_host, 
-                            port=server_port,
-                            password=actual_pass,
-                            auth_user=auth_user if auth_user else None,
-                            auth_password=auth_pass if auth_pass else None
-                        )
-                    st.session_state.client = client
-                
                 client = st.session_state.client
                 st.success(f"{t['connected']} {server_host}:{server_port}")
                 
@@ -264,14 +266,6 @@ def main():
                     except Exception as e:
                         st.error(f"Error fetching info: {e}")
                 
-            except multiplayer.AuthenticationError:
-                st.error(t["auth_error"])
-                if "client" in st.session_state:
-                    del st.session_state.client
-            except multiplayer.ConnectionError:
-                st.error(t["connection_error"])
-                if "client" in st.session_state:
-                    del st.session_state.client
             except Exception as e:
                 st.error(f"Error: {e}")
                 if "client" in st.session_state:
