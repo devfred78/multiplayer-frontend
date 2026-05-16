@@ -46,6 +46,11 @@ Para ejecutar tanto el linting (ruff) como las pruebas:
 uv run python scripts/check-project.py
 ```
 
+La aplicación frontend ahora integra la biblioteca `multiplayer` para comunicarse con un servidor en ejecución. Soporta:
+- Conexión automática al servidor usando `GameClient`.
+- Acceso de administrador usando `ServerAdmin` para ver la configuración del servidor.
+- Listado en tiempo real de partidas activas.
+
 ---
 
 *Disponible en otros idiomas: [English (Inglés)](README.md), [Français (Francés)](README.fr.md)*

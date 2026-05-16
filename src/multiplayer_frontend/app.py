@@ -11,8 +11,19 @@ LANGUAGES = {
         "host": "Server host",
         "port": "Port",
         "connect": "Connect",
+        "role": "Role",
+        "player": "Player",
+        "admin": "Administrator",
+        "admin_password": "Admin Password",
         "status": "Server Status",
         "connecting": "Attempting to connect to",
+        "connected": "Connected to",
+        "connection_error": "Connection error",
+        "auth_error": "Authentication error",
+        "server_info": "Server Information",
+        "version": "Version",
+        "active_games": "Active Games",
+        "no_games": "No active games found.",
         "not_connected": "Not connected",
         "online_users": "Online Users",
         "connect_to_see": "Connect to see users.",
@@ -25,8 +36,19 @@ LANGUAGES = {
         "host": "Hôte du serveur",
         "port": "Port",
         "connect": "Se connecter",
+        "role": "Rôle",
+        "player": "Joueur",
+        "admin": "Administrateur",
+        "admin_password": "Mot de passe Admin",
         "status": "État du serveur",
         "connecting": "Tentative de connexion à",
+        "connected": "Connecté à",
+        "connection_error": "Erreur de connexion",
+        "auth_error": "Erreur d'authentification",
+        "server_info": "Informations Serveur",
+        "version": "Version",
+        "active_games": "Parties Actives",
+        "no_games": "Aucune partie active trouvée.",
         "not_connected": "Non connecté",
         "online_users": "Utilisateurs en ligne",
         "connect_to_see": "Connectez-vous pour voir les utilisateurs.",
@@ -39,8 +61,19 @@ LANGUAGES = {
         "host": "Host del servidor",
         "port": "Puerto",
         "connect": "Conectar",
+        "role": "Rol",
+        "player": "Jugador",
+        "admin": "Administrador",
+        "admin_password": "Contraseña Admin",
         "status": "Estado del servidor",
         "connecting": "Intentando conectar a",
+        "connected": "Conectado a",
+        "connection_error": "Error de conexión",
+        "auth_error": "Error de autenticación",
+        "server_info": "Información del Servidor",
+        "version": "Versión",
+        "active_games": "Partidas Activas",
+        "no_games": "No se encontraron partidas activas.",
         "not_connected": "No conectado",
         "online_users": "Usuarios en línea",
         "connect_to_see": "Conéctate para ver los usuarios.",
@@ -88,30 +121,82 @@ def main():
 
     st.title(t["title"])
     
-    version = getattr(multiplayer, '__version__', t["unknown"])
-    st.success(f"{t['lib_loaded']} (version: {version})")
+    lib_version = getattr(multiplayer, '__version__', t["unknown"])
+    st.success(f"{t['lib_loaded']} (version: {lib_version})")
 
-    # Interface simulation for the server
+    # Interface for the server
     with st.sidebar:
         st.header(t["config"])
         server_host = st.text_input(t["host"], "localhost")
-        server_port = st.number_input(t["port"], value=8000)
+        server_port = st.number_input(t["port"], value=65432)
+        
+        role = st.radio(t["role"], [t["player"], t["admin"]])
+        admin_password = ""
+        if role == t["admin"]:
+            admin_password = st.text_input(t["admin_password"], type="password")
+            
         connect_btn = st.button(t["connect"])
 
     col1, col2 = st.columns(2)
     
     with col1:
         st.subheader(t["status"])
-        if connect_btn:
-            st.info(f"{t['connecting']} {server_host}:{server_port}...")
-            # Here we would call a function from the multiplayer library
-            # e.g.: client = multiplayer.Client(server_host, server_port)
+        if connect_btn or "client" in st.session_state:
+            try:
+                if connect_btn or "client" not in st.session_state:
+                    if role == t["admin"]:
+                        client = multiplayer.ServerAdmin(
+                            host=server_host, 
+                            port=server_port, 
+                            admin_password=admin_password
+                        )
+                    else:
+                        client = multiplayer.GameClient(
+                            host=server_host, 
+                            port=server_port
+                        )
+                    st.session_state.client = client
+                
+                client = st.session_state.client
+                st.success(f"{t['connected']} {server_host}:{server_port}")
+                
+                if isinstance(client, multiplayer.ServerAdmin):
+                    st.markdown(f"### {t['server_info']}")
+                    try:
+                        info = client.get_server_info()
+                        st.json(info)
+                    except Exception as e:
+                        st.error(f"Error fetching info: {e}")
+                
+            except multiplayer.AuthenticationError:
+                st.error(t["auth_error"])
+                if "client" in st.session_state:
+                    del st.session_state.client
+            except multiplayer.ConnectionError:
+                st.error(t["connection_error"])
+                if "client" in st.session_state:
+                    del st.session_state.client
+            except Exception as e:
+                st.error(f"Error: {e}")
+                if "client" in st.session_state:
+                    del st.session_state.client
         else:
             st.write(t["not_connected"])
 
     with col2:
-        st.subheader(t["online_users"])
-        st.write(t["connect_to_see"])
+        st.subheader(t["active_games"])
+        if "client" in st.session_state:
+            try:
+                games = st.session_state.client.list_games()
+                if games:
+                    for gid, gdata in games.items():
+                        st.write(f"**{gid}**: {gdata.get('name', t['unknown'])} ({gdata.get('state', t['unknown'])})")
+                else:
+                    st.write(t["no_games"])
+            except Exception as e:
+                st.error(f"Error listing games: {e}")
+        else:
+            st.write(t["connect_to_see"])
 
 if __name__ == "__main__":
     main()

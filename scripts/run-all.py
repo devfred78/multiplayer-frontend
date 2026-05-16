@@ -2,7 +2,6 @@ import subprocess
 import time
 import sys
 import os
-import signal
 
 def run_all():
     # Paths

@@ -20,8 +20,10 @@ def test_get_language_name_default():
 def test_languages_dict_structure():
     required_keys = [
         "title", "lib_loaded", "unknown", "config", "host", "port", 
-        "connect", "status", "connecting", "not_connected", 
-        "online_users", "connect_to_see"
+        "connect", "role", "player", "admin", "admin_password",
+        "status", "connecting", "connected", "connection_error", 
+        "auth_error", "server_info", "version", "active_games", 
+        "no_games", "not_connected", "online_users", "connect_to_see"
     ]
     for lang, translations in LANGUAGES.items():
         assert lang in ["English", "Français", "Español"]
