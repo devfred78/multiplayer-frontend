@@ -41,6 +41,7 @@ LANGUAGES = {
         "user_exists": "User already exists",
         "missing_credentials": "Please enter a username and password",
         "error_prefix": "Error",
+        "login": "Login",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -79,6 +80,7 @@ LANGUAGES = {
         "user_exists": "L'utilisateur existe déjà",
         "missing_credentials": "Veuillez entrer un nom d'utilisateur et un mot de passe",
         "error_prefix": "Erreur",
+        "login": "Se connecter",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -117,6 +119,7 @@ LANGUAGES = {
         "user_exists": "El usuario ya existe",
         "missing_credentials": "Por favor, introduzca un nombre de usuario y una contraseña",
         "error_prefix": "Error",
+        "login": "Iniciar sesión",
     }
 }
 
@@ -159,42 +162,26 @@ def main():
         t = LANGUAGES[selected_lang]
         st.divider()
 
-    st.title(t["title"])
-    
-    lib_version = getattr(multiplayer, '__version__', t["unknown"])
-    st.success(f"{t['lib_loaded']} (version: {lib_version})")
+    # Interface for the server - Need variables before top layout
+    default_host = os.environ.get("SERVER_HOST", "localhost")
+    default_port = int(os.environ.get("SERVER_PORT", 65432))
+    default_pass = os.environ.get("SERVER_PASSWORD", "")
 
-    # Initialize credentials with empty strings to avoid UnboundLocalError
-    if "auth_user" not in st.session_state:
-        st.session_state.auth_user = ""
-    if "auth_pass" not in st.session_state:
-        st.session_state.auth_pass = ""
-    if "admin_password" not in st.session_state:
-        st.session_state.admin_password = ""
-
-    # Interface for the server
     with st.sidebar:
         st.header(t["config"])
-        default_host = os.environ.get("SERVER_HOST", "localhost")
-        default_port = int(os.environ.get("SERVER_PORT", 65432))
-        default_pass = os.environ.get("SERVER_PASSWORD", "")
-
         server_host = st.text_input(t["host"], default_host)
         server_port = st.number_input(t["port"], value=default_port)
         server_pass = st.text_input(t["server_password"], value=default_pass, type="password")
         
         role = st.radio(t["role"], [t["player"], t["admin"]])
-        
+
+    top_col1, top_col2 = st.columns([3, 1])
+    with top_col1:
+        st.title(t["title"])
+    
+    with top_col2:
         if "client" in st.session_state:
-            if role == t["admin"]:
-                st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
-            else:
-                st.session_state.admin_password = ""
-
-            st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
-
-            # Persistent account login and creation
-            with st.expander(t["login_section"]):
+            with st.expander(t["login"]):
                 st.session_state.auth_user = st.text_input(t["auth_user"], value=st.session_state.auth_user, key="login_user")
                 st.session_state.auth_pass = st.text_input(t["auth_password"], value=st.session_state.auth_pass, type="password", key="login_pass")
                 
@@ -252,6 +239,27 @@ def main():
                                     st.error(t["user_exists"])
                                 else:
                                     st.error(f"{t['error_prefix']}: {e}")
+
+    lib_version = getattr(multiplayer, '__version__', t["unknown"])
+    st.success(f"{t['lib_loaded']} (version: {lib_version})")
+
+    # Initialize credentials with empty strings to avoid UnboundLocalError
+    if "auth_user" not in st.session_state:
+        st.session_state.auth_user = ""
+    if "auth_pass" not in st.session_state:
+        st.session_state.auth_pass = ""
+    if "admin_password" not in st.session_state:
+        st.session_state.admin_password = ""
+
+    with st.sidebar:
+        if "client" in st.session_state:
+            if role == t["admin"]:
+                st.session_state.admin_password = st.text_input(t["admin_password"], value=st.session_state.admin_password, type="password")
+            else:
+                st.session_state.admin_password = ""
+
+            st.button(t["disconnect"], on_click=lambda: st.session_state.pop("client", None))
+
         else:
             if st.button(t["connect"]):
                 try:
