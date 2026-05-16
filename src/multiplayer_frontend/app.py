@@ -309,7 +309,9 @@ def main():
             # Show server details if admin
             if isinstance(st.session_state.client, multiplayer.ServerAdmin):
                 try:
+                    # Verify if truly admin
                     server_info = st.session_state.client.get_server_info()
+                    
                     st.divider()
                     st.subheader(t["server_details"])
                     
@@ -603,20 +605,95 @@ def main():
 
     # Finished Games section for Admins
     if "client" in st.session_state and isinstance(st.session_state.client, multiplayer.ServerAdmin):
-        st.divider()
-        st.subheader(t["finished_games"])
         try:
-            games = st.session_state.client.list_all_server_games()
-            finished_games = {gid: ginfo for gid, ginfo in games.items() if str(ginfo.get('state', '')).lower().endswith('finished')}
-            
-            if finished_games:
-                for gid, ginfo in finished_games.items():
-                    name = ginfo.get('name', gid)
+            # Check if the user is truly a server admin
+            is_truly_admin = False
+            try:
+                st.session_state.client.get_server_info()
+                is_truly_admin = True
+            except Exception:
+                pass
 
-                    @st.dialog(name)
-                    def show_game_details(game_info):
-                        # Date
-                        end_time = game_info.get('end_time')
+            if is_truly_admin:
+                st.divider()
+                st.subheader(t["finished_games"])
+                games = st.session_state.client.list_all_server_games()
+                finished_games = {gid: ginfo for gid, ginfo in games.items() if str(ginfo.get('state', '')).lower().endswith('finished')}
+                
+                if finished_games:
+                    for gid, ginfo in finished_games.items():
+                        name = ginfo.get('name', gid)
+
+                        @st.dialog(name)
+                        def show_game_details(game_info):
+                            # Date
+                            end_time = game_info.get('end_time')
+                            if end_time:
+                                try:
+                                    dt = datetime.fromisoformat(end_time)
+                                    locale_code = "en"
+                                    if selected_lang == "Français":
+                                        locale_code = "fr"
+                                    elif selected_lang == "Español":
+                                        locale_code = "es"
+                                    formatted_time = format_datetime(dt, format="medium", locale=locale_code)
+                                    st.write(f"**{t['ended_at']}:** {formatted_time}")
+                                except Exception:
+                                    st.write(f"**{t['ended_at']}:** {end_time}")
+
+                            # Duration
+                            start_time = game_info.get('start_time')
+                            if start_time and end_time:
+                                try:
+                                    dt_start = datetime.fromisoformat(start_time)
+                                    dt_end = datetime.fromisoformat(end_time)
+                                    duration = dt_end - dt_start
+                                    
+                                    # Format duration
+                                    seconds = int(duration.total_seconds())
+                                    hours = seconds // 3600
+                                    minutes = (seconds % 3600) // 60
+                                    remaining_seconds = seconds % 60
+                                    
+                                    duration_str = ""
+                                    if hours > 0:
+                                        duration_str += f"{hours}h "
+                                    if minutes > 0 or hours > 0:
+                                        duration_str += f"{minutes:02d}m "
+                                    duration_str += f"{remaining_seconds:02d}s"
+                                    
+                                    st.write(f"**{t['duration']}:** {duration_str}")
+                                except Exception:
+                                    pass
+
+                            # Players
+                            st.write(f"**{t['players_list']}:**")
+                            players = game_info.get('players', [])
+                            if players:
+                                for p in players:
+                                    st.write(f"- {p}")
+                            else:
+                                st.write("-")
+
+                            # Result
+                            st.write(f"**{t['game_result']}:**")
+                            custom_state = game_info.get('custom_state', {})
+                            if custom_state:
+                                # Try to display in a nice way if it's a dict
+                                if isinstance(custom_state, dict):
+                                    for k, v in custom_state.items():
+                                        st.write(f"- {k}: {v}")
+                                else:
+                                    st.write(f"- {custom_state}")
+                            else:
+                                st.write("-")
+
+                            if st.button(t["close"]):
+                                st.rerun()
+
+                        # Use 'end_time' from server response
+                        end_time = ginfo.get('end_time')
+                        formatted_time = ""
                         if end_time:
                             try:
                                 dt = datetime.fromisoformat(end_time)
@@ -625,84 +702,18 @@ def main():
                                     locale_code = "fr"
                                 elif selected_lang == "Español":
                                     locale_code = "es"
-                                formatted_time = format_datetime(dt, format="medium", locale=locale_code)
-                                st.write(f"**{t['ended_at']}:** {formatted_time}")
+                                formatted_time = format_datetime(dt, format="short", locale=locale_code)
                             except Exception:
-                                st.write(f"**{t['ended_at']}:** {end_time}")
-
-                        # Duration
-                        start_time = game_info.get('start_time')
-                        if start_time and end_time:
-                            try:
-                                dt_start = datetime.fromisoformat(start_time)
-                                dt_end = datetime.fromisoformat(end_time)
-                                duration = dt_end - dt_start
-                                
-                                # Format duration
-                                seconds = int(duration.total_seconds())
-                                hours = seconds // 3600
-                                minutes = (seconds % 3600) // 60
-                                remaining_seconds = seconds % 60
-                                
-                                duration_str = ""
-                                if hours > 0:
-                                    duration_str += f"{hours}h "
-                                if minutes > 0 or hours > 0:
-                                    duration_str += f"{minutes:02d}m "
-                                duration_str += f"{remaining_seconds:02d}s"
-                                
-                                st.write(f"**{t['duration']}:** {duration_str}")
-                            except Exception:
-                                pass
-
-                        # Players
-                        st.write(f"**{t['players_list']}:**")
-                        players = game_info.get('players', [])
-                        if players:
-                            for p in players:
-                                st.write(f"- {p}")
-                        else:
-                            st.write("-")
-
-                        # Result
-                        st.write(f"**{t['game_result']}:**")
-                        custom_state = game_info.get('custom_state', {})
-                        if custom_state:
-                            # Try to display in a nice way if it's a dict
-                            if isinstance(custom_state, dict):
-                                for k, v in custom_state.items():
-                                    st.write(f"- {k}: {v}")
-                            else:
-                                st.write(f"- {custom_state}")
-                        else:
-                            st.write("-")
-
-                        if st.button(t["close"]):
-                            st.rerun()
-
-                    # Use 'end_time' from server response
-                    end_time = ginfo.get('end_time')
-                    formatted_time = ""
-                    if end_time:
-                        try:
-                            dt = datetime.fromisoformat(end_time)
-                            locale_code = "en"
-                            if selected_lang == "Français":
-                                locale_code = "fr"
-                            elif selected_lang == "Español":
-                                locale_code = "es"
-                            formatted_time = format_datetime(dt, format="short", locale=locale_code)
-                        except Exception:
-                            formatted_time = end_time
-                    
-                    label = f"🏁 {name}"
-                    if formatted_time:
-                        label += f" — {formatted_time}"
-                    
-                    if st.button(label, key=f"details_{gid}"):
-                        show_game_details(ginfo)
-            else:
-                st.info(t["no_finished_games"])
+                                formatted_time = end_time
+                        
+                        label = f"🏁 {name}"
+                        if formatted_time:
+                            label += f" — {formatted_time}"
+                        
+                        if st.button(label, key=f"details_{gid}"):
+                            show_game_details(ginfo)
+                else:
+                    st.info(t["no_finished_games"])
         except Exception as e:
             st.error(f"Error listing finished games: {e}")
 
