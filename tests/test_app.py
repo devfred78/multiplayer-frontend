@@ -1,21 +1,21 @@
 from multiplayer_frontend.app import get_language_name, LANGUAGES
 
 def test_get_language_name_fr():
-    assert get_language_name("fr") == "Français"
-    assert get_language_name("fr-FR") == "Français"
+    assert get_language_name("fr") == "🇫🇷 Français"
+    assert get_language_name("fr-FR") == "🇫🇷 Français"
 
 def test_get_language_name_es():
-    assert get_language_name("es") == "Español"
-    assert get_language_name("es-ES") == "Español"
+    assert get_language_name("es") == "🇪🇸 Español"
+    assert get_language_name("es-ES") == "🇪🇸 Español"
 
 def test_get_language_name_en():
-    assert get_language_name("en") == "English"
-    assert get_language_name("en-US") == "English"
+    assert get_language_name("en") == "🇺🇸 English"
+    assert get_language_name("en-US") == "🇺🇸 English"
 
 def test_get_language_name_default():
-    assert get_language_name("de") == "English"
-    assert get_language_name("") == "English"
-    assert get_language_name(None) == "English"
+    assert get_language_name("de") == "🇺🇸 English"
+    assert get_language_name("") == "🇺🇸 English"
+    assert get_language_name(None) == "🇺🇸 English"
 
 def test_languages_dict_structure():
     required_keys = [
@@ -39,7 +39,7 @@ def test_languages_dict_structure():
         "players", "observers", "infinite"
     ]
     for lang, translations in LANGUAGES.items():
-        assert lang in ["English", "Français", "Español"]
+        assert lang in ["🇺🇸 English", "🇫🇷 Français", "🇪🇸 Español"]
         for key in required_keys:
             assert key in translations
             assert isinstance(translations[key], str)

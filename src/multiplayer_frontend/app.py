@@ -12,9 +12,9 @@ def load_translations():
     
     # Map filenames to language names used in the UI
     lang_map = {
-        "en.json": "English",
-        "fr.json": "Français",
-        "es.json": "Español"
+        "en.json": "🇺🇸 English",
+        "fr.json": "🇫🇷 Français",
+        "es.json": "🇪🇸 Español"
     }
     
     for filename, lang_name in lang_map.items():
@@ -35,12 +35,12 @@ LANGUAGES = load_translations()
 def get_language_name(browser_locale: str) -> str:
     """Map ISO locale code to language name."""
     locale_mapping = {
-        "fr": "Français",
-        "es": "Español",
-        "en": "English"
+        "fr": "🇫🇷 Français",
+        "es": "🇪🇸 Español",
+        "en": "🇺🇸 English"
     }
     short_locale = browser_locale.split("-")[0] if browser_locale else "en"
-    return locale_mapping.get(short_locale, "English")
+    return locale_mapping.get(short_locale, "🇺🇸 English")
 
 def main():
     st.set_page_config(page_title="Multiplayer Frontend", layout="wide")
