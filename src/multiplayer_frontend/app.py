@@ -38,6 +38,7 @@ LANGUAGES = {
         "password": "Password",
         "account_created": "Account created successfully!",
         "user_exists": "User already exists",
+        "logout_account": "Logout from account",
     },
     "Français": {
         "title": "🎮 Interface Multijoueur",
@@ -73,6 +74,7 @@ LANGUAGES = {
         "password": "Mot de passe",
         "account_created": "Compte créé avec succès !",
         "user_exists": "L'utilisateur existe déjà",
+        "logout_account": "Se déconnecter du compte",
     },
     "Español": {
         "title": "🎮 Interfaz Multijugador",
@@ -108,6 +110,7 @@ LANGUAGES = {
         "password": "Contraseña",
         "account_created": "¡Cuenta creada con éxito!",
         "user_exists": "El usuario ya existe",
+        "logout_account": "Cerrar sesión de la cuenta",
     }
 }
 
@@ -178,6 +181,16 @@ def main():
             with st.expander(t["login_section"]):
                 auth_user = st.text_input(t["auth_user"], key="login_user")
                 auth_pass = st.text_input(t["auth_password"], type="password", key="login_pass")
+                if st.button(t["logout_account"]):
+                    # To "logout", we just clear the auth fields in session state
+                    # and we might need to recreate the client without auth if we want to stay connected to the server
+                    # but usually logout means disconnecting or switching user.
+                    # Simplest for now: clear auth session state if we had any, 
+                    # but here auth_user/auth_pass are local variables.
+                    # Actually, if the client was created with auth, we need to recreate it.
+                    if "client" in st.session_state:
+                        del st.session_state.client
+                        st.rerun()
 
             admin_password = ""
             if role == t["admin"]:
@@ -284,3 +297,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+                   

@@ -25,7 +25,8 @@ def test_languages_dict_structure():
         "status", "connecting", "connected", "connection_error", 
         "auth_error", "server_info", "version", "active_games", 
         "no_games", "not_connected", "online_users", "connect_to_see",
-        "create_account", "username", "password", "account_created", "user_exists"
+        "create_account", "username", "password", "account_created", "user_exists",
+        "logout_account"
     ]
     for lang, translations in LANGUAGES.items():
         assert lang in ["English", "Français", "Español"]
