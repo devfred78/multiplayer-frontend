@@ -581,10 +581,10 @@ def main():
                     for user in users:
                         st.write(f"👤 {user}")
                 else:
-                    st.write(t["no_users"])
+                    st.info(t["no_users"])
             except Exception as e:
                 if "Invalid persistent player password" in str(e):
-                    st.write(t["no_users"])
+                    st.info(t["no_users"])
                 else:
                     st.error(f"{t['error_listing_users']}: {e}")
         else:
