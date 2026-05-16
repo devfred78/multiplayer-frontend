@@ -367,6 +367,13 @@ def main():
                                         auth_password=st.session_state.auth_pass
                                     )
                                     
+                                    # Validate the credentials immediately
+                                    try:
+                                        new_client.list_games()
+                                    except multiplayer.AuthenticationError as e:
+                                        # Re-raise to be caught by the outer except block
+                                        raise e
+                                    
                                     # Update the session client
                                     st.session_state.client = new_client
                                     st.rerun()
