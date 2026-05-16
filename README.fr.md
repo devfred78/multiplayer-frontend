@@ -50,6 +50,7 @@ L'application frontend intègre désormais la bibliothèque `multiplayer` pour c
 - Connexion automatique au serveur via `GameClient`.
 - Accès administrateur via `ServerAdmin` pour visualiser la configuration du serveur.
 - Liste en temps réel des parties actives.
+- Licence MIT.
 
 ---
 
