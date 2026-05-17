@@ -534,8 +534,7 @@ def main():
                     )
                     
                     # Validate connection immediately by calling a simple method.
-                    # list_games() is normally public but if the server has a server_password,
-                    # it will fail if the password is wrong.
+                    # list_games() now requires server_password if set on the server.
                     client.list_games()
                     
                     st.session_state.client = client
