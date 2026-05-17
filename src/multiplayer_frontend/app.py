@@ -294,7 +294,14 @@ def main():
                                     st.rerun()
                                 except multiplayer.AuthenticationError as e:
                                     error_msg = str(e)
-                                    if "Invalid persistent player password" in error_msg or "Persistent player account not found" in error_msg:
+                                    if "invalid_password" in error_msg:
+                                        st.error(t["auth_invalid_password"])
+                                    elif "account_not_found" in error_msg:
+                                        st.error(t["auth_account_not_found"])
+                                    elif "account_closed" in error_msg:
+                                        st.error(t["account_closed"])
+                                    elif "Invalid persistent player password" in error_msg or "Persistent player account not found" in error_msg:
+                                        # Legacy or other authentication error
                                         st.error(t["login_failed"])
                                     else:
                                         st.error(t["auth_error"])

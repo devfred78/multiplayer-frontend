@@ -90,5 +90,7 @@
     "group_deleted": "Groupe supprimé avec succès !",
     "none": "Aucun",
     "account_closed": "Ce compte est fermé",
-    "invalid_server_password": "Mot de passe serveur incorrect"
+    "invalid_server_password": "Mot de passe serveur incorrect",
+    "auth_account_not_found": "Erreur d'authentification: compte inexistant",
+    "auth_invalid_password": "Erreur d'authentification: mot de passe erroné"
 }

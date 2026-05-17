@@ -90,5 +90,7 @@
     "group_deleted": "¡Grupo eliminado con éxito!",
     "none": "Ninguno",
     "account_closed": "Esta cuenta está cerrada",
-    "invalid_server_password": "Contraseña del servidor incorrecta"
+    "invalid_server_password": "Contraseña del servidor inválida",
+    "auth_account_not_found": "Error de autenticación: la cuenta no existe",
+    "auth_invalid_password": "Error de autenticación: contraseña incorrecta"
 }

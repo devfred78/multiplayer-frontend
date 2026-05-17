@@ -90,5 +90,7 @@
     "group_deleted": "Group deleted successfully!",
     "none": "None",
     "account_closed": "This account is closed",
-    "invalid_server_password": "Invalid server password"
+    "invalid_server_password": "Invalid server password",
+    "auth_account_not_found": "Authentication error: account does not exist",
+    "auth_invalid_password": "Authentication error: wrong password"
 }
