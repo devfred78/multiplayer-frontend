@@ -69,6 +69,9 @@ def main():
         # Invalidate data cache to force refresh from server
         st.session_state.pop("cached_groups", None)
         st.session_state.pop("cached_games", None)
+        st.session_state.pop("cached_users", None)
+        st.session_state.pop("cached_all_players", None)
+        st.session_state.pop("cached_server_info", None)
     
     # Language selector in sidebar
     with st.sidebar:
@@ -363,7 +366,9 @@ def main():
             if isinstance(st.session_state.client, multiplayer.ServerAdmin):
                 try:
                     # Verify if truly admin
-                    server_info = st.session_state.client.get_server_info()
+                    if "cached_server_info" not in st.session_state:
+                        st.session_state.cached_server_info = st.session_state.client.get_server_info()
+                    server_info = st.session_state.cached_server_info
                     
                     st.divider()
                     st.subheader(t["server_details"])
@@ -382,6 +387,7 @@ def main():
                                     new_name = st.text_input(t["server_name"], value=info.get("name", ""), label_visibility="collapsed")
                                     if st.button(t["save"], key="save_name_btn"):
                                         st.session_state.client.set_server_name(new_name)
+                                        st.session_state.pop("cached_server_info", None)
                                         st.session_state.editing_server_name = False
                                         st.rerun()
                                 else:
@@ -409,6 +415,7 @@ def main():
                             with p2:
                                 if st.button(t["edit"], key="edit_pp_btn"):
                                     st.session_state.client.set_persistent_players_enabled(not is_active)
+                                    st.session_state.pop("cached_server_info", None)
                                     st.rerun()
                             
                             # Logging Active
@@ -419,6 +426,7 @@ def main():
                             with l2:
                                 if st.button(t["edit"], key="edit_log_btn"):
                                     st.session_state.client.set_logging_enabled(not is_logging)
+                                    st.session_state.pop("cached_server_info", None)
                                     st.rerun()
 
                             # Discoverable (Hidden inverse)
@@ -430,6 +438,7 @@ def main():
                             with d2:
                                 if st.button(t["edit"], key="edit_hidden_btn"):
                                     st.session_state.client.set_server_hidden(not is_hidden)
+                                    st.session_state.pop("cached_server_info", None)
                                     st.rerun()
 
                         except Exception:
@@ -444,7 +453,9 @@ def main():
                     
                     # 1. List existing groups with delete option
                     try:
-                        all_groups = st.session_state.client.list_groups()
+                        if "cached_groups" not in st.session_state:
+                            st.session_state.cached_groups = st.session_state.client.list_groups()
+                        all_groups = st.session_state.cached_groups
                         for gid, grp in all_groups.items():
                             g_col1, g_col2 = st.columns([4, 1])
                             with g_col1:
@@ -465,6 +476,7 @@ def main():
                                     st.session_state.client.remove_group(gid)
                                     st.session_state.group_to_delete = None
                                     st.session_state.pop("cached_groups", None)
+                                    st.session_state.pop("cached_games", None)
                                     st.success(t["group_deleted"])
                                     st.rerun()
                             with gd_col2:
@@ -486,7 +498,9 @@ def main():
                             # Group Admin selection
                             try:
                                 # list_all_players returns the player map directly if successful, or raises exception
-                                player_map = st.session_state.client.list_all_players()
+                                if "cached_all_players" not in st.session_state:
+                                    st.session_state.cached_all_players = st.session_state.client.list_all_players()
+                                player_map = st.session_state.cached_all_players
                                 if isinstance(player_map, dict):
                                     # Only persistent players can be group admins
                                     persistent_player_names = {p['name'] for p in player_map.values() if p.get('is_persistent')}
@@ -519,6 +533,7 @@ def main():
                                         
                                         st.session_state.client.create_group(new_g_name, **attrs)
                                         st.session_state.pop("cached_groups", None)
+                                        st.session_state.pop("cached_games", None)
                                         st.success(t["group_created"])
                                         st.rerun()
                                     except Exception as e:
@@ -536,7 +551,9 @@ def main():
             st.subheader(t["online_users"])
             if "client" in st.session_state:
                 try:
-                    users = st.session_state.client.list_users()
+                    if "cached_users" not in st.session_state:
+                        st.session_state.cached_users = st.session_state.client.list_users()
+                    users = st.session_state.cached_users
                     if users:
                         for user in users:
                             st.write(f"👤 {user}")
