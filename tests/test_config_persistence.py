@@ -77,8 +77,13 @@ def test_server_config_persistence():
             assert info2['name'] == new_name, f"Expected {new_name}, got {info2['name']}"
         finally:
             server2.stop()
+            time.sleep(0.5)
             
     finally:
         server.stop()
+        time.sleep(0.5)
         if os.path.exists(persistence_path):
-            os.remove(persistence_path)
+            try:
+                os.remove(persistence_path)
+            except OSError:
+                pass

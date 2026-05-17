@@ -79,5 +79,14 @@
     "infinite": "infinito",
     "filter_by_group": "Filtra per gruppo",
     "filter_all": "Tutti i gruppi",
-    "group_none": "Nessun gruppo"
+    "group_none": "Nessun gruppo",
+    "manage_groups": "Gestisci Gruppi",
+    "create_group": "Crea gruppo",
+    "group_name": "Nome del gruppo",
+    "group_logo": "Logo (Emoji)",
+    "group_admin": "Amministratore del gruppo (opzionale)",
+    "delete_group_warning": "Sei sicuro di voler eliminare questo gruppo? Le partite rimarranno senza gruppo.",
+    "group_created": "Gruppo creato con successo!",
+    "group_deleted": "Gruppo eliminato con successo!",
+    "none": "Nessuno"
 }

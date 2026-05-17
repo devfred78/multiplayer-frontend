@@ -79,5 +79,14 @@
     "infinite": "unendlich",
     "filter_by_group": "Nach Gruppe filtern",
     "filter_all": "Alle Gruppen",
-    "group_none": "Keine Gruppe"
+    "group_none": "Keine Gruppe",
+    "manage_groups": "Gruppen verwalten",
+    "create_group": "Gruppe erstellen",
+    "group_name": "Gruppenname",
+    "group_logo": "Logo (Emoji)",
+    "group_admin": "Gruppenadministrator (optional)",
+    "delete_group_warning": "Sind Sie sicher, dass Sie diese Gruppe löschen möchten? Spiele werden gruppenlos.",
+    "group_created": "Gruppe erfolgreich erstellt!",
+    "group_deleted": "Gruppe erfolgreich gelöscht!",
+    "none": "Keine"
 }

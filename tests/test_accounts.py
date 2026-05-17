@@ -48,7 +48,10 @@ def server_setup():
     server.stop()
     time.sleep(0.5)
     if os.path.exists(persistence_path):
-        os.remove(persistence_path)
+        try:
+            os.remove(persistence_path)
+        except OSError:
+            pass
 
 def test_account_lifecycle(server_setup):
     host = server_setup["host"]
