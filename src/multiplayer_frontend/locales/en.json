@@ -88,5 +88,6 @@
     "delete_group_warning": "Are you sure you want to delete this group? Games will become groupless.",
     "group_created": "Group created successfully!",
     "group_deleted": "Group deleted successfully!",
-    "none": "None"
+    "none": "None",
+    "invalid_server_password": "Invalid server password"
 }

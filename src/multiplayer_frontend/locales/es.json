@@ -88,5 +88,6 @@
     "delete_group_warning": "¿Estás seguro de que deseas eliminar este grupo? Los juegos se quedarán sin grupo.",
     "group_created": "¡Grupo creado con éxito!",
     "group_deleted": "¡Grupo eliminado con éxito!",
-    "none": "Ninguno"
+    "none": "Ninguno",
+    "invalid_server_password": "Contraseña del servidor incorrecta"
 }

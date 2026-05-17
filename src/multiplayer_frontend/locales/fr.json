@@ -88,5 +88,6 @@
     "delete_group_warning": "Êtes-vous sûr de vouloir supprimer ce groupe ? Les parties deviendront sans groupe.",
     "group_created": "Groupe créé avec succès !",
     "group_deleted": "Groupe supprimé avec succès !",
-    "none": "Aucun"
+    "none": "Aucun",
+    "invalid_server_password": "Mot de passe serveur incorrect"
 }

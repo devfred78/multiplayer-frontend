@@ -525,8 +525,6 @@ def main():
             if st.button(t["connect"]):
                 try:
                     # Initial connection is always as Player (GameClient)
-                    # unless admin password is provided? 
-                    # User said: "on se connecte systématiquement avec un rôle Joueur"
                     client = multiplayer.GameClient(
                         host=server_host, 
                         port=server_port,
@@ -534,10 +532,20 @@ def main():
                         auth_user=st.session_state.auth_user if st.session_state.auth_user else None,
                         auth_password=st.session_state.auth_pass if st.session_state.auth_pass else None
                     )
+                    
+                    # Validate connection immediately by calling a simple method.
+                    # list_games() is normally public but if the server has a server_password,
+                    # it will fail if the password is wrong.
+                    client.list_games()
+                    
                     st.session_state.client = client
                     st.rerun()
-                except multiplayer.AuthenticationError:
-                    st.error(t["auth_error"])
+                except multiplayer.AuthenticationError as e:
+                    error_msg = str(e)
+                    if "Invalid server password" in error_msg:
+                        st.error(t["invalid_server_password"])
+                    else:
+                        st.error(t["auth_error"])
                 except multiplayer.ConnectionError:
                     st.error(t["connection_error"])
                 except Exception as e:
