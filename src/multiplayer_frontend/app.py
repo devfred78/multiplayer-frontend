@@ -366,23 +366,35 @@ def main():
             # Show server details if admin
             if isinstance(st.session_state.client, multiplayer.ServerAdmin):
                 try:
-                    # Verify if truly admin
+                    # Verify if truly admin and pre-load admin data
                     if "cached_server_info" not in st.session_state:
                         st.session_state.cached_server_info = st.session_state.client.get_server_info()
                     server_info = st.session_state.cached_server_info
                     
+                    if "cached_all_players" not in st.session_state:
+                        st.session_state.cached_all_players = st.session_state.client.list_all_players()
+                    all_players = st.session_state.cached_all_players
+
+                    if "cached_groups" not in st.session_state:
+                        st.session_state.cached_groups = st.session_state.client.list_groups()
+                    all_groups = st.session_state.cached_groups
+
+                    if "cached_users" not in st.session_state:
+                        st.session_state.cached_users = st.session_state.client.list_users()
+
                     st.divider()
                     st.subheader(t["server_details"])
                     
                     # Use a fragment to auto-update the server info every 10 seconds
-                    @st.fragment(run_every=30)
+                    @st.fragment(run_every=60)
                     def show_server_uptime():
                         try:
-                            # Use cached info if available, but for uptime we might want it fresh.
-                            # However, calling it every 10s was too much.
-                            # We can use the cached_server_info if it's recent enough, or just fetch it here.
-                            # To avoid slowing down the rest of the app, we fetch it ONLY inside the fragment.
+                            # Use cached info if available and not too old
+                            # To avoid slowing down the rest of the app, we fetch it ONLY inside the fragment
+                            # if it's been more than 60s since last global refresh.
                             info = st.session_state.client.get_server_info()
+                            # Update global cache with fresh data
+                            st.session_state.cached_server_info = info
                             
                             # Server Name
                             s1, s2 = st.columns([3, 1])
@@ -468,9 +480,6 @@ def main():
                     
                     # 1. List existing groups with delete option
                     try:
-                        if "cached_groups" not in st.session_state:
-                            st.session_state.cached_groups = st.session_state.client.list_groups()
-                        all_groups = st.session_state.cached_groups
                         for gid, grp in all_groups.items():
                             g_col1, g_col2 = st.columns([4, 1])
                             with g_col1:
@@ -512,22 +521,10 @@ def main():
                             new_g_logo = st.selectbox(t["group_logo"], options=emojis)
                             
                             # Group Admin selection
-                            try:
-                                # list_all_players returns the player map directly if successful, or raises exception
-                                if "cached_all_players" not in st.session_state:
-                                    st.session_state.cached_all_players = st.session_state.client.list_all_players()
-                                player_map = st.session_state.cached_all_players
-                                if isinstance(player_map, dict):
-                                    # Only persistent players can be group admins
-                                    persistent_player_names = {p['name'] for p in player_map.values() if p.get('is_persistent')}
-                                    player_options = [t["none"]] + sorted(list(persistent_player_names))
-                                else:
-                                    player_options = [t["none"]]
-                                
-                                new_g_admin = st.selectbox(t["group_admin"], options=player_options)
-                            except Exception:
-                                player_options = [t["none"]]
-                                new_g_admin = st.selectbox(t["group_admin"], options=player_options)
+                            # Only persistent players can be group admins
+                            persistent_player_names = {p['name'] for p in all_players.values() if p.get('is_persistent')}
+                            player_options = [t["none"]] + sorted(list(persistent_player_names))
+                            new_g_admin = st.selectbox(t["group_admin"], options=player_options)
                                 
                             submit_create_grp = st.form_submit_button(t["create_group"])
                             
