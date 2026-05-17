@@ -7,7 +7,7 @@ license = { text = "MIT" }
 requires-python = ">=3.12"
 dependencies = [
     "streamlit>=1.35.0",
-    "multiplayer @ git+https://github.com/devfred78/multiplayer.git@v1.0.0",
+    "multiplayer @ git+https://github.com/devfred78/multiplayer.git@v1.1.0",
     "babel>=2.18.0",
 ]
 

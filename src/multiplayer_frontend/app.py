@@ -47,7 +47,8 @@ def get_language_name(browser_locale: str) -> str:
     return locale_mapping.get(short_locale, "🇺🇸 English")
 
 def main():
-    st.set_page_config(page_title="Multiplayer Frontend", layout="wide")
+    frontend_title = os.environ.get("FRONTEND_TITLE", "Multiplayer Frontend")
+    st.set_page_config(page_title=frontend_title, layout="wide")
 
     # Detect browser language
     browser_locale = st.context.locale if st.context.locale else "en"
@@ -150,7 +151,7 @@ def main():
 
     top_col1, top_col2 = st.columns([3, 1])
     with top_col1:
-        st.title(t["title"])
+        st.title(frontend_title)
     
     with top_col2:
         if "client" in st.session_state:
