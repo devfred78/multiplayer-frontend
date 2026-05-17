@@ -555,20 +555,27 @@ def main():
     if "client" in st.session_state:
         try:
             # Get groups to identify game groups and logos
-            groups = st.session_state.client.list_groups()
+            try:
+                groups = st.session_state.client.list_groups()
+            except Exception:
+                groups = {}
+
             group_map = {} # game_id -> (group_name, logo)
             available_groups = []
             
             for gid, grp in groups.items():
-                g_name = grp.name
-                g_logo = grp.attributes.get("logo", "🎲")
-                available_groups.append(g_name)
-                # We need to know which games belong to which group
-                # list_group_games gives us the IDs
                 try:
-                    group_games = grp.list_games()
-                    for game_id in group_games:
-                        group_map[game_id] = (g_name, g_logo)
+                    g_name = grp.name
+                    g_logo = grp.attributes.get("logo", "🎲")
+                    available_groups.append(g_name)
+                    # We need to know which games belong to which group
+                    # list_group_games gives us the IDs
+                    try:
+                        group_games = grp.list_games()
+                        for game_id in group_games:
+                            group_map[game_id] = (g_name, g_logo)
+                    except Exception:
+                        pass
                 except Exception:
                     pass
 
