@@ -7,18 +7,18 @@ license = { text = "MIT" }
 requires-python = ">=3.12"
 dependencies = [
     "streamlit>=1.35.0",
-    "multiplayer @ git+https://github.com/devfred78/multiplayer.git@v1.1.1",
+    "multiplayer",
     "babel>=2.18.0",
 ]
+
+[tool.uv.sources]
+multiplayer = { path = "../multiplayer", editable = true }
 
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.3.0",
 ]
-
-[tool.uv.sources]
-multiplayer = { path = "../multiplayer", editable = true }
 
 [build-system]
 requires = ["setuptools>=61.0"]

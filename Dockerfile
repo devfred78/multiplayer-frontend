@@ -10,8 +10,9 @@ WORKDIR /app
 COPY . .
 
 # Install dependencies using uv
-# We don't need to sync dev dependencies for the production image
-RUN uv sync --no-dev
+# We override the local source for multiplayer with the git repository
+RUN uv add "multiplayer @ git+https://github.com/devfred78/multiplayer.git@v1.1.1" && \
+    uv sync --no-dev
 
 # Expose Streamlit port
 EXPOSE 8501
