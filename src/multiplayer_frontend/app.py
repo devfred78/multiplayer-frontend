@@ -59,12 +59,12 @@ def main():
     if "selected_lang" not in st.session_state:
         st.session_state.selected_lang = default_lang_name
     
-    # Auto-refresh logic (every 5 seconds)
+    # Auto-refresh logic (every 30 seconds)
     if "last_refresh" not in st.session_state:
         st.session_state.last_refresh = time.time()
     
     current_time = time.time()
-    if current_time - st.session_state.last_refresh > 5:
+    if current_time - st.session_state.last_refresh > 30:
         st.session_state.last_refresh = current_time
         # Invalidate data cache to force refresh from server
         st.session_state.pop("cached_groups", None)
@@ -368,8 +368,8 @@ def main():
                     st.divider()
                     st.subheader(t["server_details"])
                     
-                    # Use a fragment to auto-update the server info every second
-                    @st.fragment(run_every=1)
+                    # Use a fragment to auto-update the server info every 10 seconds
+                    @st.fragment(run_every=10)
                     def show_server_uptime():
                         try:
                             # Re-fetch info to get latest uptime
