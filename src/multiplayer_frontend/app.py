@@ -278,6 +278,7 @@ def main():
                                     new_client = multiplayer.ServerAdmin(
                                         host=server_host,
                                         port=server_port,
+                                        admin_password=server_pass,
                                         auth_user=st.session_state.auth_user,
                                         auth_password=st.session_state.auth_pass
                                     )
@@ -294,7 +295,9 @@ def main():
                                     st.rerun()
                                 except multiplayer.AuthenticationError as e:
                                     error_msg = str(e)
-                                    if "invalid_password" in error_msg:
+                                    if "Invalid server password" in error_msg:
+                                        st.error(t["invalid_server_password"])
+                                    elif "invalid_password" in error_msg:
                                         st.error(t["auth_invalid_password"])
                                     elif "account_not_found" in error_msg:
                                         st.error(t["auth_account_not_found"])
@@ -314,7 +317,11 @@ def main():
                             else:
                                 try:
                                     # Create a temporary client to perform the registration
-                                    temp_client = multiplayer.GameClient(host=server_host, port=server_port)
+                                    temp_client = multiplayer.GameClient(
+                                        host=server_host, 
+                                        port=server_port,
+                                        password=server_pass
+                                    )
                                     temp_client.create_account(st.session_state.auth_user, st.session_state.auth_pass)
                                     st.success(t["account_created"])
                                 except Exception as e:
