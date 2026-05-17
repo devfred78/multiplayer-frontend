@@ -554,30 +554,17 @@ def main():
     st.subheader(t["active_games"])
     if "client" in st.session_state:
         try:
-            # Get groups to identify game groups and logos
-            try:
-                groups = st.session_state.client.list_groups()
-            except Exception:
-                groups = {}
-
-            group_map = {} # game_id -> (group_name, logo)
+            # Get groups to identify names and logos
+            groups = st.session_state.client.list_groups()
+            
+            group_metadata = {} # group_id -> (group_name, logo)
             available_groups = []
             
             for gid, grp in groups.items():
-                try:
-                    g_name = grp.name
-                    g_logo = grp.attributes.get("logo", "🎲")
-                    available_groups.append(g_name)
-                    # We need to know which games belong to which group
-                    # list_group_games gives us the IDs
-                    try:
-                        group_games = grp.list_games()
-                        for game_id in group_games:
-                            group_map[game_id] = (g_name, g_logo)
-                    except Exception:
-                        pass
-                except Exception:
-                    pass
+                g_name = grp.name
+                g_logo = grp.attributes.get("logo", "🎲")
+                available_groups.append(g_name)
+                group_metadata[gid] = (g_name, g_logo)
 
             # Filter UI
             filter_options = [t["filter_all"]] + sorted(available_groups) + [t["group_none"]]
@@ -588,7 +575,9 @@ def main():
                 # Filter games based on selection
                 filtered_games = {}
                 for gid, g_info in games.items():
-                    g_group_name, _ = group_map.get(gid, (None, None))
+                    # Use the group_id provided by the server in list_games
+                    g_id = g_info.get("group_id")
+                    g_group_name, _ = group_metadata.get(g_id, (None, None))
                     
                     if selected_filter == t["filter_all"]:
                         filtered_games[gid] = g_info
@@ -607,7 +596,8 @@ def main():
                             state = game_info.get('state', 'unknown')
                             
                             # Get group logo
-                            _, group_logo = group_map.get(game_id, (None, "🎲"))
+                            g_id = game_info.get("group_id")
+                            _, group_logo = group_metadata.get(g_id, (None, "🎲"))
                             
                             # Map state to translated string
                             # The state might be a string (from JSON) or an Enum member name/value
