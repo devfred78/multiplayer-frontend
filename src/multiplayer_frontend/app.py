@@ -59,12 +59,12 @@ def main():
     if "selected_lang" not in st.session_state:
         st.session_state.selected_lang = default_lang_name
     
-    # Auto-refresh logic (every 30 seconds)
+    # Auto-refresh logic (every 60 seconds)
     if "last_refresh" not in st.session_state:
         st.session_state.last_refresh = time.time()
     
     current_time = time.time()
-    if current_time - st.session_state.last_refresh > 30:
+    if current_time - st.session_state.last_refresh > 60:
         st.session_state.last_refresh = current_time
         # Invalidate data cache to force refresh from server
         st.session_state.pop("cached_groups", None)
@@ -72,6 +72,7 @@ def main():
         st.session_state.pop("cached_users", None)
         st.session_state.pop("cached_all_players", None)
         st.session_state.pop("cached_server_info", None)
+        st.session_state.pop("cached_all_server_games", None)
     
     # Language selector in sidebar
     with st.sidebar:
@@ -374,10 +375,13 @@ def main():
                     st.subheader(t["server_details"])
                     
                     # Use a fragment to auto-update the server info every 10 seconds
-                    @st.fragment(run_every=10)
+                    @st.fragment(run_every=30)
                     def show_server_uptime():
                         try:
-                            # Re-fetch info to get latest uptime
+                            # Use cached info if available, but for uptime we might want it fresh.
+                            # However, calling it every 10s was too much.
+                            # We can use the cached_server_info if it's recent enough, or just fetch it here.
+                            # To avoid slowing down the rest of the app, we fetch it ONLY inside the fragment.
                             info = st.session_state.client.get_server_info()
                             
                             # Server Name
@@ -388,6 +392,7 @@ def main():
                                     if st.button(t["save"], key="save_name_btn"):
                                         st.session_state.client.set_server_name(new_name)
                                         st.session_state.pop("cached_server_info", None)
+                                        st.session_state.pop("cached_all_server_games", None)
                                         st.session_state.editing_server_name = False
                                         st.rerun()
                                 else:
@@ -442,7 +447,17 @@ def main():
                                     st.rerun()
 
                         except Exception:
-                            st.write(f"**{t['uptime']}:** {t['unknown']}")
+                            # If fragment fails, try to use cached info to at least show something
+                            info = st.session_state.get("cached_server_info", {})
+                            if info:
+                                uptime_sec = info.get("uptime", 0)
+                                hours = int(uptime_sec // 3600)
+                                minutes = int((uptime_sec % 3600) // 60)
+                                seconds = int(uptime_sec % 60)
+                                uptime_str = f"{hours}h {minutes:02d}m {seconds:02d}s"
+                                st.write(f"**{t['uptime']}:** {uptime_str}")
+                            else:
+                                st.write(f"**{t['uptime']}:** {t['unknown']}")
 
                     show_server_uptime()
                     st.write(f"**{t['tls_active']}:** {'✅' if server_info.get('use_tls') else '❌'}")
@@ -477,6 +492,7 @@ def main():
                                     st.session_state.group_to_delete = None
                                     st.session_state.pop("cached_groups", None)
                                     st.session_state.pop("cached_games", None)
+                                    st.session_state.pop("cached_all_server_games", None)
                                     st.success(t["group_deleted"])
                                     st.rerun()
                             with gd_col2:
@@ -534,6 +550,7 @@ def main():
                                         st.session_state.client.create_group(new_g_name, **attrs)
                                         st.session_state.pop("cached_groups", None)
                                         st.session_state.pop("cached_games", None)
+                                        st.session_state.pop("cached_all_server_games", None)
                                         st.success(t["group_created"])
                                         st.rerun()
                                     except Exception as e:
@@ -753,10 +770,11 @@ def main():
     # Finished Games section for Admins
     if "client" in st.session_state and isinstance(st.session_state.client, multiplayer.ServerAdmin):
         try:
-            # Check if the user is truly a server admin
+            # Check if the user is truly a server admin using cached info
             is_truly_admin = False
             try:
-                st.session_state.client.get_server_info()
+                if "cached_server_info" not in st.session_state:
+                    st.session_state.cached_server_info = st.session_state.client.get_server_info()
                 is_truly_admin = True
             except Exception:
                 pass
@@ -764,7 +782,9 @@ def main():
             if is_truly_admin:
                 st.divider()
                 st.subheader(t["finished_games"])
-                games = st.session_state.client.list_all_server_games()
+                if "cached_all_server_games" not in st.session_state:
+                    st.session_state.cached_all_server_games = st.session_state.client.list_all_server_games()
+                games = st.session_state.cached_all_server_games
                 finished_games = {gid: ginfo for gid, ginfo in games.items() if str(ginfo.get('state', '')).lower().endswith('finished')}
                 
                 if finished_games:
