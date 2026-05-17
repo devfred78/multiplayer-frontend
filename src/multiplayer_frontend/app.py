@@ -2,6 +2,7 @@ import streamlit as st
 import multiplayer
 import os
 import json
+import time
 from datetime import datetime
 from babel.dates import format_datetime
 
@@ -57,6 +58,17 @@ def main():
     # Initialize language in session state
     if "selected_lang" not in st.session_state:
         st.session_state.selected_lang = default_lang_name
+    
+    # Auto-refresh logic (every 5 seconds)
+    if "last_refresh" not in st.session_state:
+        st.session_state.last_refresh = time.time()
+    
+    current_time = time.time()
+    if current_time - st.session_state.last_refresh > 5:
+        st.session_state.last_refresh = current_time
+        # Invalidate data cache to force refresh from server
+        st.session_state.pop("cached_groups", None)
+        st.session_state.pop("cached_games", None)
     
     # Language selector in sidebar
     with st.sidebar:
@@ -452,6 +464,7 @@ def main():
                                 if st.button(t["confirm"], key="conf_del_grp"):
                                     st.session_state.client.remove_group(gid)
                                     st.session_state.group_to_delete = None
+                                    st.session_state.pop("cached_groups", None)
                                     st.success(t["group_deleted"])
                                     st.rerun()
                             with gd_col2:
@@ -505,6 +518,7 @@ def main():
                                             attrs["admin_user"] = new_g_admin
                                         
                                         st.session_state.client.create_group(new_g_name, **attrs)
+                                        st.session_state.pop("cached_groups", None)
                                         st.success(t["group_created"])
                                         st.rerun()
                                     except Exception as e:
@@ -581,7 +595,10 @@ def main():
     if "client" in st.session_state:
         try:
             # Get groups to identify names and logos
-            groups = st.session_state.client.list_groups()
+            # Cache the groups list in session state
+            if "cached_groups" not in st.session_state:
+                st.session_state.cached_groups = st.session_state.client.list_groups()
+            groups = st.session_state.cached_groups
             
             group_metadata = {} # group_id -> (group_name, logo)
             available_groups = []
@@ -596,7 +613,10 @@ def main():
             filter_options = [t["filter_all"]] + sorted(available_groups) + [t["group_none"]]
             selected_filter = st.selectbox(t["filter_by_group"], options=filter_options, label_visibility="collapsed")
 
-            games = st.session_state.client.list_games()
+            # Cache the games list in session state
+            if "cached_games" not in st.session_state:
+                st.session_state.cached_games = st.session_state.client.list_games()
+            games = st.session_state.cached_games
             if games:
                 # Filter games based on selection
                 filtered_games = {}
