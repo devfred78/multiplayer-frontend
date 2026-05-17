@@ -89,5 +89,6 @@
     "group_created": "Groupe créé avec succès !",
     "group_deleted": "Groupe supprimé avec succès !",
     "none": "Aucun",
+    "account_closed": "Ce compte est fermé",
     "invalid_server_password": "Mot de passe serveur incorrect"
 }

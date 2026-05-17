@@ -89,5 +89,6 @@
     "group_created": "Gruppe erfolgreich erstellt!",
     "group_deleted": "Gruppe erfolgreich gelöscht!",
     "none": "Keiner",
+    "account_closed": "Dieses Konto ist geschlossen",
     "invalid_server_password": "Ungültiges Server-Passwort"
 }

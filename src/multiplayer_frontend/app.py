@@ -543,6 +543,10 @@ def main():
                     error_msg = str(e)
                     if "Invalid server password" in error_msg:
                         st.error(t["invalid_server_password"])
+                    elif "Persistent player account is closed" in error_msg:
+                        st.error(t["account_closed"])
+                    elif "Invalid persistent player password" in error_msg or "Persistent player account not found" in error_msg:
+                        st.error(t["login_failed"])
                     else:
                         st.error(t["auth_error"])
                 except multiplayer.ConnectionError:
