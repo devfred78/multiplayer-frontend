@@ -74,4 +74,52 @@ Ainsi, les fichiers sources sont dans le répertoire `src/multiplayer_frontend`,
 
 La communication entre multiplayer-frontend et le serveur multiplayer utilise le [protocole défini dans la documentation de la bibliothèque multiplayer](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). Ce protocole est implémenté dans les objets du module `client` de la bibliothèque multiplayer, notamment dans la classe `GameClient`. L'usage de ce module est donc requis pour la réalisation de multiplayer-frontend.
 
+Les caractéristiques du frontend sont sauvegardées dans le fichier `frontend.json`, qui est un fichier JSON qui contient un objet avec les caractéristiques du frontend. Le fichier est lu au démarrage du frontend (ou est créé s'il n'existe pas), et est mis à jour à chaque fois que les caractéristiques sont modifiées. Dans la suite du document, il est précisé quelles caractéristiques sont sauvegardées.
+
 ## Spécifications fonctionnelles
+
+### Langues
+
+L'interface utilisateur est disponible dans les langues suivantes:
+- Anglais
+- Français
+
+L'ensemble des langues disponibles est sauvegardé dans le fichier `frontend.json`.
+
+Les textes de l'interface utilisateur sont sauvegardés, pour chaque langue, dans un fichier JSON dont le nom est au format `frontend_<langue>.lng`.
+
+La langue par défaut est l'anglais. Une fois connecté, l'utilisateur peut choisir sa langue. Celle-ci est sauvegardée dans le fichier `frontend.json`. À la prochaine connexion, l'interface utilisateur sera affichée automatiquement dans la langue choisie.
+
+### Interface utilisateur
+
+La fenêtre est découpée en 3 zones :
+- La zone de menu, située à gauche de la fenêtre, sous la forme d'une barre latérale de taille fixe:
+- La zone de connexion, située en haut à droite de la fenêtre, sous la forme d'une zone rectangulaire escamotable;
+- La zone principale, qui correspond au reste de la fenêtre.
+
+#### Zone de menu
+
+La zone de menu présente, tout en haut, une sous-zone dans laquelle sont situées les caractéristiques du serveur multiplayer. Les caractéristiques affichées dépendent du profil de l'utilisateur connecté. Voir le chapitre dédié plus bas pour plus de précisions.
+
+#### Zone de connexion
+
+La zone de connexion se présente comme une petite zone d'une ligne de hauteur, et de largeur dépendante de ce qui y est affiché.
+
+Avant connexion, il y est affiché simplement "non connecté" (ou l'équivalent dans la langue choisie).
+
+Après connexion, il y est affiché le nom d'utilisateur connecté, ainsi qu'une petite image représentant l'avatar de l'utilisateur.
+
+Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit vers le bas, pour afficher les éléments suivants:
+- Si l'utilisateur n'est pas connecté:
+     - Un champ de saisie de nom d'utilisateur
+     - Un champ de saisie de mot de passe
+     - Un bouton de connexion
+     - Un bouton de création de compte
+- Si l'utilisateur est connecté:
+     - Le nom de l'utilisateur
+     - L'avatar de l'utilisateur
+     - Le profil de l'utilisateur
+     - Sa langue actuellement définie
+     - Ue liste déroulante permettant de choisir la langue. Chaque élément de cette liste est présenté par un petit drapeau, suivi du nom de la langue dans la langue actuelle de l'utilisateur. Par exemple, pour l'anglais, le drapeau sera celui de l'Angleterre, et le nom de la langue sera "English" si l'utilisateur est actuellement configuré en anglais, ou "Anglais" s'il est en français.
+     - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur. À l'appui sur ce bouton, une zone rectangulaire s'affiche en surbrillance, avec une ensemble de plusieurs images au format carré de 16 pixels de côté. Chaque image représente un avatar possible, et l'utilisateur peut choisir l'un d'entre eux en cliquant dessus. Ce choix est sauvegardé dans le fichier `frontend.json`
+     - Un bouton de déconnexion
