@@ -1,14 +1,15 @@
 [project]
 name = "multiplayer-frontend"
-version = "0.1.0"
+version = "1.0.0"
 description = "Web interface for the multiplayer server"
 readme = "README.md"
-license = { text = "MIT" }
-requires-python = ">=3.12"
+license = "MIT"
+authors = [
+    { name = "devfred78", email = "devfred78@gmail.com" }
+]
+requires-python = ">=3.14"
 dependencies = [
-    "streamlit>=1.35.0",
     "multiplayer",
-    "babel>=2.18.0",
 ]
 
 [tool.uv.sources]
@@ -16,8 +17,9 @@ multiplayer = { path = "../multiplayer", editable = true }
 
 [dependency-groups]
 dev = [
-    "pytest>=8.0.0",
-    "ruff>=0.3.0",
+    "mypy>=2.1.0",
+    "pytest>=9.0.3",
+    "ruff>=0.15.16",
 ]
 
 [build-system]
@@ -27,3 +29,8 @@ build-backend = "setuptools.build_meta"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.mypy]
+exclude = '^private-doc/'
+ignore_missing_imports = true
+disable_error_code = ["arg-type", "assignment", "misc", "operator", "union-attr"]

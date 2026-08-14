@@ -48,7 +48,6 @@ Thumbs.db
 
 # --- PROJECT SPECIFICS --
 resources/
-tests/server_data/
 
 # Local configuration and documentation
 private-doc/
