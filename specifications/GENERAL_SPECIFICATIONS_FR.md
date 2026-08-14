@@ -8,8 +8,6 @@ Le but de multiplayer-frontend est de fournir une interface utilisateur pour les
 
 Plus précisément, il s'agit d'une interface, accessible via un navigateur web, vers un serveur de la bibliothèque [multiplayer](https://github.com/devfred78/multiplayer). Ce serveur est responsable de la gestion des connexions, des communications et des données des joueurs. Il peut être lancé sur la même machine que multiplayer-frontend, ou sur une machine différente, accessible par le réseau local ou le web.
 
-La communication entre multiplayer-frontend et le serveur multiplayer utilise le [protocole défini dans la documentation de la bibliothèque multiplayer](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md).
-
 ## Spécifications de codage
 
 ### Conventions sur les commentaires et les docstrings
@@ -71,5 +69,9 @@ Sauf exception spécifiquement indiquée, les objets à implémenter (fonctions,
 Les fichiers sont organisés selon le format d'un projet Python géré par `uv`, qui reprend la structure de projet standard Python (avec le fichier `pyproject.toml`), en y ajoutant quelques spécificités (telles que le fichier `uv.lock`).
 
 Ainsi, les fichiers sources sont dans le répertoire `src/multiplayer_frontend`, les tests unitaires dans `tests/`, les fichiers de distribution dans `dist/`, et quelques scripts de tests plus complexes dans `scripts/`. `pyproject.toml`, `uv.lock`, `README.md`, ainsi que tous les autres fichiers de documentation et de configuration sont, eux, à la racine du projet.
+
+## Spécifications d'implémentation
+
+La communication entre multiplayer-frontend et le serveur multiplayer utilise le [protocole défini dans la documentation de la bibliothèque multiplayer](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). Ce protocole est implémenté dans les objets du module `client` de la bibliothèque multiplayer, notamment dans la classe `GameClient`. L'usage de ce module est donc requis pour la réalisation de multiplayer-frontend.
 
 ## Spécifications fonctionnelles
