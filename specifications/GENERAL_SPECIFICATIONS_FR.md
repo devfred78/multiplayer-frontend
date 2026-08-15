@@ -80,15 +80,6 @@ Les caractéristiques du frontend sont sauvegardées dans le fichier `frontend.j
 
 ### Définitions
 
-#### Rôle d'un utilisateur
-
-Le rôle d'un utilisateur est une caractéristique qui définit les droits et les permissions de l'utilisateur authentifié sur le serveur multiplayer. Il peut être utilisé pour contrôler l'accès aux fonctionnalités du serveur multiplayer, ou pour personnaliser l'interface utilisateur en fonction du rôle de l'utilisateur.
-
-Un utilisateur multiplayer peut avoir les rôles suivants:
-- "Joueur" ou `PLAYER`: un joueur standard qui peut rejoindre et participer à des parties
-- "Administrateur de groupe" ou `GROUP_ADMIN`: un joueur qui peut gérer les parties au sein des groupes qui lui sont assignés. Ce rôle inclut les permissions de "Joueur".
-- "Administrateur de serveur" ou `ADMIN`: un utilisateur qui a un accès administratif complet au serveur. Ce rôle englobe le rôle d' "administrateur de groupe".
-
 ### Niveaux d'accès d'un client
 
 Un client qui se connecte au serveur multiplayer (par exemple le frontend) se voit associer un niveau d'accès courant. Ce niveau détermine les requêtes que le client est autorisé à utiliser.
