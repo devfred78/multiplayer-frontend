@@ -78,6 +78,59 @@ Les caractéristiques du frontend sont sauvegardées dans le fichier `frontend.j
 
 ## Spécifications fonctionnelles
 
+### Définitions
+
+#### Rôle d'un utilisateur
+
+Le rôle d'un utilisateur est une caractéristique qui définit les droits et les permissions de l'utilisateur authentifié sur le serveur multiplayer. Il peut être utilisé pour contrôler l'accès aux fonctionnalités du serveur multiplayer, ou pour personnaliser l'interface utilisateur en fonction du rôle de l'utilisateur.
+
+Un utilisateur multiplayer peut avoir les rôles suivants:
+- "Joueur" ou `PLAYER`: un joueur standard qui peut rejoindre et participer à des parties
+- "Administrateur de groupe" ou `GROUP_ADMIN`: un joueur qui peut gérer les parties au sein des groupes qui lui sont assignés. Ce rôle inclut les permissions de "Joueur".
+- "Administrateur de serveur" ou `ADMIN`: un utilisateur qui a un accès administratif complet au serveur. Ce rôle englobe le rôle d' "administrateur de groupe".
+
+### Niveaux d'accès d'un client
+
+Un client qui se connecte au serveur multiplayer (par exemple le frontend) se voit associer un niveau d'accès courant. Ce niveau détermine les requêtes que le client est autorisé à utiliser.
+Chaque client commence avec le niveau d’accès le plus faible. Il peut ensuite obtenir un niveau supérieur en réussissant les opérations d’authentification ou d’autorisation prévues par le protocole.
+Les niveaux d’accès sont hiérarchiques : un client disposant d’un niveau donné peut utiliser les requêtes de ce niveau ainsi que celles des niveaux inférieurs.
+Les niveaux d’accès sont les suivants.
+
+- "Ouvert" ou `OPEN`: Tout client dispose de ce niveau par défaut. Ce niveau permet uniquement les opérations publiques, par exemple:
+     - Découvrir un serveur
+     - Consulter certaines informations publiques
+     - Commencer une procédure d'authentification
+     - Accéder aux informations explicitement exposées sans restriction
+- "Basique" ou `BASE`: Ce niveau est accordé lorsqu'un client a satisfait aux conditions générales d'accès au serveur multiplayer, par exemple la présentation du mot de passe du seveur si celui-ci est requis. Si aucun mot de passe serveur n'est configuré, ce niveau est considéré comme équivalent au niveau `OPEN`.
+- "Joueur" ou `PLAYER`: Accès réservé aux joueurs authentifiés. Ce niveau permet au client d’agir en tant que joueur identifié. Il peut notamment permettre de :
+     - Rejoindre une partie en tant que joueur
+     - quitter une partie
+     - effectuer des actions de jeu
+     - accéder aux informations liées à ses propres parties
+     - recevoir les notifications associées à ses parties.
+- "Administrateur de groupe" ou `GROUP_ADMIN`: Accès réservé aux administrateurs de groupe. Ce niveau permet d’effectuer des opérations d’administration limitées aux groupes pour lesquels le client dispose des droits nécessaires. Ce niveau n’implique pas un accès complet à l’administration du serveur. Il peut notamment permettre de :
+     - créer, modifier ou supprimer des parties dans un groupe administré
+     - gérer certains paramètres de groupe
+     - consulter des informations d’administration limitées au périmètre autorisé.
+- "Administrateur de serveur" ou `ADMIN`: Accès administrateur serveur. Ce niveau donne accès aux opérations d’administration globale du serveur. Il peut notamment permettre de :
+     - gérer les utilisateurs
+     - gérer tous les groupes et toutes les parties
+     - modifier la configuration serveur
+     - déclencher une sauvegarde ou un rechargement persistant
+     - consulter des informations globales d’état
+     - arrêter proprement le serveur.
+
+#### Rôle d'un utilisateur
+
+Le rôle d'un utilisateur est une caractéristique qui définit les droits et les permissions de l'utilisateur authentifié sur le serveur multiplayer. Il peut être utilisé pour contrôler l'accès aux fonctionnalités du serveur multiplayer, ou pour personnaliser l'interface utilisateur en fonction du rôle de l'utilisateur.
+
+Un utilisateur multiplayer peut avoir les rôles suivants:
+- "Joueur" ou `PLAYER`: un joueur standard qui peut rejoindre et participer à des parties
+- "Administrateur de groupe" ou `GROUP_ADMIN`: un joueur qui peut gérer les parties au sein des groupes qui lui sont assignés. Ce rôle inclut les permissions de "Joueur".
+- "Administrateur de serveur" ou `ADMIN`: un utilisateur qui a un accès administratif complet au serveur. Ce rôle englobe le rôle d' "administrateur de groupe".
+
+Ces rôles correspondent aux niveaux d'accès du client qui nécessitent une authentification. Ainsi, le niveau d'accès du client dépend du rôle de l'utilisateur connecté.
+
 ### Langues
 
 L'interface utilisateur est disponible dans les langues suivantes:
@@ -99,7 +152,7 @@ La fenêtre est découpée en 3 zones :
 
 #### Zone de menu
 
-La zone de menu présente, tout en haut, une sous-zone dans laquelle sont situées les caractéristiques du serveur multiplayer. Les caractéristiques affichées dépendent du profil de l'utilisateur connecté. Voir le chapitre dédié plus bas pour plus de précisions.
+La zone de menu présente, tout en haut, une sous-zone dans laquelle sont situées les caractéristiques du serveur multiplayer. Les caractéristiques affichées dépendent du rôle de l'utilisateur connecté. Voir le chapitre dédié plus bas pour plus de précisions.
 
 #### Zone de connexion
 
@@ -115,11 +168,43 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
      - Un champ de saisie de mot de passe
      - Un bouton de connexion
      - Un bouton de création de compte
+
+> Un clic sur le bouton de création de compte ouvre une fenêtre avec les champs de saisie suivants:
+> - Nom d'utilisateur
+> - Mot de passe
+> - Confirmation du mot de passe
+> - e-mail (optionnel)
+> - Une liste déroulante permettant de choisir la langue de l'utilisateur. Chaque élément de cette liste est présenté par un petit drapeau, suivi du nom de la langue dans la langue actuelle de l'utilisateur. Par exemple, pour l'anglais, le drapeau sera celui de l'Angleterre, et le nom de la langue sera "English" si l'utilisateur est actuellement configuré en anglais, ou "Anglais" s'il est en français.
+> - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur. À l'appui sur ce bouton, une zone rectangulaire s'affiche en surbrillance, avec une ensemble de plusieurs images au format carré de 16 pixels de côté. Chaque image représente un avatar possible, et l'utilisateur peut choisir l'un d'entre eux en cliquant dessus. Ce choix est sauvegardé dans le fichier `frontend.json`
+
 - Si l'utilisateur est connecté:
      - Le nom de l'utilisateur
      - L'avatar de l'utilisateur
-     - Le profil de l'utilisateur
+     - Le rôle de l'utilisateur
      - Sa langue actuellement définie
-     - Ue liste déroulante permettant de choisir la langue. Chaque élément de cette liste est présenté par un petit drapeau, suivi du nom de la langue dans la langue actuelle de l'utilisateur. Par exemple, pour l'anglais, le drapeau sera celui de l'Angleterre, et le nom de la langue sera "English" si l'utilisateur est actuellement configuré en anglais, ou "Anglais" s'il est en français.
-     - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur. À l'appui sur ce bouton, une zone rectangulaire s'affiche en surbrillance, avec une ensemble de plusieurs images au format carré de 16 pixels de côté. Chaque image représente un avatar possible, et l'utilisateur peut choisir l'un d'entre eux en cliquant dessus. Ce choix est sauvegardé dans le fichier `frontend.json`
+     - Un bouton de modification de profil
      - Un bouton de déconnexion
+
+> Un clic sur le bouton de modification de profil ouvre une fenêtre avec les champs de saisie suivants:
+> - Mot de passe
+> - Confirmation du mot de passe
+> - e-mail (optionnel)
+> - Une liste déroulante permettant de choisir la langue de l'utilisateur. 
+> - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur.
+> - Un bouton "Enregistrer les modifications", qui permet de sauvegarder les modifications apportées aux champs de saisie:
+>     - Le nouveau mot de passe est transmis au serveur multiplayer
+>     - Le nouvel e-mail est transmis au serveur multiplayer
+>     - La nouvelle langue est sauvegardée dans le fichier `frontend.json`
+>     - Le nouvel avatar est sauvegardé dans le fichier `frontend.json`
+
+### Authentification et gestion des comptes utilisateurs
+
+Les comptes utilisateurs sont gérés et stockés par le serveur multiplayer. Plus précisément, le serveur multiplayer gère:
+- Le nom du compte
+- Son mot de passe
+- son e-mail
+- son rôle
+
+Ces informations **ne sont pas stockées** par le frontend. Ainsi, l'authentification oblige le frontend à interroger le serveur multiplayer pour vérifier que les informations de connexion sont valides. De même, les modifications apportées au mot de passe et à l'e-mail doivent être transmises au serveur multiplayer pour être prises en compte.
+
+Toutefois, le frontend stocke les éléments de personnalisation de l'utilisateur vis-à-vis de son interface utilisateur, comme la langue et l'avatar. Ces informations sont stockées dans le fichier `frontend.json`. Le nom du compte, unique, est utilisé pour différencier les éléments de personnalisation de chaque compte.
