@@ -158,7 +158,7 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
      - Un champ de saisie de nom d'utilisateur
      - Un champ de saisie de mot de passe
      - Un bouton de connexion
-     - Un bouton de création de compte
+     - Un bouton de création de compte (si la configuration du serveur le permet)
 
 > Un clic sur le bouton de création de compte ouvre une fenêtre avec les champs de saisie suivants:
 > - Nom d'utilisateur
@@ -187,6 +187,82 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
 >     - Le nouvel e-mail est transmis au serveur multiplayer
 >     - La nouvelle langue est sauvegardée dans le fichier `frontend.json`
 >     - Le nouvel avatar est sauvegardé dans le fichier `frontend.json`
+
+#### Zone principale
+
+L'organisation de la zone principale dépend du niveau d'accès du client, ainsi que du rôle de l'utilisateur authentifié. À cela se rajoute un état particulier: celui où le frontend n'est pas connecté au serveur multiplayer, ce qui est le cas notamment lors du premier lancement du frontend.
+
+#### Frontend non connecté au serveur multiplayer
+
+Les éléments suivants sont affichés:
+- Les champs de saisie suivants:
+     - Adresse du serveur
+     - Port du serveur, avec comme valeur préremplie la valeur par défaut du serveur multiplayer
+     - Mot de passe du serveur (optionnel)
+- La case à cocher suivante:
+     - Connexion sécurisée TLS 1.3
+- Les boutons suivants:
+     - Connexion
+     - Rechercher un serveur sur le réseau local
+
+Un clic sur le bouton `Connexion` tente de connecter le frontend au serveur multiplayer à partir des éléments indiqués dans les champs de saisie et de la case à cocher.
+- Si la connexion réussit, le frontend est alors connecté au serveur multiplayer. Ces informations sont sauvegardées dans le fichier `frontend.json`, afin d'être utilisées lors du redémarrage du frontend, pour se reconnecter directement au serveur multiplayer.
+- Si la connexion échoue, le frontend affiche un message d'erreur indiquant la raison de l'échec.
+
+Un clic sur le bouton `Rechercher un serveur sur le réseau local` tente de trouver un serveur multiplayer sur le réseau local en utilisant la fonction de découverte automatique.
+- Si au moins un serveur est trouvé, une fenêtre apparait avec la liste des noms des serveurs trouvés, leur adresse, leur port, le fait qu'ils soient ou pas sécurisés TLS 1.3. Un clic sur la ligne d'un serveur tente de connecter le frontend à ce serveur. Si un mot de passe est nécessaire, alors une seconde fenêtre apparait, pour demander à l'utilisateur ce mot de passe.
+     - Si la connexion réussit, le frontend est alors connecté au serveur multiplayer. Ces informations sont sauvegardées dans le fichier `frontend.json`, afin d'être utilisées lors du redémarrage du frontend, pour se reconnecter directement au serveur multiplayer.
+     - Si la connexion échoue, le frontend affiche un message d'erreur indiquant la raison de l'échec.
+- Si aucun serveur n'est trouvé au bout d'1 minute, le frontend affiche un message indiquant qu'aucun serveur n'a été trouvé.
+
+Toute connexion réussie passe le frontend au niveau `BASE`.
+
+#### Frontend au niveau d'accès `BASE`
+
+Il s'agit du niveau d'accès au serveur sans authentification. Il permet aux utilisateurs de naviguer dans le serveur sans avoir besoin de s'authentifier. Il est accessible par défaut lorsqu'un utilisateur n'est pas connecté. À ce niveau, la zone principale du frontend est organisé comme suit:
+- Le nom du serveur est affiché en haut de la page, en tant que titre.
+- Un bouton `Nouvelle partie` permettant de créer une nouvelle partie (si autorisé dans la configuration du serveur).
+- Une zone où sont affichés les groupes.
+- Une zone où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
+
+Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
+- Choix du groupe
+- Nom de la partie
+- Mot de passe (optionnel)
+- Nombre de joueurs maximum
+- Nombre d'observateurs maximum
+- Un bouton `Créer` pour créer la partie
+
+Les groupes sont représentés sous forme d'un carré de couleur bleue, avec:
+- En haut du carré au centre, le nom du groupe.
+- En haut du carré à gauche, un cadenas si le groupe est protégé par un mot de passe.
+- En bas du carré, le nombre de parties dans le groupe.
+- Au centre du carré, une illustration représentant le groupe.
+
+Un clic sur un groupe ouvre une zone en-dessous où sont affichées les parties du groupe.
+
+Les parties sont représentées sous forme d'un carré de couleur variable, avec:
+- En haut du carré au centre, le nom de la partie.
+- En haut du carré à gauche, un cadenas si la partie est protégée par un mot de passe.
+- En bas du carré à gauche, le nombre de joueurs dans la partie, sur le nombre de joueurs maximum ("Joueurs: 3/5" par exemple).
+- En bas du carré à droite, le nombre d'observateurs de la partie, sur le nombre d'observateurs maximum ("Obs: 2/7" par exemple).
+- Au centre du carré, une illustration représentant la partie. Par défaut, celle-ci reprend celle du groupe.
+
+La couleur du carré dépend de l'état de la partie:
+- Vert: la partie est en attente de joueurs
+- Jaune: la partie est en cours de jeu, et des observateurs peuvent encore la rejoindre
+- Orange: la partie est en cours de jeu, et aucun observateur ne peut rejoindre la partie
+- Rouge: la partie est terminée, mais les joueurs peuvent toujours voir la partie
+
+Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs et les observateurs de la partie, ainsi que les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
+- `Jouer`: rejoindre la partie en tant que joueur
+- `Observateur`: rejoindre la partie en tant qu'observateur
+
+> Ces boutons renvoient vers un module qui gère la partie, dépendante du type de jeu.
+> Ces modules n'étant pas encore implémentés, cette version du frontend se limite à
+> afficher une fenêtre où il est inscrit "Ajout simulé d'un joueur" ou "Ajout simulé d'un observateur", sans aucun autre effet à ce stade.
+> L'implémentation de modules est prévu dans la suite du développement du frontend.
+
 
 ### Authentification et gestion des comptes utilisateurs
 
