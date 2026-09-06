@@ -1,0 +1,406 @@
+# General specifications for the development of multiplayer-frontend
+
+This document provides instructions for developing multiplayer-frontend. It describes the coding conventions, dependencies, and technical specifications required to ensure compatibility and consistency between the application's various modules.
+
+## Purpose of multiplayer-frontend
+
+The purpose of multiplayer-frontend is to provide a user interface for players to play online games with other players. It must be easy to use and understand for players of all skill levels.
+
+More specifically, it is a browser-accessible interface to a server from the [multiplayer](https://github.com/devfred78/multiplayer) library. This server is responsible for managing connections, communications, and player data. It may run on the same machine as multiplayer-frontend, or on a different machine accessible through the local network or the web.
+
+## Coding specifications
+
+### Comment and docstring conventions
+
+- All comments must be written in English.
+- Modules, classes, and functions must have docstrings written in English and follow the PEP 257 convention and Google style.
+
+### Naming conventions
+
+- Variable, function, and method names must be descriptive (in English) and use snake_case.
+- Class names must use CamelCase.
+- Constant names must be uppercase.
+- Module names must use snake_case.
+- Private method names must be prefixed with an underscore (_).
+- Private class variables must be prefixed with two underscores (__).
+- Variables must be declared first in each code block.
+
+### Exception conventions
+
+- Keep the number of custom exception classes to a minimum.
+- Group related errors in a separate module to facilitate maintenance.
+- Name exceptions in English and use the PascalCase convention with the suffix "Error".
+- Inherit from the `Exception` class (or an appropriate subclass) from the `builtins` module. Do not derive directly from `BaseException`.
+- Chain exceptions with `raise ... from ...` to preserve the original cause.
+- Structure code with `try/except/else/finally` for effective error and resource handling, whenever possible, according to the following pattern:
+
+```
+try:
+    # Code that may raise exceptions
+except SpecificError as e:
+    # Targeted handling
+except Exception as e:
+    # Generic fallback (avoids masking all errors)
+else:
+    # Code to execute if no exception is raised
+finally:
+    # Code to execute regardless of whether exceptions occurred (file, connection, and other cleanup...)
+```
+
+- Error messages must be exclusively in English.
+- Error messages must be explicit and, where relevant, must also provide the input values that caused the error.
+- Exceptions must be logged with the `logging` module: `logging.exception("Message")`.
+- Exceptions must be mentioned in the docstring (`:raises:` or `Raises:`). The conditions that trigger them must be described.
+- The use of `assert` must be reserved for checking internal invariants, not for validating user input.
+- Do not use exceptions for normal flow control (for example, to exit a loop), because the exception mechanism is more expensive than standard control structures.
+
+### Other conventions
+
+- All properties of type "ID" (identifiers) must be alphanumeric strings and must be generated uniquely at instantiation using the `uuid.uuid4()` function from the `uuid` module. They must be read-only.
+- All coded objects must have a set of unit tests to ensure they work correctly. These tests must cover all possible use cases of the objects and must be automated. They must be runnable with `pytest`.
+- The `pyproject.toml` file must comply with the TOML format specification and the instructions described [here](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/), and must contain the information required to manage the project with `uv`.
+- Documentation files must be written in Markdown and must be updated regularly along with changes made to the code.
+
+### Code organization
+
+In general, code files must be structured to make the code easy to understand and maintain. Files must be divided into logical sections, and each section must be well documented.
+
+Unless specifically stated otherwise, the objects to be implemented (functions, classes, and so on) are described according to the expected effect from the user's point of view. The developer is free to add any intermediate objects or files considered necessary to achieve this final effect.
+
+Files are organized according to the format of a Python project managed by `uv`, which follows the standard Python project structure (with the `pyproject.toml` file), adding a few specific files such as `uv.lock`.
+
+Thus, source files are in the `src/multiplayer_frontend` directory, unit tests are in `tests/`, distribution files are in `dist/`, and some more complex test scripts are in `scripts/`. `pyproject.toml`, `uv.lock`, `README.md`, and all other documentation and configuration files are located at the project root.
+
+## Implementation specifications
+
+Communication between multiplayer-frontend and the multiplayer server uses the [protocol defined in the multiplayer library documentation](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). This protocol is implemented in the objects of the `client` module of the multiplayer library, particularly in the `GameClient` class. Using this module is therefore required to develop multiplayer-frontend.
+
+Frontend characteristics are saved in the `frontend.json` file, which is a JSON file containing an object with the frontend's characteristics. The file is read when the frontend starts (or created if it does not exist), and updated whenever the characteristics are modified. The rest of this document specifies which characteristics are saved.
+
+## Functional specifications
+
+### Definitions
+
+### Client access levels
+
+A client that connects to the multiplayer server (for example, the frontend) is assigned a current access level. This level determines which requests the client is authorized to use.
+Each client starts at the lowest access level. It may then obtain a higher level by successfully completing the authentication or authorization operations provided by the protocol.
+Access levels are hierarchical: a client with a given level may use requests at that level and at all lower levels.
+The access levels are as follows.
+
+- "Open" or `OPEN`: Every client has this level by default. This level only allows public operations, for example:
+     - Discovering a server
+     - Viewing certain public information
+     - Starting an authentication procedure
+     - Accessing information explicitly exposed without restriction
+- "Basic" or `BASE`: This level is granted when a client has met the general access requirements for the multiplayer server, such as providing the server password if one is required. If no server password is configured, this level is considered equivalent to `OPEN`.
+- "Player" or `PLAYER`: Access reserved for authenticated players. This level allows the client to act as an identified player. It may notably allow the client to:
+     - Join a game as a player
+     - Leave a game
+     - Perform game actions
+     - Access information related to its own games
+     - Receive notifications associated with its games
+- "Group administrator" or `GROUP_ADMIN`: Access reserved for group administrators. This level allows administrative operations limited to groups for which the client has the required rights. This level does not imply full access to server administration. It may notably allow the client to:
+     - Create, modify, or delete games in an administered group
+     - Manage certain group settings
+     - View administrative information limited to the authorized scope
+- "Server administrator" or `ADMIN`: Server administrator access. This level provides access to global server administration operations. It may notably allow the client to:
+     - Manage users
+     - Manage all groups and games
+     - Modify the server configuration
+     - Trigger a backup or persistent reload
+     - View global status information
+     - Shut down the server cleanly
+
+#### User role
+
+A user's role is a characteristic that defines the rights and permissions of an authenticated user on the multiplayer server. It may be used to control access to multiplayer server features or to customize the user interface according to the user's role.
+
+A multiplayer user may have the following roles:
+- "Player" or `PLAYER`: a standard player who may join and participate in games
+- "Group administrator" or `GROUP_ADMIN`: a player who may manage games within the groups assigned to them. This role includes the permissions of the "Player" role.
+- "Server administrator" or `ADMIN`: a user with full administrative access to the server. This role includes the "Group administrator" role.
+
+These roles correspond to the client access levels that require authentication. Therefore, the client's access level depends on the role of the connected user.
+
+### Languages
+
+The user interface is available in the following languages:
+- English
+- French
+
+The set of available languages is saved in the `frontend.json` file.
+
+For each language, user interface texts are saved in a JSON file whose name follows the `frontend_<language>.lng` format.
+
+The default language is English. Once connected, the user may choose their language. This choice is saved in the `frontend.json` file. On the next connection, the user interface is automatically displayed in the selected language.
+
+### User interface
+
+The window is divided into four areas:
+- The server information area, located at the top left of the window, as a collapsible rectangular area;
+- The menu area, located on the left side of the window, as a fixed-size sidebar;
+- The connection area, located at the top right of the window, as a collapsible rectangular area;
+- The main area, which occupies the rest of the window.
+
+#### Server information area
+
+The server information area displays the characteristics of the multiplayer server to which the frontend is connected. If the frontend is not connected to a server, this area is hidden.
+The displayed characteristics are:
+- Server name
+- Server IP address (`ADMIN` only)
+- A `Disconnect` button to disconnect the frontend from the server (`ADMIN` only)
+- A `Restart` button to restart the server (`ADMIN` only)
+- Number of users connected to the server
+
+> The `Disconnect` and `Restart` buttons open a confirmation window before performing the action.
+
+#### Menu area
+
+The choices available in the menu area depend on the role of the connected user. The main area's mode changes according to these choices. The menu choices are:
+- Home
+- Server settings (`ADMIN` only)
+
+#### Connection area
+
+The connection area is a small area one line high, with a width depending on what is displayed in it.
+
+Before connection, it simply displays "not connected" (or the equivalent in the selected language).
+
+After connection, it displays the connected user's name and a small image representing the user's avatar.
+
+When the user moves the mouse over this area, it expands downward to display the following elements:
+- If the user is not connected:
+     - A username input field
+     - A password input field
+     - A login button
+     - An account creation button (if allowed by the server configuration)
+
+> Clicking the account creation button opens a window with the following input fields:
+> - Username
+> - Password
+> - Password confirmation
+> - Email (optional)
+> - A drop-down list for choosing the user's language. Each item in this list is displayed with a small flag followed by the language name in the user's current language. For example, for English, the flag is the English flag and the language name is "English" if the user is currently configured in English, or "Anglais" if the user is currently configured in French.
+> - An "Avatar" button for choosing the user's avatar. When this button is pressed, a highlighted rectangular area is displayed with several square images. Each image represents a possible avatar, and the user may choose one by clicking it. This choice is saved in the `frontend.json` file.
+
+- If the user is connected:
+     - The user's name
+     - The user's avatar
+     - The user's role
+     - The user's currently selected language
+     - A profile editing button
+     - A logout button
+
+> Clicking the profile editing button opens a window with the following input fields:
+> - Password
+> - Password confirmation
+> - Email (optional)
+> - A drop-down list for choosing the user's language
+> - An "Avatar" button for choosing the user's avatar
+> - A "Save changes" button for saving changes made to the input fields:
+>     - The new password is sent to the multiplayer server
+>     - The new email address is sent to the multiplayer server
+>     - The new language is saved in the `frontend.json` file
+>     - The new avatar is saved in the `frontend.json` file
+
+#### Main area in "Home" mode
+
+The organization of the main area depends on the client's access level and the authenticated user's role. There is also a special state in which the frontend is not connected to the multiplayer server, which is notably the case when the frontend is launched for the first time.
+
+##### Elements common to all access levels
+
+###### Groups
+
+Groups are represented as blue squares with:
+- The group name at the top center of the square.
+- A padlock at the top left of the square if the group is password-protected.
+- The number of games in the group at the bottom of the square.
+- An illustration representing the group in the center of the square.
+
+Clicking a group behaves differently depending on the client's access level:
+- Access level `BASE`, `PLAYER`, or `GROUP_ADMIN` without being an administrator of the group in question:
+     - Opens a window asking for the group password (if the group is password-protected)
+     - If the password is correct, opens an area below where the group's games are displayed
+- Access level `GROUP_ADMIN` while being an administrator of the group in question, or `ADMIN`: A window opens with two buttons: `Manage group` and `Join group`
+     - The `Manage group` button opens a window for managing the group:
+          - Group name
+          - Group password
+          - Group illustration
+          - Ban a user from the group
+          - Remove a user's ban from the group
+          - Delete the group (`ADMIN` only)
+     - The `Join group` button opens an area below where the group's games are displayed.
+
+###### Games
+
+Games are represented as squares whose color varies, with:
+- The game name at the top center of the square.
+- A padlock at the top left of the square if the game is password-protected.
+- The number of players in the game out of the maximum number of players at the bottom left of the square (for example, "Players: 3/5").
+- The number of spectators in the game out of the maximum number of spectators at the bottom right of the square (for example, "Spectators: 2/7").
+- An illustration representing the game in the center of the square. By default, this is the group's illustration.
+
+The square's color depends on the game's state:
+- Green: the game is waiting for players
+- Yellow: the game is in progress and spectators may still join
+- Orange: the game is in progress and no spectator may join
+- Red: the game is over, but players may still view the game
+
+Clicking a game opens an area below where the game's players and spectators are displayed, along with the actions possible according to the permissions granted by the server at the `BASE` level and according to the game's state:
+- `Play`: join the game as a player
+- `Spectate`: join the game as a spectator
+- `Manage`: display the game's management options. This button is displayed only if the user created the game or is an administrator of the game's group or of the server.
+
+> The `Play` and `Spectate` buttons redirect to a module that manages the game, depending on the game type.
+> Since these modules have not yet been implemented, this version of the frontend only displays a window containing "Simulated player addition" or "Simulated spectator addition", without any other effect at this stage.
+> Implementing these modules is planned for a later stage of frontend development.
+
+> The `Manage` button opens a window for managing the game. The following options are available:
+> - Ban a spectator from the game
+> - Ban a player from the game: depending on the game type, the game may continue without impact, be interrupted, or end with another player's victory (for example, in a two-player game). The game's behavior following a player ban is managed at the multiplayer server level.
+> - Stop the current game: the game is stopped permanently.
+> - Pause the current game: the game is interrupted temporarily.
+> - Resume the current game: the game resumes after an interruption.
+
+##### Frontend not connected to the multiplayer server
+
+The following elements are displayed:
+- The following input fields:
+     - Server address
+     - Server port, pre-filled with the multiplayer server's default value
+     - Server password (optional)
+- The following checkbox:
+     - TLS 1.3 secure connection
+- The following buttons:
+     - Connect
+     - Search for a server on the local network
+
+Clicking the `Connect` button attempts to connect the frontend to the multiplayer server using the values entered in the input fields and the checkbox.
+- If the connection succeeds, the frontend is connected to the multiplayer server. This information is saved in the `frontend.json` file so it can be used when the frontend restarts to reconnect directly to the multiplayer server.
+- If the connection fails, the frontend displays an error message indicating the reason for the failure.
+
+Clicking the `Search for a server on the local network` button attempts to find a multiplayer server on the local network using the automatic discovery function.
+- If at least one server is found, a window appears with the names of the servers found, their addresses, their ports, and whether or not they are TLS 1.3 secured. Clicking a server's row attempts to connect the frontend to that server. If a password is required, a second window appears to ask the user for the password.
+     - If the connection succeeds, the frontend is connected to the multiplayer server. This information is saved in the `frontend.json` file so it can be used when the frontend restarts to reconnect directly to the multiplayer server.
+     - If the connection fails, the frontend displays an error message indicating the reason for the failure.
+- If no server is found after one minute, the frontend displays a message indicating that no server was found.
+
+Every successful connection brings the frontend to the `BASE` level.
+
+##### Frontend at `BASE` access level
+
+This is the unauthenticated server access level. It allows users to browse the server without authenticating. It is available by default when no user is connected. At this level, the frontend's main area is organized as follows:
+- The server name is displayed at the top of the page as a title.
+- A `New game` button for creating a new game (if allowed by the server configuration).
+- An area displaying the groups.
+- An area displaying orphan games, if they are allowed by the server configuration.
+
+Clicking the `New game` button opens an area displaying the options for creating a new game:
+- Group selection
+- Game name
+- Password (optional)
+- Game illustration (optional)
+- Maximum number of players
+- Maximum number of spectators
+- A `Create` button for creating the game
+
+##### Frontend at `PLAYER` access level
+
+This is the server access level authenticated as a user with the `PLAYER` role. At this level, the frontend's main area is organized as follows:
+- The server name is displayed at the top of the page as a title.
+- A `New game` button for creating a new game.
+- An area displaying the groups.
+- An area displaying unfinished games created by the user.
+- An area displaying unfinished games in which the user participates:
+     - Marked with a "P" if the user participates as a player
+     - Marked with an "O" if the user participates as a spectator
+- An area displaying orphan games, if they are allowed by the server configuration.
+
+Clicking the `New game` button opens an area displaying the options for creating a new game:
+- Group selection
+- Game name
+- Password (optional)
+- Game illustration (optional)
+- Maximum number of players
+- Maximum number of spectators
+- A `Create` button for creating the game
+
+##### Frontend at `GROUP_ADMIN` access level
+
+This is the server access level authenticated as a user with the `GROUP_ADMIN` role. At this level, the frontend's main area is organized as follows:
+- The server name is displayed at the top of the page as a title.
+- A `New game` button for creating a new game.
+- An area displaying the server's groups.
+- An area displaying the groups administered by the user.
+- An area displaying unfinished games created by the user.
+- An area displaying unfinished games in which the user participates:
+     - Marked with a "P" if the user participates as a player
+     - Marked with an "O" if the user participates as a spectator
+- An area displaying orphan games, if they are allowed by the server configuration.
+
+Clicking the `New game` button opens an area displaying the options for creating a new game:
+- Group selection
+- Game name
+- Password (optional)
+- Game illustration (optional)
+- Maximum number of players
+- Maximum number of spectators
+- A `Create` button for creating the game
+
+##### Frontend at `ADMIN` access level
+
+This is the server access level authenticated as a user with the `ADMIN` role. At this level, the frontend's main area is organized as follows:
+- The server name is displayed at the top of the page as a title.
+- A `New game` button for creating a new game.
+- A `New group` button for creating a new group.
+- An area displaying the server's groups.
+- An area displaying unfinished games created by the user.
+- An area displaying unfinished games in which the user participates:
+     - Marked with a "P" if the user participates as a player
+     - Marked with an "O" if the user participates as a spectator
+- An area displaying orphan games, if they are allowed by the server configuration.
+
+Clicking the `New game` button opens an area displaying the options for creating a new game:
+- Group selection
+- Game name
+- Password (optional)
+- Game illustration (optional)
+- Maximum number of players
+- Maximum number of spectators
+- A `Create` button for creating the game
+
+Clicking the `New group` button opens an area displaying the options for creating a new group:
+- Group name
+- Password (optional)
+- Group illustration (optional)
+- Group administrators: a multiple-choice list of the server's users (by default, the administrator user who creates the group)
+- A `Create` button for creating the group
+
+#### Main area in "Server settings" mode
+
+This mode, accessible only to the server administrator, allows server settings to be configured. It is accessible by clicking the `Server settings` button in the menu area.
+The following settings may be configured:
+- Server name
+- Server password
+- Allowing or forbidding account creation (if forbidden, only the server administrator may create accounts)
+- Allowing or forbidding the creation of orphan games, that is, games without a group
+- Allowing or forbidding the creation of games with a `BASE`-level connection
+- Allowing or forbidding access to a game as a player with a `BASE`-level connection
+- Allowing or forbidding access to a game as a spectator with a `BASE`-level connection
+- A `Save` button for saving the changes
+
+All these changes must be sent to the multiplayer server to take effect. They are not saved at the server level.
+The server configuration state displayed on this page is retrieved from the multiplayer server.
+
+### User authentication and account management
+
+User accounts are managed and stored by the multiplayer server. More specifically, the multiplayer server manages:
+- The account name
+- The password
+- The email address
+- The role
+
+This information is **not stored** by the frontend. Therefore, authentication requires the frontend to query the multiplayer server to verify that the login information is valid. Similarly, changes made to the password and email address must be sent to the multiplayer server to take effect.
+
+However, the frontend stores user customization details for the user interface, such as the language and avatar. This information is stored in the `frontend.json` file. The unique account name is used to distinguish the customization details for each account.
