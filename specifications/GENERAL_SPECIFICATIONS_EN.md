@@ -71,6 +71,8 @@ Files are organized according to the format of a Python project managed by `uv`,
 
 Thus, source files are in the `src/multiplayer_frontend` directory, unit tests are in `tests/`, distribution files are in `dist/`, and some more complex test scripts are in `scripts/`. `pyproject.toml`, `uv.lock`, `README.md`, and all other documentation and configuration files are located at the project root.
 
+Images are located in the `images/` directory. Player avatars are in the `avatars/` subdirectory, while group illustrations are in the `illustrations/` subdirectory.
+
 ## Implementation specifications
 
 Communication between multiplayer-frontend and the multiplayer server uses the [protocol defined in the multiplayer library documentation](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). This protocol is implemented in the objects of the `client` module of the multiplayer library, particularly in the `GameClient` class. Using this module is therefore required to develop multiplayer-frontend.
