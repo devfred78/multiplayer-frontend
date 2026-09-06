@@ -166,7 +166,7 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
 > - Confirmation du mot de passe
 > - e-mail (optionnel)
 > - Une liste déroulante permettant de choisir la langue de l'utilisateur. Chaque élément de cette liste est présenté par un petit drapeau, suivi du nom de la langue dans la langue actuelle de l'utilisateur. Par exemple, pour l'anglais, le drapeau sera celui de l'Angleterre, et le nom de la langue sera "English" si l'utilisateur est actuellement configuré en anglais, ou "Anglais" s'il est en français.
-> - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur. À l'appui sur ce bouton, une zone rectangulaire s'affiche en surbrillance, avec une ensemble de plusieurs images au format carré de 16 pixels de côté. Chaque image représente un avatar possible, et l'utilisateur peut choisir l'un d'entre eux en cliquant dessus. Ce choix est sauvegardé dans le fichier `frontend.json`
+> - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur. À l'appui sur ce bouton, une zone rectangulaire s'affiche en surbrillance, avec une ensemble de plusieurs images au format carré. Chaque image représente un avatar possible, et l'utilisateur peut choisir l'un d'entre eux en cliquant dessus. Ce choix est sauvegardé dans le fichier `frontend.json`
 
 - Si l'utilisateur est connecté:
      - Le nom de l'utilisateur
@@ -202,7 +202,19 @@ Les groupes sont représentés sous forme d'un carré de couleur bleue, avec:
 - En bas du carré, le nombre de parties dans le groupe.
 - Au centre du carré, une illustration représentant le groupe.
 
-Un clic sur un groupe ouvre une zone en-dessous où sont affichées les parties du groupe.
+Un clic sur un groupe a un comportement différent selon le niveau d'accès du client:
+- Niveau d'accès `BASE`, `PLAYER` ou `GROUP_ADMIN` sans être administrateur du groupe en question:
+     - Ouvre une fenêtre demandant le mot de passe du groupe (si le groupe est protégé par un mot de passe)
+     - Si le mot de passe est le bon, ouvre une zone en-dessous où sont affichées les parties du groupe.
+- Niveau d'accès `GROUP_ADMIN` en êtant administrateur du groupe en question, ou `ADMIN`: Une fenêtre s'ouvre avec 2 boutons: `Gérer le groupe` et `Rejoindre le groupe`
+     - Le bouton `Gérer le groupe` ouvre une fenêtre permettant de gérer le groupe:
+          - Nom du groupe
+          - Mot de passe du groupe
+          - Illustration du groupe
+          - Bannir un utilisateur du groupe
+          - Supprimer le bannissement d'un utilisateur pour le groupe
+          - Supprimer le groupe (uniquement si `ADMIN`)
+     - Le bouton `Rejoindre le groupe` ouvre une zone en-dessous où sont affichées parties du groupe.
 
 ###### Parties
 
@@ -273,6 +285,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Choix du groupe
 - Nom de la partie
 - Mot de passe (optionnel)
+- Illustration de la partie (optionnel)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
@@ -281,7 +294,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 
 Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `PLAYER`. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
-- Un bouton `Nouvelle partie` permettant de créer une nouvelle partie (si autorisé dans la configuration du serveur).
+- Un bouton `Nouvelle partie` permettant de créer une nouvelle partie.
 - Une zone où sont affichés les groupes.
 - Une zone où sont affichées les parties non terminées créées par l'utilisateur.
 - Une zone où sont affichées les parties non terminées auxquelles l'utilisateur participe:
@@ -293,6 +306,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Choix du groupe
 - Nom de la partie
 - Mot de passe (optionnel)
+- Illustration de la partie (optionnel)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
@@ -301,7 +315,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 
 Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `GROUP_ADMIN`. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
-- Un bouton `Nouvelle partie` permettant de créer une nouvelle partie (si autorisé dans la configuration du serveur).
+- Un bouton `Nouvelle partie` permettant de créer une nouvelle partie.
 - Une zone où sont affichés les groupes du serveur.
 - Une zone où sont affichés les groupes administrés par l'utilisateur.
 - Une zone où sont affichées les parties non terminées créées par l'utilisateur.
@@ -314,13 +328,39 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Choix du groupe
 - Nom de la partie
 - Mot de passe (optionnel)
+- Illustration de la partie (optionnel)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
 
 #### frontend au niveau d'accès `ADMIN`
 
-Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `ADMIN`.
+Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `ADMIN`. À ce niveau, la zone principale du frontend est organisée comme suit:
+- Le nom du serveur est affiché en haut de la page, en tant que titre.
+- Un bouton `Nouvelle partie` permettant de créer une nouvelle partie.
+- Un bouton `Nouveau groupe`permettant de créer un nouveau groupe.
+- Une zone où sont affichés les groupes du serveur.
+- Une zone où sont affichées les parties non terminées créées par l'utilisateur.
+- Une zone où sont affichées les parties non terminées auxquelles l'utilisateur participe:
+     - Marquée d'un "P" s'il y participe en tant que joueur
+     - Marquée d'un "O" s'il y participe en tant qu'observateur
+- Une zone où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
+
+Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
+- Choix du groupe
+- Nom de la partie
+- Mot de passe (optionnel)
+- Illustration de la partie (optionnel)
+- Nombre de joueurs maximum
+- Nombre d'observateurs maximum
+- Un bouton `Créer` pour créer la partie
+
+Un clic sur le bouton `Nouveau groupe` ouvre une zone où sont affichées les options pour créer un nouveau groupe:
+- Nom du groupe
+- Mot de passe (optionnel)
+- Illustration du groupe (optionnel)
+- Adminstrateurs du groupe: liste à choix multiples parmi les utilisateurs du serveur (par défaut: l'utilisateur administrateur qui crée le groupe)
+- Un bouton `Créer` pour créer le groupe
 
 ### Authentification et gestion des comptes utilisateurs
 
