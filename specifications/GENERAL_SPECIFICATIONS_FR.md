@@ -192,6 +192,50 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
 
 L'organisation de la zone principale dépend du niveau d'accès du client, ainsi que du rôle de l'utilisateur authentifié. À cela se rajoute un état particulier: celui où le frontend n'est pas connecté au serveur multiplayer, ce qui est le cas notamment lors du premier lancement du frontend.
 
+##### Elements communs à tous les niveaux d'accès
+
+###### Groupes
+
+Les groupes sont représentés sous forme d'un carré de couleur bleue, avec:
+- En haut du carré au centre, le nom du groupe.
+- En haut du carré à gauche, un cadenas si le groupe est protégé par un mot de passe.
+- En bas du carré, le nombre de parties dans le groupe.
+- Au centre du carré, une illustration représentant le groupe.
+
+Un clic sur un groupe ouvre une zone en-dessous où sont affichées les parties du groupe.
+
+###### Parties
+
+Les parties sont représentées sous forme d'un carré de couleur variable, avec:
+- En haut du carré au centre, le nom de la partie.
+- En haut du carré à gauche, un cadenas si la partie est protégée par un mot de passe.
+- En bas du carré à gauche, le nombre de joueurs dans la partie, sur le nombre de joueurs maximum ("Joueurs: 3/5" par exemple).
+- En bas du carré à droite, le nombre d'observateurs de la partie, sur le nombre d'observateurs maximum ("Obs: 2/7" par exemple).
+- Au centre du carré, une illustration représentant la partie. Par défaut, celle-ci reprend celle du groupe.
+
+La couleur du carré dépend de l'état de la partie:
+- Vert: la partie est en attente de joueurs
+- Jaune: la partie est en cours de jeu, et des observateurs peuvent encore la rejoindre
+- Orange: la partie est en cours de jeu, et aucun observateur ne peut rejoindre la partie
+- Rouge: la partie est terminée, mais les joueurs peuvent toujours voir la partie
+
+Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs et les observateurs de la partie, ainsi que les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
+- `Jouer`: rejoindre la partie en tant que joueur
+- `Observer`: rejoindre la partie en tant qu'observateur
+- `Gérer`: afficher les options de gestion de la partie. Ce bouton n'est affiché que si l'utilisateur est le créateur de la partie, ou si l'utilisateur est un administrateur du groupe de la partie ou du serveur.
+
+> Les boutons `Jouer` et `Observer` renvoient vers un module qui gère la partie, dépendante du type de jeu.
+> Ces modules n'étant pas encore implémentés, cette version du frontend se limite à
+> afficher une fenêtre où il est inscrit "Ajout simulé d'un joueur" ou "Ajout simulé d'un observateur", sans aucun autre effet à ce stade.
+> L'implémentation de modules est prévu dans la suite du développement du frontend.
+
+> Le bouton `Gérer` ouvre une fenêtre qui permet de gérer la partie. Les options suivantes sont disponibles:
+> - Bannir un observateur de la partie
+> - Bannir un joueur de la partie: selon le type de jeu, la partie peut continuer à se dérouler sans incidence, ou s'interrompre, ou encore se terminer sur la victoire d'un autre joueur (par exemple dans le cas d'un jeu à 2 joueurs). Le comportement du jeu suite au bannissement d'un joueur est gérée au niveau du serveur multiplayer.
+> - Arrêter la partie en cours: la partie est définitivement arrêtée.
+> - Mettre en pause la partie en cours: la partie est interrompue momentanément.
+> - Reprendre la partie en cours: la partie est reprise après une interruption.
+
 #### Frontend non connecté au serveur multiplayer
 
 Les éléments suivants sont affichés:
@@ -219,7 +263,7 @@ Toute connexion réussie passe le frontend au niveau `BASE`.
 
 #### Frontend au niveau d'accès `BASE`
 
-Il s'agit du niveau d'accès au serveur sans authentification. Il permet aux utilisateurs de naviguer dans le serveur sans avoir besoin de s'authentifier. Il est accessible par défaut lorsqu'un utilisateur n'est pas connecté. À ce niveau, la zone principale du frontend est organisé comme suit:
+Il s'agit du niveau d'accès au serveur sans authentification. Il permet aux utilisateurs de naviguer dans le serveur sans avoir besoin de s'authentifier. Il est accessible par défaut lorsqu'un utilisateur n'est pas connecté. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
 - Un bouton `Nouvelle partie` permettant de créer une nouvelle partie (si autorisé dans la configuration du serveur).
 - Une zone où sont affichés les groupes.
@@ -233,36 +277,50 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
 
-Les groupes sont représentés sous forme d'un carré de couleur bleue, avec:
-- En haut du carré au centre, le nom du groupe.
-- En haut du carré à gauche, un cadenas si le groupe est protégé par un mot de passe.
-- En bas du carré, le nombre de parties dans le groupe.
-- Au centre du carré, une illustration représentant le groupe.
+#### frontend au niveau d'accès `PLAYER`
 
-Un clic sur un groupe ouvre une zone en-dessous où sont affichées les parties du groupe.
+Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `PLAYER`. À ce niveau, la zone principale du frontend est organisée comme suit:
+- Le nom du serveur est affiché en haut de la page, en tant que titre.
+- Un bouton `Nouvelle partie` permettant de créer une nouvelle partie (si autorisé dans la configuration du serveur).
+- Une zone où sont affichés les groupes.
+- Une zone où sont affichées les parties non terminées créées par l'utilisateur.
+- Une zone où sont affichées les parties non terminées auxquelles l'utilisateur participe:
+     - Marquée d'un "P" s'il y participe en tant que joueur
+     - Marquée d'un "O" s'il y participe en tant qu'observateur
+- Une zone où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
-Les parties sont représentées sous forme d'un carré de couleur variable, avec:
-- En haut du carré au centre, le nom de la partie.
-- En haut du carré à gauche, un cadenas si la partie est protégée par un mot de passe.
-- En bas du carré à gauche, le nombre de joueurs dans la partie, sur le nombre de joueurs maximum ("Joueurs: 3/5" par exemple).
-- En bas du carré à droite, le nombre d'observateurs de la partie, sur le nombre d'observateurs maximum ("Obs: 2/7" par exemple).
-- Au centre du carré, une illustration représentant la partie. Par défaut, celle-ci reprend celle du groupe.
+Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
+- Choix du groupe
+- Nom de la partie
+- Mot de passe (optionnel)
+- Nombre de joueurs maximum
+- Nombre d'observateurs maximum
+- Un bouton `Créer` pour créer la partie
 
-La couleur du carré dépend de l'état de la partie:
-- Vert: la partie est en attente de joueurs
-- Jaune: la partie est en cours de jeu, et des observateurs peuvent encore la rejoindre
-- Orange: la partie est en cours de jeu, et aucun observateur ne peut rejoindre la partie
-- Rouge: la partie est terminée, mais les joueurs peuvent toujours voir la partie
+#### frontend au niveau d'accès `GROUP_ADMIN`
 
-Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs et les observateurs de la partie, ainsi que les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
-- `Jouer`: rejoindre la partie en tant que joueur
-- `Observateur`: rejoindre la partie en tant qu'observateur
+Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `GROUP_ADMIN`. À ce niveau, la zone principale du frontend est organisée comme suit:
+- Le nom du serveur est affiché en haut de la page, en tant que titre.
+- Un bouton `Nouvelle partie` permettant de créer une nouvelle partie (si autorisé dans la configuration du serveur).
+- Une zone où sont affichés les groupes du serveur.
+- Une zone où sont affichés les groupes administrés par l'utilisateur.
+- Une zone où sont affichées les parties non terminées créées par l'utilisateur.
+- Une zone où sont affichées les parties non terminées auxquelles l'utilisateur participe:
+     - Marquée d'un "P" s'il y participe en tant que joueur
+     - Marquée d'un "O" s'il y participe en tant qu'observateur
+- Une zone où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
-> Ces boutons renvoient vers un module qui gère la partie, dépendante du type de jeu.
-> Ces modules n'étant pas encore implémentés, cette version du frontend se limite à
-> afficher une fenêtre où il est inscrit "Ajout simulé d'un joueur" ou "Ajout simulé d'un observateur", sans aucun autre effet à ce stade.
-> L'implémentation de modules est prévu dans la suite du développement du frontend.
+Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
+- Choix du groupe
+- Nom de la partie
+- Mot de passe (optionnel)
+- Nombre de joueurs maximum
+- Nombre d'observateurs maximum
+- Un bouton `Créer` pour créer la partie
 
+#### frontend au niveau d'accès `ADMIN`
+
+Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `ADMIN`.
 
 ### Authentification et gestion des comptes utilisateurs
 
