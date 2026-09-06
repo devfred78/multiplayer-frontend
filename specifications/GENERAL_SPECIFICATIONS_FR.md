@@ -136,14 +136,29 @@ La langue par défaut est l'anglais. Une fois connecté, l'utilisateur peut choi
 
 ### Interface utilisateur
 
-La fenêtre est découpée en 3 zones :
+La fenêtre est découpée en 4 zones :
+- La zone d'information serveur, située en haut à gauche de la fenêtre, sous la forme d'une zone rectangulaire escamotable;
 - La zone de menu, située à gauche de la fenêtre, sous la forme d'une barre latérale de taille fixe:
 - La zone de connexion, située en haut à droite de la fenêtre, sous la forme d'une zone rectangulaire escamotable;
 - La zone principale, qui correspond au reste de la fenêtre.
 
+#### Zone d'information serveur
+
+La zone d'information serveur présente les caractéristiques du serveur multiplayer auquel le frontend est connecté. Si le frontend n'est pas connecté à un serveur, cette zone est masquée.
+Les caractéristiques affichées sont:
+- Nom du serveur
+- Adresse IP du serveur (`ADMIN` uniquement)
+- Un bouton `Déconnecter` pour déconnecter le frontend du serveur (`ADMIN` uniquement)
+- Un bouton `Redémarrer` pour redémarrer le serveur (`ADMIN` uniquement)
+- Nombre d'utilisateurs connectés au serveur
+
+> Les boutons `Déconnecter` et `Redémarrer` ouvrent une fenêtre de confirmation avant de réaliser l'action.
+
 #### Zone de menu
 
-La zone de menu présente, tout en haut, une sous-zone dans laquelle sont situées les caractéristiques du serveur multiplayer. Les caractéristiques affichées dépendent du rôle de l'utilisateur connecté. Voir le chapitre dédié plus bas pour plus de précisions.
+Les choix disponibles dans la zone de menu dépendent du rôle de l'utilisateur connecté. En fonction de ces choix, le mode de la zone principale sera modifié. Les choix du menu sont:
+- Accueil
+- Réglages serveur (`ADMIN` uniquement)
 
 #### Zone de connexion
 
@@ -188,7 +203,7 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
 >     - La nouvelle langue est sauvegardée dans le fichier `frontend.json`
 >     - Le nouvel avatar est sauvegardé dans le fichier `frontend.json`
 
-#### Zone principale
+#### Zone principale en mode "Accueil"
 
 L'organisation de la zone principale dépend du niveau d'accès du client, ainsi que du rôle de l'utilisateur authentifié. À cela se rajoute un état particulier: celui où le frontend n'est pas connecté au serveur multiplayer, ce qui est le cas notamment lors du premier lancement du frontend.
 
@@ -248,7 +263,7 @@ Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs
 > - Mettre en pause la partie en cours: la partie est interrompue momentanément.
 > - Reprendre la partie en cours: la partie est reprise après une interruption.
 
-#### Frontend non connecté au serveur multiplayer
+##### Frontend non connecté au serveur multiplayer
 
 Les éléments suivants sont affichés:
 - Les champs de saisie suivants:
@@ -273,7 +288,7 @@ Un clic sur le bouton `Rechercher un serveur sur le réseau local` tente de trou
 
 Toute connexion réussie passe le frontend au niveau `BASE`.
 
-#### Frontend au niveau d'accès `BASE`
+##### Frontend au niveau d'accès `BASE`
 
 Il s'agit du niveau d'accès au serveur sans authentification. Il permet aux utilisateurs de naviguer dans le serveur sans avoir besoin de s'authentifier. Il est accessible par défaut lorsqu'un utilisateur n'est pas connecté. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
@@ -290,7 +305,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
 
-#### frontend au niveau d'accès `PLAYER`
+##### frontend au niveau d'accès `PLAYER`
 
 Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `PLAYER`. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
@@ -311,7 +326,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
 
-#### frontend au niveau d'accès `GROUP_ADMIN`
+##### frontend au niveau d'accès `GROUP_ADMIN`
 
 Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `GROUP_ADMIN`. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
@@ -333,7 +348,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
 
-#### frontend au niveau d'accès `ADMIN`
+##### frontend au niveau d'accès `ADMIN`
 
 Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `ADMIN`. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
@@ -361,6 +376,22 @@ Un clic sur le bouton `Nouveau groupe` ouvre une zone où sont affichées les op
 - Illustration du groupe (optionnel)
 - Adminstrateurs du groupe: liste à choix multiples parmi les utilisateurs du serveur (par défaut: l'utilisateur administrateur qui crée le groupe)
 - Un bouton `Créer` pour créer le groupe
+
+#### Zone principale en mode "Réglages du serveur"
+
+Ce mode, accessible uniquement par l'administrateur du serveur, permet de configurer les paramètres du serveur. Il est accessible en cliquant sur le bouton `Réglages du serveur` dans la zone de menu.
+Les paramètres suivants peuvent être configurés:
+- Nom du serveur
+- Mot de passe du serveur
+- Autorisation / interdiction de création de compte (en cas d'interdiction, seul l'administrateur du serveur peut créer des comptes)
+- Autorisation / interdiction de création de parties orphelines, c'est-à-dire sans groupe
+- Autorisation / Interdiction de création de parties avec une connexion de niveau `BASE`
+- Autorisation / Interdiction d'accès à une partie en tant que joueur avec une connexion de niveau `BASE`
+- - Autorisation / Interdiction d'accès à une partie en tant qu'observateur avec une connexion de niveau `BASE`
+- Un bouton `Enregistrer` pour enregistrer les modifications
+
+Toutes ces modifications doivent être transmises au serveur multiplayer pour être prises en compte. Elles ne sont pas sauvegardées au niveau du serveur.
+L'état de la configuration du serveur, telle qu'affichée sur cette page, est récupérée depuis le serveur multiplayer.
 
 ### Authentification et gestion des comptes utilisateurs
 
