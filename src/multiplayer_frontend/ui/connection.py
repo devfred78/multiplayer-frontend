@@ -1,0 +1,306 @@
+"""Connection area, at the top right of the window.
+
+The area is one line high and only shows whether a user is connected. Moving
+the mouse over it expands it downwards: an unauthenticated visitor gets the
+log in fields and the account creation button, while a connected user gets
+their profile and the log out button.
+
+The account creation and profile windows are also built here, because both
+edit the same information: the credentials handled by the multiplayer server
+and the interface customisations stored by the frontend.
+"""
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from nicegui import ui
+
+from ..state import ApplicationState
+from ..viewmodel import access_level_label_key, can_create_account, role_label_key
+from .components import ImagePicker, LanguageSelect, guarded
+
+logger = logging.getLogger(__name__)
+
+
+class ConnectionArea:
+    """Draws and redraws the connection area."""
+
+    def __init__(self, state: ApplicationState, on_change: Callable[[], Any]):
+        """Builds the empty area.
+
+        Args:
+            state (ApplicationState): The state to display.
+            on_change (Callable[[], Any]): The callable redrawing the window
+                after the area triggered a change.
+        """
+        self.__state: ApplicationState = state
+        self.__on_change: Callable[[], Any] = on_change
+        self.__container: ui.element = ui.element("div").classes(
+            "mf-hoverable mf-panel"
+        )
+        self.render()
+
+    def render(self) -> None:
+        """Redraws the area from the current state."""
+        state = self.__state
+        self.__container.clear()
+        with self.__container:
+            if state.username is None:
+                self._render_summary_disconnected()
+                with ui.column().classes("mf-hover-panel gap-2"):
+                    self._render_login_panel()
+            else:
+                self._render_summary_connected()
+                with ui.column().classes("mf-hover-panel gap-2"):
+                    self._render_profile_panel()
+
+    # ------------------------------------------------------------------ #
+    # Summary line
+    # ------------------------------------------------------------------ #
+    def _render_summary_disconnected(self) -> None:
+        """Draws the single line shown while no user is connected."""
+        with ui.row().classes("items-center gap-2 no-wrap"):
+            ui.icon("person_off")
+            ui.label(self.__state.translate("connection.not_connected"))
+
+    def _render_summary_connected(self) -> None:
+        """Draws the single line shown while a user is connected."""
+        state = self.__state
+        with ui.row().classes("items-center gap-2 no-wrap"):
+            avatar = state.assets.avatar_url(state.avatar)
+            if avatar:
+                ui.image(avatar).classes("w-8 h-8 rounded")
+            ui.label(state.username or "")
+
+    # ------------------------------------------------------------------ #
+    # Expanded panel
+    # ------------------------------------------------------------------ #
+    def _render_login_panel(self) -> None:
+        """Draws the log in fields and the account creation button."""
+        state = self.__state
+        self.__username = ui.input(label=state.translate("connection.username"))
+        self.__password = ui.input(
+            label=state.translate("connection.password"), password=True
+        )
+        self.__password.on("keydown.enter", self._login)
+        with ui.row().classes("gap-2"):
+            ui.button(
+                state.translate("connection.login"), on_click=self._login
+            ).props("color=primary dense")
+            if can_create_account(state.server_config):
+                ui.button(
+                    state.translate("connection.create_account"),
+                    on_click=self._open_account_dialog,
+                ).props("outline dense")
+        ui.label(
+            state.translate(
+                "home.access_level",
+                level=state.translate(access_level_label_key(state.access_level)),
+            )
+        ).classes("text-xs text-gray-500")
+
+    def _render_profile_panel(self) -> None:
+        """Draws the profile of the connected user and its buttons."""
+        state = self.__state
+        role = state.role
+        with ui.row().classes("items-center gap-2 no-wrap"):
+            avatar = state.assets.avatar_url(state.avatar)
+            if avatar:
+                ui.image(avatar).classes("w-12 h-12 rounded")
+            with ui.column().classes("gap-0"):
+                ui.label(state.username or "").classes("font-medium")
+                if role is not None:
+                    ui.label(
+                        f"{state.translate('connection.role')}: "
+                        f"{state.translate(role_label_key(role))}"
+                    ).classes("text-xs text-gray-600")
+                ui.label(
+                    f"{state.translate('connection.language')}: "
+                    f"{state.translator.language_name(state.translator.language)}"
+                ).classes("text-xs text-gray-600")
+        with ui.row().classes("gap-2"):
+            ui.button(
+                state.translate("connection.edit_profile"),
+                on_click=self._open_profile_dialog,
+            ).props("outline dense")
+            ui.button(
+                state.translate("connection.logout"), on_click=self._logout
+            ).props("dense color=negative")
+
+    # ------------------------------------------------------------------ #
+    # Authentication
+    # ------------------------------------------------------------------ #
+    async def _login(self) -> None:
+        """Authenticates the user with the values of the two fields."""
+        state = self.__state
+        username = (self.__username.value or "").strip()
+        password = self.__password.value or ""
+        if not username or not password:
+            ui.notify(
+                state.translate("account.missing_credentials"), type="warning"
+            )
+            return
+        if not state.is_connected:
+            ui.notify(state.translate("error.not_connected"), type="negative")
+            return
+        succeeded, _ = await guarded(
+            state,
+            lambda: state.login(username, password),
+            failure_key="connection.login_failed",
+        )
+        if succeeded:
+            ui.notify(
+                state.translate("connection.logged_in", username=username),
+                type="positive",
+            )
+        self.__on_change()
+
+    async def _logout(self) -> None:
+        """Ends the authenticated session."""
+        state = self.__state
+        succeeded, _ = await guarded(state, state.logout)
+        if succeeded:
+            ui.notify(state.translate("connection.logged_out"))
+        self.__on_change()
+
+    # ------------------------------------------------------------------ #
+    # Account creation
+    # ------------------------------------------------------------------ #
+    def _open_account_dialog(self) -> None:
+        """Opens the window used to create a user account."""
+        state = self.__state
+        with ui.dialog() as dialog, ui.card().classes("w-96"):
+            ui.label(state.translate("account.create_title")).classes(
+                "text-lg font-medium"
+            )
+            username = ui.input(label=state.translate("account.username")).classes(
+                "w-full"
+            )
+            password = ui.input(
+                label=state.translate("account.password"), password=True
+            ).classes("w-full")
+            confirmation = ui.input(
+                label=state.translate("account.password_confirmation"), password=True
+            ).classes("w-full")
+            email = ui.input(
+                label=(
+                    f"{state.translate('account.email')} "
+                    f"({state.translate('common.optional')})"
+                )
+            ).classes("w-full")
+            ui.label(state.translate("account.language")).classes(
+                "text-sm text-gray-600"
+            )
+            language = LanguageSelect(state)
+            avatar = ImagePicker(
+                state,
+                state.translate("account.choose_avatar"),
+                state.assets.avatars,
+                state.avatar,
+                avatars=True,
+            )
+
+            async def create() -> None:
+                """Creates the account with the values of the window."""
+                if (password.value or "") != (confirmation.value or ""):
+                    ui.notify(
+                        state.translate("account.password_mismatch"), type="warning"
+                    )
+                    return
+                name = (username.value or "").strip()
+                if not name or not password.value:
+                    ui.notify(
+                        state.translate("account.missing_credentials"), type="warning"
+                    )
+                    return
+                succeeded, created = await guarded(
+                    state,
+                    lambda: state.create_account(
+                        name,
+                        password.value or "",
+                        email=(email.value or "").strip() or None,
+                        language=language.value,
+                        avatar=avatar.value,
+                    ),
+                    failure_key="account.creation_failed",
+                )
+                if succeeded:
+                    ui.notify(
+                        state.translate("account.created", username=created),
+                        type="positive",
+                    )
+                    dialog.close()
+                    self.__on_change()
+
+            with ui.row().classes("justify-end w-full"):
+                ui.button(
+                    state.translate("common.cancel"), on_click=dialog.close
+                ).props("flat")
+                ui.button(
+                    state.translate("common.create"), on_click=create
+                ).props("color=primary")
+        dialog.open()
+
+    # ------------------------------------------------------------------ #
+    # Profile edition
+    # ------------------------------------------------------------------ #
+    def _open_profile_dialog(self) -> None:
+        """Opens the window used to edit the profile of the user."""
+        state = self.__state
+        with ui.dialog() as dialog, ui.card().classes("w-96"):
+            ui.label(state.translate("profile.title")).classes("text-lg font-medium")
+            password = ui.input(
+                label=state.translate("profile.new_password"), password=True
+            ).classes("w-full")
+            confirmation = ui.input(
+                label=state.translate("profile.password_confirmation"), password=True
+            ).classes("w-full")
+            email = ui.input(
+                label=(
+                    f"{state.translate('profile.email')} "
+                    f"({state.translate('common.optional')})"
+                )
+            ).classes("w-full")
+            ui.label(state.translate("account.language")).classes(
+                "text-sm text-gray-600"
+            )
+            language = LanguageSelect(state)
+            avatar = ImagePicker(
+                state,
+                state.translate("account.choose_avatar"),
+                state.assets.avatars,
+                state.avatar,
+                avatars=True,
+            )
+
+            async def save() -> None:
+                """Saves the changes made in the window."""
+                if (password.value or "") != (confirmation.value or ""):
+                    ui.notify(
+                        state.translate("account.password_mismatch"), type="warning"
+                    )
+                    return
+                succeeded, _ = await guarded(
+                    state,
+                    lambda: state.update_profile(
+                        password=password.value or None,
+                        email=(email.value or "").strip() or None,
+                        language=language.value,
+                        avatar=avatar.value,
+                    ),
+                    failure_key="profile.update_failed",
+                )
+                if succeeded:
+                    ui.notify(state.translate("profile.saved"), type="positive")
+                    dialog.close()
+                    self.__on_change()
+
+            with ui.row().classes("justify-end w-full"):
+                ui.button(
+                    state.translate("common.cancel"), on_click=dialog.close
+                ).props("flat")
+                ui.button(
+                    state.translate("profile.save_changes"), on_click=save
+                ).props("color=primary")
+        dialog.open()

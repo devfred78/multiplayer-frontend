@@ -1,0 +1,122 @@
+"""Assembly of the four areas of the window.
+
+`PageView` draws the window once per browser session and redraws the areas
+made obsolete by a user action or by a notification sent by the multiplayer
+server.
+
+The notifications arrive on the receiving thread of the protocol client, so
+they are only queued there: a timer owned by this class reads that queue and
+refreshes the interface when a group, a game or the server itself changed.
+"""
+
+import logging
+from typing import Any
+
+from nicegui import ui
+
+from ..constants import NOTIFICATION_PERIOD, REFRESH_PERIOD, MainAreaMode
+from ..state import ApplicationState
+from .components import STYLE_SHEET, guarded
+from .connection import ConnectionArea
+from .home import HomeArea
+from .menu import MenuArea
+from .server_info import ServerInfoArea
+from .settings import SettingsArea
+
+logger = logging.getLogger(__name__)
+
+
+class PageView:
+    """Draws the whole window for one browser session.
+
+    Attributes:
+        state (ApplicationState): The state displayed by the window.
+    """
+
+    def __init__(self, state: ApplicationState):
+        """Draws the window.
+
+        Args:
+            state (ApplicationState): The state to display.
+        """
+        self.state: ApplicationState = state
+        ui.add_head_html(STYLE_SHEET)
+
+        with ui.column().classes("w-full p-4 gap-4"):
+            with ui.row().classes("w-full items-start justify-between gap-4"):
+                self.__server_info: ServerInfoArea = ServerInfoArea(
+                    state, self.render
+                )
+                self.__connection: ConnectionArea = ConnectionArea(state, self.render)
+            with ui.row().classes("w-full items-start gap-4 no-wrap"):
+                self.__menu: MenuArea = MenuArea(state, self.render)
+                self.__main: ui.element = ui.column().classes("grow gap-4")
+
+        self.__home: HomeArea | None = None
+        self.__settings: SettingsArea | None = None
+        self.__signature: tuple[Any, ...] = state.signature()
+        self.render_main()
+
+        ui.timer(NOTIFICATION_PERIOD, self._read_notifications)
+        ui.timer(REFRESH_PERIOD, self._periodic_refresh)
+
+    # ------------------------------------------------------------------ #
+    # Drawing
+    # ------------------------------------------------------------------ #
+    def render(self) -> None:
+        """Redraws every area of the window."""
+        self.__server_info.render()
+        self.__connection.render()
+        self.__menu.render()
+        self.render_main()
+        self.__signature = self.state.signature()
+
+    def render_main(self) -> None:
+        """Redraws the main area, according to the selected mode."""
+        self.__main.clear()
+        with self.__main:
+            if self.state.mode is MainAreaMode.SERVER_SETTINGS:
+                self.__settings = SettingsArea(self.state, self.render)
+                self.__home = None
+            else:
+                self.__home = HomeArea(self.state, self.render)
+                self.__settings = None
+
+    # ------------------------------------------------------------------ #
+    # Automatic updates
+    # ------------------------------------------------------------------ #
+    async def _read_notifications(self) -> None:
+        """Applies the notifications sent by the multiplayer server."""
+        state = self.state
+        messages: list[dict[str, Any]] = state.pending_notifications()
+        if not messages:
+            return
+
+        shutdown = any(
+            message.get("type") == "SERVER_SHUTDOWN" for message in messages
+        )
+        if shutdown:
+            ui.notify(state.translate("connect.server_shutdown"), type="warning")
+        await self._refresh_and_redraw()
+
+    async def _periodic_refresh(self) -> None:
+        """Reloads the data of the server and detects a lost connection."""
+        state = self.state
+        if not state.is_connected:
+            if state.groups or state.games or state.server_info is not None:
+                ui.notify(state.translate("connect.lost"), type="negative")
+                state.disconnect()
+                self.render()
+            return
+        await self._refresh_and_redraw()
+
+    async def _refresh_and_redraw(self) -> None:
+        """Reloads the data of the server, redrawing only when it changed.
+
+        Redrawing an area recreates its fields, so an unconditional redraw
+        would clear what the user is currently typing.
+        """
+        state = self.state
+        await guarded(state, state.refresh)
+        if state.signature() != self.__signature:
+            self.render()

@@ -1,0 +1,643 @@
+"""Tests of the state shared by the whole user interface.
+
+These tests run the state against a real multiplayer server, so they check
+both the exchanges with the server and what the interface would display.
+"""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from conftest import ADMIN_PASSWORD, ADMIN_USERNAME, ServerHandle, unique_name
+
+from multiplayer_frontend.config import FrontendConfig
+from multiplayer_frontend.constants import (
+    AccessLevel,
+    GameAction,
+    MainAreaMode,
+    ParticipationRole,
+    UserRole,
+)
+from multiplayer_frontend.exceptions import ServerCommunicationError
+from multiplayer_frontend.session import FrontendSession
+from multiplayer_frontend.state import ApplicationState
+
+StateFactory = Callable[[FrontendSession | None], ApplicationState]
+
+
+@pytest.fixture
+def state(state_factory: StateFactory) -> ApplicationState:
+    """Provides a disconnected state using temporary files.
+
+    Args:
+        state_factory (StateFactory): The builder of application states.
+
+    Returns:
+        ApplicationState: The built state.
+    """
+    return state_factory(None)
+
+
+@pytest.fixture
+def connected_state(
+    state_factory: StateFactory, running_server: ServerHandle
+) -> ApplicationState:
+    """Provides a state connected to a multiplayer server.
+
+    Args:
+        state_factory (StateFactory): The builder of application states.
+        running_server (ServerHandle): The running server.
+
+    Returns:
+        ApplicationState: The state, at the `BASE` access level.
+    """
+    built = state_factory(None)
+    built.connect(running_server.host, running_server.port)
+    return built
+
+
+@pytest.fixture
+def admin_state(connected_state: ApplicationState) -> ApplicationState:
+    """Provides a state authenticated as the server administrator.
+
+    Args:
+        connected_state (ApplicationState): The connected state.
+
+    Returns:
+        ApplicationState: The state, at the `ADMIN` access level.
+    """
+    connected_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    return connected_state
+
+
+# ---------------------------------------------------------------------- #
+# Connection
+# ---------------------------------------------------------------------- #
+def test_a_new_state_is_disconnected(state: ApplicationState) -> None:
+    """A state starts disconnected, in "Home" mode and with no data."""
+    assert state.is_connected is False
+    assert state.access_level is AccessLevel.OPEN
+    assert state.mode is MainAreaMode.HOME
+    assert state.groups == []
+    assert state.games == []
+    assert state.server_config is None
+
+
+def test_connecting_loads_the_data_of_the_server(
+    connected_state: ApplicationState,
+) -> None:
+    """Connecting reads the groups and the games of the server."""
+    assert connected_state.is_connected is True
+    assert connected_state.access_level is AccessLevel.BASE
+    assert connected_state.groups == []
+    assert connected_state.games == []
+
+
+def test_connecting_remembers_the_server(
+    connected_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A successful connection is stored in the configuration file."""
+    stored = connected_state.config.server
+
+    assert stored["host"] == running_server.host
+    assert stored["port"] == running_server.port
+    assert stored["use_tls"] is False
+
+
+def test_the_stored_server_is_used_again_on_start(
+    connected_state: ApplicationState, state_factory: StateFactory
+) -> None:
+    """A restarted frontend reconnects to the server it was using."""
+    connected_state.disconnect()
+    restarted = state_factory(None)
+
+    assert restarted.reconnect_last_server() is True
+    assert restarted.is_connected is True
+    restarted.disconnect()
+
+
+def test_reconnecting_without_a_stored_server_does_nothing(
+    state: ApplicationState,
+) -> None:
+    """Without a usable stored server, the frontend stays disconnected."""
+    state.config.remember_server("127.0.0.1", 1)
+
+    assert state.reconnect_last_server() is False
+    assert state.is_connected is False
+
+
+def test_reconnecting_ignores_an_incomplete_stored_server(
+    state: ApplicationState, config_path: Path
+) -> None:
+    """A configuration without a stored address is ignored."""
+    data = state.config.data
+    data["server"]["host"] = ""
+    config_path.write_text(json.dumps(data), encoding="utf-8")
+    reloaded = ApplicationState(
+        config=FrontendConfig(config_path),
+        translator=state.translator,
+        assets=state.assets,
+    )
+
+    assert reloaded.reconnect_last_server() is False
+
+
+def test_disconnecting_forgets_the_data_of_the_server(
+    admin_state: ApplicationState,
+) -> None:
+    """Disconnecting empties everything read from the server."""
+    admin_state.create_group(unique_name("group"))
+
+    admin_state.disconnect()
+
+    assert admin_state.groups == []
+    assert admin_state.games == []
+    assert admin_state.server_config is None
+    assert admin_state.connected_users is None
+    assert admin_state.mode is MainAreaMode.HOME
+
+
+def test_the_name_of_the_server_falls_back_to_its_address(
+    connected_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Below the administration level, the address names the server."""
+    expected = f"{running_server.host}:{running_server.port}"
+
+    assert connected_state.server_display_name == expected
+
+
+def test_the_name_advertised_on_the_network_names_the_server(
+    state_factory: StateFactory, running_server: ServerHandle
+) -> None:
+    """A name found by the discovery is used as the name of the server."""
+    built = state_factory(None)
+    built.connect(running_server.host, running_server.port, name="Discovered")
+    try:
+        assert built.server_display_name == "Discovered"
+    finally:
+        built.disconnect()
+
+
+def test_an_administrator_reads_the_real_name_of_the_server(
+    admin_state: ApplicationState,
+) -> None:
+    """An administrator reads the name and the status of the server."""
+    assert admin_state.server_display_name == "Test server"
+    assert admin_state.server_info is not None
+    assert admin_state.server_config is not None
+    assert admin_state.connected_users is not None
+
+
+# ---------------------------------------------------------------------- #
+# Language, accounts and profile
+# ---------------------------------------------------------------------- #
+def test_the_language_of_the_interface_is_stored(state: ApplicationState) -> None:
+    """Choosing a language stores it and translates the texts at once."""
+    state.set_language("fr")
+
+    assert state.translator.language == "fr"
+    assert state.config.language == "fr"
+    assert state.translate("menu.home") == "Accueil"
+
+
+def test_an_unknown_language_is_refused(state: ApplicationState) -> None:
+    """A language outside the available ones is refused."""
+    with pytest.raises(ValueError):
+        state.set_language("de")
+
+
+def test_the_language_of_an_account_is_restored_on_login(
+    connected_state: ApplicationState,
+) -> None:
+    """The interface switches to the language stored for the account."""
+    username = unique_name("player")
+    connected_state.create_account(username, "secret", language="fr", avatar="wq.png")
+    connected_state.set_language("en")
+
+    connected_state.login(username, "secret")
+
+    assert connected_state.translator.language == "fr"
+    assert connected_state.config.account_avatar(username) == "wq.png"
+
+
+def test_the_customisations_of_a_created_account_are_stored(
+    connected_state: ApplicationState,
+) -> None:
+    """The language and the avatar chosen at creation are stored."""
+    username = unique_name("player")
+
+    created = connected_state.create_account(
+        username, "secret", email="a@b.c", language="fr", avatar="bk.png"
+    )
+
+    assert created == username
+    assert connected_state.config.account_language(username) == "fr"
+    assert connected_state.config.account_avatar(username) == "bk.png"
+
+
+def test_a_profile_update_reaches_the_server_and_the_configuration(
+    connected_state: ApplicationState,
+) -> None:
+    """The password reaches the server while the avatar stays local."""
+    username = unique_name("player")
+    connected_state.create_account(username, "first")
+    connected_state.login(username, "first")
+
+    connected_state.update_profile(
+        password="second", email="new@b.c", language="fr", avatar="wn.png"
+    )
+
+    assert connected_state.config.account_avatar(username) == "wn.png"
+    assert connected_state.config.account_language(username) == "fr"
+    connected_state.logout()
+    connected_state.login(username, "second")
+
+
+def test_logging_out_goes_back_to_the_basic_level(
+    admin_state: ApplicationState,
+) -> None:
+    """Logging out drops the administration rights and the data."""
+    admin_state.logout()
+
+    assert admin_state.access_level is AccessLevel.BASE
+    assert admin_state.username is None
+    assert admin_state.role is None
+
+
+def test_the_role_and_the_administered_groups_are_exposed(
+    admin_state: ApplicationState,
+) -> None:
+    """The role of the authenticated user is available to the interface."""
+    assert admin_state.role is UserRole.SERVER_ADMIN
+    assert admin_state.managed_groups == ()
+
+
+# ---------------------------------------------------------------------- #
+# Groups
+# ---------------------------------------------------------------------- #
+def test_a_created_group_is_displayed_with_its_illustration(
+    admin_state: ApplicationState,
+) -> None:
+    """A created group keeps the illustration chosen for it."""
+    name = unique_name("group")
+
+    group_id = admin_state.create_group(name, illustration="Chess.png")
+
+    assert [group.name for group in admin_state.groups] == [name]
+    assert admin_state.config.group_illustration(group_id) == "Chess.png"
+    assert admin_state.group(group_id) is not None
+
+
+def test_a_deleted_group_is_forgotten(admin_state: ApplicationState) -> None:
+    """Deleting a group removes it and its local metadata."""
+    group_id = admin_state.create_group(unique_name("group"), illustration="Chess.png")
+
+    admin_state.delete_group(group_id)
+
+    assert admin_state.groups == []
+    assert admin_state.config.group_illustration(group_id) is None
+
+
+def test_the_password_of_a_group_can_be_changed(
+    admin_state: ApplicationState,
+) -> None:
+    """A group password can be set and removed through the state."""
+    group_id = admin_state.create_group(unique_name("group"))
+
+    assert admin_state.set_group_password(group_id, "secret") is True
+    assert admin_state.group_requires_password(group_id) is False
+
+    assert admin_state.set_group_password(group_id, None) is False
+
+
+def test_opening_a_protected_group_needs_its_password(
+    admin_state: ApplicationState, state_factory: StateFactory, running_server: ServerHandle
+) -> None:
+    """A visitor reads the games of a protected group with its password."""
+    group_id = admin_state.create_group(unique_name("group"), password="secret")
+    admin_state.create_game(
+        unique_name("game"), group_id=group_id, group_password="secret"
+    )
+
+    visitor = state_factory(None)
+    visitor.connect(running_server.host, running_server.port)
+    try:
+        with pytest.raises(ServerCommunicationError):
+            visitor.authorize_group(group_id, None)
+        assert visitor.is_group_authorized(group_id) is False
+
+        visitor.authorize_group(group_id, "secret")
+
+        assert visitor.is_group_authorized(group_id) is True
+        assert visitor.group_password(group_id) == "secret"
+        assert len(visitor.games_of_group(group_id)) == 1
+    finally:
+        visitor.disconnect()
+
+
+def test_a_group_a_user_is_banned_from_is_hidden(
+    admin_state: ApplicationState,
+) -> None:
+    """A group hides itself from a user banned from it by the frontend."""
+    group_id = admin_state.create_group(unique_name("group"))
+    admin_state.config.ban_user(group_id, ADMIN_USERNAME)
+
+    admin_state.refresh()
+
+    assert admin_state.groups == []
+
+
+def test_the_administrators_of_a_group_are_assigned(
+    admin_state: ApplicationState,
+) -> None:
+    """An account assigned to a group becomes a group administrator."""
+    username = unique_name("player")
+    admin_state.create_account(username, "secret")
+    admin_state.refresh()
+    group_id = admin_state.create_group(unique_name("group"))
+
+    admin_state.assign_group_administrators(group_id, [username, "ghost"])
+
+    accounts = {account.username: account for account in admin_state.users}
+    assert accounts[username].role is UserRole.GROUP_ADMIN
+    assert accounts[username].managed_groups == (group_id,)
+
+
+def test_assigning_no_administrator_does_nothing(
+    admin_state: ApplicationState,
+) -> None:
+    """An empty assignment sends no request."""
+    group_id = admin_state.create_group(unique_name("group"))
+
+    admin_state.assign_group_administrators(group_id, [])
+    admin_state.assign_group_administrators("", [ADMIN_USERNAME])
+
+
+# ---------------------------------------------------------------------- #
+# Games
+# ---------------------------------------------------------------------- #
+def test_a_created_game_is_remembered_as_created_by_the_user(
+    admin_state: ApplicationState,
+) -> None:
+    """A created game is remembered, so the interface can list it."""
+    game_id = admin_state.create_game(unique_name("game"), illustration="Poker.png")
+
+    assert admin_state.created_game_ids() == (game_id,)
+    assert admin_state.config.game_illustration(game_id) == "Poker.png"
+    assert admin_state.game(game_id) is not None
+
+
+def test_a_game_inherits_the_illustration_of_its_group(
+    admin_state: ApplicationState,
+) -> None:
+    """A game without illustration uses the one of its group."""
+    group_id = admin_state.create_group(unique_name("group"), illustration="Chess.png")
+    game_id = admin_state.create_game(unique_name("game"), group_id=group_id)
+    admin_state.authorize_group(group_id, None)
+
+    game = admin_state.game(game_id)
+    assert game is not None
+    assert admin_state.illustration_of_game(game) == "Chess.png"
+    assert admin_state.group_of_game(game_id) == group_id
+
+
+def test_an_illustrated_game_keeps_its_own_illustration(
+    admin_state: ApplicationState,
+) -> None:
+    """A game with its own illustration ignores the one of its group."""
+    group_id = admin_state.create_group(unique_name("group"), illustration="Chess.png")
+    game_id = admin_state.create_game(
+        unique_name("game"), group_id=group_id, illustration="Poker.png"
+    )
+
+    game = admin_state.game(game_id)
+    assert game is not None
+    assert admin_state.illustration_of_game(game) == "Poker.png"
+
+
+def test_an_orphan_game_is_listed_apart(admin_state: ApplicationState) -> None:
+    """A game belonging to no group is listed as an orphan game."""
+    group_id = admin_state.create_group(unique_name("group"))
+    grouped = admin_state.create_game(unique_name("game"), group_id=group_id)
+    orphan = admin_state.create_game(unique_name("game"))
+
+    admin_state.refresh()
+
+    identifiers = [game.game_id for game in admin_state.orphan_games]
+    assert orphan in identifiers
+    assert grouped not in identifiers
+    assert admin_state.orphan_games_exact is True
+
+
+def test_an_unreadable_group_makes_the_orphan_games_approximate(
+    admin_state: ApplicationState, state_factory: StateFactory, running_server: ServerHandle
+) -> None:
+    """A protected group that cannot be read is reported to the interface."""
+    group_id = admin_state.create_group(unique_name("group"), password="secret")
+    admin_state.create_game(
+        unique_name("game"), group_id=group_id, group_password="secret"
+    )
+
+    visitor = state_factory(None)
+    visitor.connect(running_server.host, running_server.port)
+    try:
+        assert visitor.orphan_games_exact is False
+        assert visitor.games_of_group(group_id) == []
+    finally:
+        visitor.disconnect()
+
+
+def test_joining_and_leaving_a_game_is_remembered(
+    admin_state: ApplicationState,
+) -> None:
+    """The role held in a game is remembered while the game is joined."""
+    game_id = admin_state.create_game(unique_name("game"), max_players=2)
+
+    admin_state.join_game(game_id, ParticipationRole.PLAYER)
+
+    assert admin_state.participation(game_id) is ParticipationRole.PLAYER
+    game = admin_state.game(game_id)
+    assert game is not None
+    assert game.players_count == 1
+
+    admin_state.leave_game(game_id)
+
+    assert admin_state.participation(game_id) is None
+
+
+def test_the_participants_of_a_game_are_listed_to_an_administrator(
+    admin_state: ApplicationState,
+) -> None:
+    """An administrator reads the players and the spectators of a game."""
+    game_id = admin_state.create_game(unique_name("game"))
+    admin_state.join_game(game_id, ParticipationRole.OBSERVER)
+
+    participants = admin_state.participants(game_id)
+
+    assert [(player.name, role) for player, role in participants] == [
+        (ADMIN_USERNAME, ParticipationRole.OBSERVER.value)
+    ]
+
+
+def test_the_participants_are_hidden_below_the_administration_level(
+    connected_state: ApplicationState,
+) -> None:
+    """A visitor reads no participant, as the protocol hides them."""
+    game_id = connected_state.create_game(unique_name("game"))
+    connected_state.join_game(game_id, ParticipationRole.PLAYER)
+
+    assert connected_state.participants(game_id) == []
+
+
+def test_a_game_can_be_controlled(admin_state: ApplicationState) -> None:
+    """Controlling a game updates the state the interface displays."""
+    game_id = admin_state.create_game(unique_name("game"), max_players=2)
+    admin_state.join_game(game_id, ParticipationRole.PLAYER)
+
+    admin_state.control_game(game_id, GameAction.START)
+
+    game = admin_state.game(game_id)
+    assert game is not None
+    assert game.is_running is True
+
+
+def test_a_participant_can_be_banned_from_a_game(
+    admin_state: ApplicationState,
+) -> None:
+    """Banning a participant updates the counters of the game."""
+    game_id = admin_state.create_game(unique_name("game"))
+    admin_state.join_game(game_id, ParticipationRole.OBSERVER)
+
+    admin_state.kick(game_id, admin_state.session.player_id or "", "cheating")
+
+    game = admin_state.game(game_id)
+    assert game is not None
+    assert game.observers_count == 0
+
+
+def test_an_unknown_game_or_group_is_reported_as_missing(
+    connected_state: ApplicationState,
+) -> None:
+    """Looking up something the server does not publish returns nothing."""
+    assert connected_state.game("absent") is None
+    assert connected_state.group("absent") is None
+    assert connected_state.group_of_game("absent") is None
+    assert connected_state.group_requires_password("absent") is False
+
+
+# ---------------------------------------------------------------------- #
+# Server settings
+# ---------------------------------------------------------------------- #
+def test_the_settings_of_the_server_are_saved(
+    admin_state: ApplicationState,
+) -> None:
+    """Saved settings are applied by the server and read back."""
+    updated = admin_state.save_server_settings(
+        user_registration_enabled=False, orphan_games_allowed=False
+    )
+
+    assert set(updated) == {"user_registration_enabled", "orphan_games_allowed"}
+    assert admin_state.server_config is not None
+    assert admin_state.server_config.user_registration_enabled is False
+    assert admin_state.server_config.orphan_games_allowed is False
+
+
+def test_renaming_the_server_disconnects_the_frontend(
+    admin_state: ApplicationState,
+) -> None:
+    """Renaming the server applies the change and drops the connection.
+
+    The server disconnects every client when its name changes, so it never
+    answers the request: the frontend stores the new name and goes back to
+    its connection form.
+    """
+    updated = admin_state.save_server_settings(name="Renamed server")
+
+    assert updated == ("name",)
+    assert admin_state.config.server["name"] == "Renamed server"
+    assert admin_state.is_connected is False
+    assert admin_state.groups == []
+    assert admin_state.server_config is None
+
+
+def test_saving_the_settings_is_refused_below_the_administration_level(
+    connected_state: ApplicationState,
+) -> None:
+    """A visitor may not change the configuration of the server."""
+    with pytest.raises(ServerCommunicationError):
+        connected_state.save_server_settings(orphan_games_allowed=False)
+
+
+def test_the_server_can_be_asked_to_restart(
+    admin_state: ApplicationState,
+) -> None:
+    """The restart request is accepted by the server."""
+    admin_state.restart_server()
+
+
+# ---------------------------------------------------------------------- #
+# Change detection
+# ---------------------------------------------------------------------- #
+def test_the_signature_is_stable_without_any_change(
+    admin_state: ApplicationState,
+) -> None:
+    """Refreshing without any change keeps the same signature."""
+    before = admin_state.signature()
+
+    admin_state.refresh()
+
+    assert admin_state.signature() == before
+
+
+def test_the_signature_changes_with_the_data(
+    admin_state: ApplicationState,
+) -> None:
+    """A new group changes the signature of the state."""
+    before = admin_state.signature()
+
+    admin_state.create_group(unique_name("group"))
+
+    assert admin_state.signature() != before
+
+
+def test_the_signature_changes_with_the_language(
+    admin_state: ApplicationState,
+) -> None:
+    """A language change changes the signature of the state."""
+    before = admin_state.signature()
+
+    admin_state.set_language("fr")
+
+    assert admin_state.signature() != before
+
+
+def test_a_refresh_without_connection_empties_the_state(
+    state: ApplicationState,
+) -> None:
+    """Refreshing while disconnected simply empties the data."""
+    state.refresh()
+
+    assert state.groups == []
+    assert state.games == []
+
+
+def test_the_notifications_are_exposed_to_the_interface(
+    admin_state: ApplicationState,
+) -> None:
+    """The state exposes the notifications collected by the session."""
+    assert admin_state.pending_notifications() == []
+
+
+def test_the_users_are_cached_for_the_interface(
+    admin_state: ApplicationState,
+) -> None:
+    """The accounts known by the server are cached by the refresh."""
+    assert ADMIN_USERNAME in admin_state.user_names()
+
+
+def test_the_avatar_falls_back_to_the_default_one(
+    state: ApplicationState,
+) -> None:
+    """Without any choice, the first available avatar is used."""
+    assert state.avatar == state.assets.default_avatar

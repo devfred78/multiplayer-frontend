@@ -1,0 +1,325 @@
+"""Constants, enumerations and path resolution for multiplayer-frontend.
+
+This module gathers every value shared by the other modules of the frontend:
+the client access levels and user roles defined by the multiplayer protocol,
+the game states and their associated colours, the protocol command names, the
+network defaults and the resolution of the local file system paths (language
+catalogues, images and `frontend.json`).
+"""
+
+import os
+from enum import IntEnum, StrEnum
+from pathlib import Path
+
+from multiplayer.client import (
+    DEFAULT_MULTICAST_GROUP,
+    DEFAULT_MULTICAST_PORT,
+    DEFAULT_PORT,
+)
+
+# Name of the file storing the frontend characteristics.
+CONFIG_FILE_NAME = "frontend.json"
+
+# Environment variables allowing the user to override the default locations.
+CONFIG_PATH_ENV_VAR = "MULTIPLAYER_FRONTEND_CONFIG"
+IMAGES_PATH_ENV_VAR = "MULTIPLAYER_FRONTEND_IMAGES"
+
+# Schema version of the `frontend.json` file.
+CONFIG_VERSION = 1
+
+# Network defaults, mirrored from the multiplayer library.
+DEFAULT_SERVER_HOST = "127.0.0.1"
+DEFAULT_SERVER_PORT = DEFAULT_PORT
+DEFAULT_DISCOVERY_GROUP = DEFAULT_MULTICAST_GROUP
+DEFAULT_DISCOVERY_PORT = DEFAULT_MULTICAST_PORT
+
+# Maximum duration, in seconds, of a search for servers on the local network.
+DISCOVERY_TIMEOUT = 60.0
+
+# Duration, in seconds, of a single discovery attempt inside that search.
+DISCOVERY_STEP_TIMEOUT = 2.0
+
+# Default network parameters of the embedded web server hosting the interface.
+DEFAULT_UI_HOST = "127.0.0.1"
+DEFAULT_UI_PORT = 8080
+
+# Period, in seconds, between two refreshes of the displayed server data.
+REFRESH_PERIOD = 10.0
+
+# Period, in seconds, between two reads of the server notification queue.
+NOTIFICATION_PERIOD = 0.5
+
+# Maximum time, in seconds, spent waiting for the answer to a request.
+REQUEST_TIMEOUT = 10.0
+
+# Maximum time, in seconds, spent waiting for the answer to a request that
+# makes the server drop every connected client, and therefore usually never
+# answers: setting the name or the password of the server.
+DISRUPTIVE_REQUEST_TIMEOUT = 2.0
+
+
+class AccessLevel(IntEnum):
+    """Access level granted by the multiplayer server to a client.
+
+    The levels are hierarchical: a client owning a given level may use the
+    requests of that level and of every lower level.
+    """
+
+    OPEN = 0
+    BASE = 1
+    PLAYER = 2
+    GROUP_ADMIN = 3
+    ADMIN = 4
+
+    @classmethod
+    def from_name(cls, name: str | None) -> AccessLevel:
+        """Converts an access level name sent by the server into a member.
+
+        Args:
+            name (str | None): The access level name, as found in the
+                `access_level` field of an `AUTH_RESPONSE` message.
+
+        Returns:
+            AccessLevel: The matching member, or `AccessLevel.OPEN` when the
+            name is unknown or missing.
+        """
+        if not name:
+            return cls.OPEN
+        try:
+            return cls[name.upper()]
+        except KeyError:
+            return cls.OPEN
+
+
+class UserRole(StrEnum):
+    """Role of an authenticated user on the multiplayer server.
+
+    The values are the role names used by the protocol. Note that the server
+    administrator role is named `SERVER_ADMIN` while the matching access level
+    is named `ADMIN`.
+    """
+
+    PLAYER = "PLAYER"
+    GROUP_ADMIN = "GROUP_ADMIN"
+    SERVER_ADMIN = "SERVER_ADMIN"
+
+    @classmethod
+    def from_name(cls, name: str | None) -> UserRole:
+        """Converts a role name sent by the server into a member.
+
+        Args:
+            name (str | None): The role name, as found in the `role` field of
+                an `AUTH_RESPONSE` message.
+
+        Returns:
+            UserRole: The matching member, or `UserRole.PLAYER` when the name
+            is unknown or missing.
+        """
+        if not name:
+            return cls.PLAYER
+        try:
+            return cls[name.upper()]
+        except KeyError:
+            return cls.PLAYER
+
+    @property
+    def access_level(self) -> AccessLevel:
+        """The access level granted to a user owning this role.
+
+        Returns:
+            AccessLevel: The matching access level.
+        """
+        return _ROLE_ACCESS_LEVELS[self]
+
+
+# Access level granted by each user role.
+_ROLE_ACCESS_LEVELS: dict[UserRole, AccessLevel] = {
+    UserRole.PLAYER: AccessLevel.PLAYER,
+    UserRole.GROUP_ADMIN: AccessLevel.GROUP_ADMIN,
+    UserRole.SERVER_ADMIN: AccessLevel.ADMIN,
+}
+
+
+class GameState(StrEnum):
+    """State of a game, as reported by the multiplayer server."""
+
+    PENDING = "PENDING"
+    IN_PROGRESS = "IN_PROGRESS"
+    PAUSING = "PAUSING"
+    FINISHED = "FINISHED"
+
+    @classmethod
+    def from_name(cls, name: str | None) -> GameState:
+        """Converts a game state name sent by the server into a member.
+
+        Args:
+            name (str | None): The state name, as found in the `state` field
+                of a game summary.
+
+        Returns:
+            GameState: The matching member, or `GameState.PENDING` when the
+            name is unknown or missing.
+        """
+        if not name:
+            return cls.PENDING
+        try:
+            return cls[name.upper()]
+        except KeyError:
+            return cls.PENDING
+
+
+class GameColor(StrEnum):
+    """Colour of the square representing a game in the user interface."""
+
+    GREEN = "green"
+    YELLOW = "yellow"
+    ORANGE = "orange"
+    RED = "red"
+
+
+class ParticipationRole(StrEnum):
+    """Role held by a player in a game."""
+
+    PLAYER = "PLAYER"
+    OBSERVER = "OBSERVER"
+
+
+class MainAreaMode(StrEnum):
+    """Mode of the main area of the window, selected from the menu area."""
+
+    HOME = "home"
+    SERVER_SETTINGS = "server_settings"
+
+
+class GameAction(StrEnum):
+    """Action requested through a `GAME_CONTROL` request."""
+
+    START = "START"
+    PAUSE = "PAUSE"
+    RESUME = "RESUME"
+    STOP = "STOP"
+
+
+class ServerAction(StrEnum):
+    """Action requested through a `SERVER_CONTROL` request."""
+
+    STOP = "STOP"
+    RESTART = "RESTART"
+
+
+class Command(StrEnum):
+    """Names of the protocol commands used by the frontend."""
+
+    SERVER_AUTH = "SERVER_AUTH"
+    USER_LOGIN = "USER_LOGIN"
+    USER_LOGOUT = "USER_LOGOUT"
+    USER_CREATE = "USER_CREATE"
+    USER_UPDATE = "USER_UPDATE"
+    USER_LIST = "USER_LIST"
+    USER_LIST_ALL = "USER_LIST_ALL"
+    PLAYER_CREATE = "PLAYER_CREATE"
+    PLAYER_LIST = "PLAYER_LIST"
+    PLAYER_LIST_ALL = "PLAYER_LIST_ALL"
+    GAME_CREATE = "GAME_CREATE"
+    GAME_LIST = "GAME_LIST"
+    GAME_JOIN = "GAME_JOIN"
+    GAME_LEAVE = "GAME_LEAVE"
+    GAME_CONTROL = "GAME_CONTROL"
+    GAME_KICK = "GAME_KICK"
+    GROUP_CREATE = "GROUP_CREATE"
+    GROUP_LIST = "GROUP_LIST"
+    GROUP_DELETE = "GROUP_DELETE"
+    GROUP_SUBSCRIBE = "GROUP_SUBSCRIBE"
+    GROUP_UNSUBSCRIBE = "GROUP_UNSUBSCRIBE"
+    GROUP_PASSWORD_SET = "GROUP_PASSWORD_SET"
+    SERVER_INFO_GET = "SERVER_INFO_GET"
+    SERVER_CONFIG_GET = "SERVER_CONFIG_GET"
+    SERVER_CONFIG_SET = "SERVER_CONFIG_SET"
+    SERVER_CONTROL = "SERVER_CONTROL"
+
+
+# Notification types the frontend subscribes to.
+WATCHED_NOTIFICATIONS = (
+    "SERVER_SHUTDOWN",
+    "GROUP_GAME_ADDED",
+    "GROUP_GAME_REMOVED",
+    "GROUP_GAME_UPDATED",
+    "GAME_STATE_CHANGED",
+)
+
+# Subdirectories of the images directory.
+AVATARS_DIR_NAME = "avatars"
+ILLUSTRATIONS_DIR_NAME = "illustrations"
+
+# URL prefix under which the images directory is published by the web server.
+IMAGES_URL_PREFIX = "/images"
+
+
+def package_directory() -> Path:
+    """Returns the directory containing the frontend package.
+
+    Returns:
+        Path: The absolute path of the `multiplayer_frontend` package.
+    """
+    return Path(__file__).resolve().parent
+
+
+def languages_directory() -> Path:
+    """Returns the directory containing the language catalogues.
+
+    Returns:
+        Path: The absolute path of the directory holding the
+        `frontend_<language>.lng` files.
+    """
+    return package_directory() / "languages"
+
+
+def project_directory() -> Path:
+    """Returns the root directory of the project, when it can be located.
+
+    The images of the frontend are stored outside of the package, in the
+    `images/` directory of the project. This function walks up from the
+    package directory looking for that directory, and falls back to the
+    current working directory when it is not found (installed package).
+
+    Returns:
+        Path: The directory expected to contain the `images/` subdirectory.
+    """
+    candidates: tuple[Path, ...] = (
+        Path.cwd(),
+        *package_directory().parents,
+    )
+    for candidate in candidates:
+        if (candidate / "images").is_dir():
+            return candidate
+    return Path.cwd()
+
+
+def images_directory() -> Path:
+    """Returns the directory containing the images of the frontend.
+
+    The `MULTIPLAYER_FRONTEND_IMAGES` environment variable takes precedence
+    over the automatic resolution.
+
+    Returns:
+        Path: The absolute path of the images directory.
+    """
+    override = os.environ.get(IMAGES_PATH_ENV_VAR)
+    if override:
+        return Path(override).expanduser().resolve()
+    return project_directory() / "images"
+
+
+def config_path() -> Path:
+    """Returns the path of the `frontend.json` file.
+
+    The `MULTIPLAYER_FRONTEND_CONFIG` environment variable takes precedence
+    over the default location, which is the current working directory.
+
+    Returns:
+        Path: The absolute path of the frontend configuration file.
+    """
+    override = os.environ.get(CONFIG_PATH_ENV_VAR)
+    if override:
+        return Path(override).expanduser().resolve()
+    return Path.cwd() / CONFIG_FILE_NAME

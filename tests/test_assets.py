@@ -1,0 +1,95 @@
+"""Tests of the access to the images of the user interface."""
+
+from pathlib import Path
+
+from multiplayer_frontend.assets import AssetLibrary
+from multiplayer_frontend.constants import IMAGES_URL_PREFIX, images_directory
+
+
+def build_library(root: Path, avatars: tuple[str, ...], illustrations: tuple[str, ...]) -> AssetLibrary:
+    """Builds a library over a temporary images directory.
+
+    Args:
+        root (Path): The directory holding the subdirectories.
+        avatars (tuple[str, ...]): The avatar file names to create.
+        illustrations (tuple[str, ...]): The illustration file names to create.
+
+    Returns:
+        AssetLibrary: The library reading the created files.
+    """
+    (root / "avatars").mkdir(parents=True, exist_ok=True)
+    (root / "illustrations").mkdir(parents=True, exist_ok=True)
+    for name in avatars:
+        (root / "avatars" / name).write_bytes(b"")
+    for name in illustrations:
+        (root / "illustrations" / name).write_bytes(b"")
+    return AssetLibrary(root)
+
+
+def test_the_images_of_the_project_are_found() -> None:
+    """The images shipped with the project are listed."""
+    library = AssetLibrary(images_directory())
+
+    assert library.avatars
+    assert library.illustrations
+    assert all(name.endswith(".png") for name in library.avatars)
+
+
+def test_the_images_are_sorted(tmp_path: Path) -> None:
+    """The images are listed in alphabetical order."""
+    library = build_library(tmp_path, ("b.png", "a.png"), ("z.png", "y.png"))
+
+    assert library.avatars == ("a.png", "b.png")
+    assert library.illustrations == ("y.png", "z.png")
+
+
+def test_files_that_are_not_images_are_ignored(tmp_path: Path) -> None:
+    """Only the recognized image extensions are listed."""
+    library = build_library(tmp_path, ("avatar.png", "notes.txt"), ())
+
+    assert library.avatars == ("avatar.png",)
+
+
+def test_a_missing_directory_gives_an_empty_list(tmp_path: Path) -> None:
+    """A missing subdirectory is reported as holding no image."""
+    library = AssetLibrary(tmp_path / "absent")
+
+    assert library.avatars == ()
+    assert library.illustrations == ()
+    assert library.default_avatar is None
+    assert library.default_illustration is None
+
+
+def test_the_default_image_is_the_first_one(tmp_path: Path) -> None:
+    """The default image is the first one in alphabetical order."""
+    library = build_library(tmp_path, ("b.png", "a.png"), ("chess.png",))
+
+    assert library.default_avatar == "a.png"
+    assert library.default_illustration == "chess.png"
+
+
+def test_the_url_of_an_image_is_built(tmp_path: Path) -> None:
+    """The URL of an image points to the published images directory."""
+    library = build_library(tmp_path, ("wq.png",), ("Chess.png",))
+
+    assert library.avatar_url("wq.png") == f"{IMAGES_URL_PREFIX}/avatars/wq.png"
+    assert (
+        library.illustration_url("Chess.png")
+        == f"{IMAGES_URL_PREFIX}/illustrations/Chess.png"
+    )
+
+
+def test_an_unknown_image_falls_back_to_the_default_one(tmp_path: Path) -> None:
+    """An image that does not exist is replaced by the default one."""
+    library = build_library(tmp_path, ("wq.png",), ("Chess.png",))
+
+    assert library.avatar_url("absent.png") == f"{IMAGES_URL_PREFIX}/avatars/wq.png"
+    assert library.avatar_url(None) == f"{IMAGES_URL_PREFIX}/avatars/wq.png"
+
+
+def test_no_url_is_built_without_any_image(tmp_path: Path) -> None:
+    """Without any image, no URL can be built."""
+    library = build_library(tmp_path, (), ())
+
+    assert library.avatar_url("wq.png") is None
+    assert library.illustration_url(None) is None

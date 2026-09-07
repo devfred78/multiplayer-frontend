@@ -1,0 +1,169 @@
+"""Main area in "Server settings" mode.
+
+This mode is reserved to a server administrator. It shows the configuration
+currently applied by the multiplayer server and lets the administrator change
+it. Nothing is stored by the frontend: every change is sent to the server,
+which is the only owner of its configuration.
+
+Changing the name or the password of the server disconnects every client, so
+the area warns the administrator about it.
+"""
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from nicegui import ui
+
+from ..constants import AccessLevel
+from ..models import ServerConfig
+from ..state import ApplicationState
+from .components import guarded
+
+logger = logging.getLogger(__name__)
+
+
+class SettingsArea:
+    """Draws and redraws the main area in "Server settings" mode."""
+
+    def __init__(self, state: ApplicationState, on_change: Callable[[], Any]):
+        """Builds the empty area.
+
+        Args:
+            state (ApplicationState): The state to display.
+            on_change (Callable[[], Any]): The callable redrawing the whole
+                window after the area triggered a change.
+        """
+        self.__state: ApplicationState = state
+        self.__on_change: Callable[[], Any] = on_change
+        self.__container: ui.element = ui.column().classes("w-full gap-4")
+        self.render()
+
+    def render(self) -> None:
+        """Redraws the area from the current state."""
+        state = self.__state
+        self.__container.clear()
+        with self.__container:
+            ui.label(state.translate("settings.title")).classes(
+                "text-2xl font-semibold"
+            )
+            if state.access_level < AccessLevel.ADMIN:
+                ui.label(state.translate("error.permission_denied")).classes(
+                    "text-sm text-gray-600"
+                )
+                return
+
+            config = state.server_config
+            if config is None:
+                ui.label(state.translate("error.server", reason="")).classes(
+                    "text-sm text-gray-600"
+                )
+                return
+            self._render_form(config)
+
+    def _render_form(self, config: ServerConfig) -> None:
+        """Draws the settings of the server and the `Save` button.
+
+        Args:
+            config (ServerConfig): The configuration read from the server.
+        """
+        state = self.__state
+        with ui.column().classes("mf-panel gap-3 w-[36rem]"):
+            ui.label(state.translate("settings.warning")).classes(
+                "text-xs text-orange-700"
+            )
+            name = ui.input(
+                label=state.translate("settings.server_name"),
+                value=state.server_display_name,
+            ).classes("w-full")
+            password = ui.input(
+                label=state.translate("settings.server_password"), password=True
+            ).classes("w-full")
+            ui.label(state.translate("settings.server_password_hint")).classes(
+                "text-xs text-gray-500"
+            )
+            ui.label(
+                state.translate(
+                    "settings.password_set"
+                    if config.server_password_set
+                    else "settings.password_not_set"
+                )
+            ).classes("text-xs text-gray-500")
+
+            registration = ui.checkbox(
+                state.translate("settings.user_registration"),
+                value=config.user_registration_enabled,
+            )
+            orphan = ui.checkbox(
+                state.translate("settings.orphan_games"),
+                value=config.orphan_games_allowed,
+            )
+            base_creation = ui.checkbox(
+                state.translate("settings.base_game_creation"),
+                value=config.unauthenticated_game_creation_allowed,
+            )
+            base_player = ui.checkbox(
+                state.translate("settings.base_player_join"),
+                value=config.unauthenticated_player_join_allowed,
+            )
+            base_observer = ui.checkbox(
+                state.translate("settings.base_observer_join"),
+                value=config.unauthenticated_observer_join_allowed,
+            )
+
+            async def save() -> None:
+                """Sends the modified settings to the multiplayer server."""
+                changes: dict[str, Any] = {}
+                typed_name = (name.value or "").strip()
+                if typed_name and typed_name != state.server_display_name:
+                    changes["name"] = typed_name
+                if password.value:
+                    changes["server_password"] = password.value
+                for key, field, current in (
+                    (
+                        "user_registration_enabled",
+                        registration,
+                        config.user_registration_enabled,
+                    ),
+                    ("orphan_games_allowed", orphan, config.orphan_games_allowed),
+                    (
+                        "unauthenticated_game_creation_allowed",
+                        base_creation,
+                        config.unauthenticated_game_creation_allowed,
+                    ),
+                    (
+                        "unauthenticated_player_join_allowed",
+                        base_player,
+                        config.unauthenticated_player_join_allowed,
+                    ),
+                    (
+                        "unauthenticated_observer_join_allowed",
+                        base_observer,
+                        config.unauthenticated_observer_join_allowed,
+                    ),
+                ):
+                    if bool(field.value) != current:
+                        changes[key] = bool(field.value)
+
+                if not changes:
+                    ui.notify(
+                        state.translate("settings.nothing_to_save"), type="warning"
+                    )
+                    return
+
+                succeeded, _ = await guarded(
+                    state,
+                    lambda: state.save_server_settings(**changes),
+                    failure_key="settings.failed",
+                )
+                if succeeded and state.is_connected:
+                    ui.notify(state.translate("settings.saved"), type="positive")
+                elif succeeded:
+                    ui.notify(
+                        state.translate("settings.saved_disconnected"), type="warning"
+                    )
+                self.__on_change()
+
+            ui.button(
+                state.translate("common.save"), icon="save", on_click=save
+            ).props("color=primary")

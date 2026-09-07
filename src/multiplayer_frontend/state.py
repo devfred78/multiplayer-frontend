@@ -1,0 +1,1137 @@
+"""State shared by the whole user interface.
+
+`ApplicationState` gathers the objects the interface needs — the stored
+characteristics of the frontend, the translated texts, the images and the
+session talking to the multiplayer server — and exposes the operations the
+interface triggers, such as connecting to a server, logging in, listing the
+groups and the games, or creating a game.
+
+Every operation is blocking, exactly like the underlying session, and none of
+them touches the graphical toolkit. The interface runs them in a worker thread
+and refreshes itself once they return.
+"""
+
+import logging
+from typing import Any
+
+from .assets import AssetLibrary
+from .config import FrontendConfig
+from .constants import (
+    AccessLevel,
+    GameAction,
+    MainAreaMode,
+    ParticipationRole,
+    ServerAction,
+    UserRole,
+)
+from .exceptions import ServerCommunicationError
+from .i18n import Translator
+from .models import (
+    DiscoveredServer,
+    GameSummary,
+    GroupSummary,
+    PlayerRecord,
+    ServerConfig,
+    ServerInfo,
+    UserAccount,
+)
+from .session import FrontendSession
+from .viewmodel import visible_groups
+
+logger = logging.getLogger(__name__)
+
+
+class ApplicationState:
+    """Holds and updates everything the user interface displays.
+
+    Attributes:
+        config (FrontendConfig): The stored characteristics of the frontend.
+        translator (Translator): The provider of the localised texts.
+        assets (AssetLibrary): The available avatars and illustrations.
+        session (FrontendSession): The dialogue with the multiplayer server.
+        mode (MainAreaMode): The mode currently selected in the menu area.
+        groups (list[GroupSummary]): The groups published by the server.
+        games (list[GameSummary]): Every game published by the server.
+        games_by_group (dict[str, list[GameSummary]]): The games of each group
+            the frontend was able to list.
+        orphan_games (list[GameSummary]): The games belonging to no known
+            group.
+        server_info (ServerInfo | None): The status of the server, when the
+            access level allows reading it.
+        server_config (ServerConfig | None): The configuration of the server,
+            when the access level allows reading it.
+        connected_users (int | None): The number of users connected to the
+            server, when the access level allows reading it.
+        open_groups (set[str]): The identifiers of the groups whose games are
+            displayed.
+        open_games (set[str]): The identifiers of the games whose details are
+            displayed.
+    """
+
+    def __init__(
+        self,
+        config: FrontendConfig | None = None,
+        translator: Translator | None = None,
+        assets: AssetLibrary | None = None,
+        session: FrontendSession | None = None,
+    ):
+        """Initializes the state, loading the stored characteristics.
+
+        Args:
+            config (FrontendConfig | None): The stored characteristics. When
+                `None`, they are loaded from the default location. Defaults to
+                `None`.
+            translator (Translator | None): The provider of the localised
+                texts. When `None`, one is built for the stored language.
+                Defaults to `None`.
+            assets (AssetLibrary | None): The image library. When `None`, one
+                is built for the default images directory. Defaults to `None`.
+            session (FrontendSession | None): The dialogue with the server.
+                When `None`, an empty session is created. Defaults to `None`.
+
+        Raises:
+            ConfigurationError: If the stored characteristics or the English
+                language catalogue cannot be loaded.
+        """
+        self.config: FrontendConfig = (
+            config if config is not None else FrontendConfig()
+        )
+        self.translator: Translator = (
+            translator if translator is not None else Translator(self.config.language)
+        )
+        self.assets: AssetLibrary = assets if assets is not None else AssetLibrary()
+        self.session: FrontendSession = (
+            session if session is not None else FrontendSession()
+        )
+        self.mode: MainAreaMode = MainAreaMode.HOME
+        self.groups: list[GroupSummary] = []
+        self.games: list[GameSummary] = []
+        self.games_by_group: dict[str, list[GameSummary]] = {}
+        self.orphan_games: list[GameSummary] = []
+        self.orphan_games_exact: bool = True
+        self.server_info: ServerInfo | None = None
+        self.server_config: ServerConfig | None = None
+        self.connected_users: int | None = None
+        self.users: list[UserAccount] = []
+        self.players: list[PlayerRecord] = []
+        self.open_groups: set[str] = set()
+        self.open_games: set[str] = set()
+        self.__group_passwords: dict[str, str] = {}
+
+    # ------------------------------------------------------------------ #
+    # Shorthands
+    # ------------------------------------------------------------------ #
+    def translate(self, key: str, **arguments: Any) -> str:
+        """Returns a localised text.
+
+        Args:
+            key (str): The key of the text to return.
+            **arguments: The values to substitute in the text.
+
+        Returns:
+            str: The localised text.
+        """
+        return self.translator.translate(key, **arguments)
+
+    @property
+    def access_level(self) -> AccessLevel:
+        """The current access level of the frontend.
+
+        Returns:
+            AccessLevel: The level granted by the server.
+        """
+        return self.session.access_level
+
+    @property
+    def username(self) -> str | None:
+        """The name of the authenticated user.
+
+        Returns:
+            str | None: The account name, or `None` when no user is
+            authenticated.
+        """
+        return self.session.username
+
+    @property
+    def role(self) -> UserRole | None:
+        """The role of the authenticated user.
+
+        Returns:
+            UserRole | None: The role, or `None` when no user is
+            authenticated.
+        """
+        return self.session.role
+
+    @property
+    def managed_groups(self) -> tuple[str, ...]:
+        """The groups assigned to the authenticated user.
+
+        Returns:
+            tuple[str, ...]: The identifiers of the administered groups.
+        """
+        user = self.session.user
+        return user.managed_groups if user is not None else ()
+
+    @property
+    def is_connected(self) -> bool:
+        """Whether the frontend is connected to a multiplayer server.
+
+        Returns:
+            bool: `True` when a connection is open.
+        """
+        return self.session.is_connected
+
+    @property
+    def server_display_name(self) -> str:
+        """The name to display for the server the frontend talks to.
+
+        The protocol only exposes the name of the server to an administrator,
+        so the name advertised on the local network, then the name stored in
+        the configuration file, are used as fallbacks.
+
+        Returns:
+            str: The name of the server, or its address when no name is known.
+        """
+        if self.server_info is not None and self.server_info.name:
+            return self.server_info.name
+        if self.session.server_name:
+            return self.session.server_name
+        stored = self.config.server.get("name")
+        if isinstance(stored, str) and stored:
+            return stored
+        return f"{self.session.host}:{self.session.port}"
+
+    @property
+    def avatar(self) -> str | None:
+        """The avatar chosen by the current user.
+
+        Returns:
+            str | None: The file name of the avatar, or `None` when none is
+            available.
+        """
+        return self.config.account_avatar(self.username) or self.assets.default_avatar
+
+    def group_password(self, group_id: str) -> str | None:
+        """Returns the password already accepted for a group.
+
+        Args:
+            group_id (str): The identifier of the group.
+
+        Returns:
+            str | None: The password accepted during this session, or `None`
+            when none was needed or accepted yet.
+        """
+        return self.__group_passwords.get(group_id)
+
+    def is_group_authorized(self, group_id: str) -> bool:
+        """Whether the frontend may already read the games of a group.
+
+        Args:
+            group_id (str): The identifier of the group.
+
+        Returns:
+            bool: `True` when the group is not protected or its password was
+            already accepted.
+        """
+        return group_id in self.games_by_group
+
+    # ------------------------------------------------------------------ #
+    # Language
+    # ------------------------------------------------------------------ #
+    def set_language(self, code: str) -> None:
+        """Selects the language of the user interface.
+
+        The choice is stored both as the current language and as the language
+        of the current user, so that it is restored on the next connection.
+
+        Args:
+            code (str): The language code to select.
+
+        Raises:
+            ValueError: If the language is not one of the available languages.
+        """
+        self.config.set_account_language(self.username, code)
+        self.translator.language = code
+
+    # ------------------------------------------------------------------ #
+    # Connection
+    # ------------------------------------------------------------------ #
+    def connect(
+        self,
+        host: str,
+        port: int,
+        *,
+        use_tls: bool = False,
+        password: str | None = None,
+        name: str = "",
+    ) -> None:
+        """Connects the frontend to a multiplayer server and loads its data.
+
+        A successful connection is stored in the configuration file so that
+        the frontend reconnects to the same server when it restarts.
+
+        Args:
+            host (str): The address of the server.
+            port (int): The TCP port of the server.
+            use_tls (bool): Whether to secure the connection with TLS 1.3.
+                Defaults to `False`.
+            password (str | None): The server password, when required.
+                Defaults to `None`.
+            name (str): The name advertised by the server, when known.
+                Defaults to `""`.
+
+        Raises:
+            ValueError: If the address or the port is invalid.
+            ServerCommunicationError: If the connection fails.
+        """
+        self.session.connect(
+            host, port, use_tls=use_tls, password=password, name=name
+        )
+        self.config.remember_server(
+            host, port, use_tls=use_tls, name=name, password=password
+        )
+        self.refresh()
+
+    def reconnect_last_server(self) -> bool:
+        """Connects the frontend to the last server it was connected to.
+
+        This is called when the frontend starts, so that the user does not
+        have to fill the connection form again.
+
+        Returns:
+            bool: `True` when the connection succeeded, `False` when no
+            server is stored or the stored server could not be reached.
+        """
+        stored = self.config.server
+        host = stored.get("host")
+        port = stored.get("port")
+        if not isinstance(host, str) or not host or not isinstance(port, int):
+            return False
+        password = stored.get("password")
+        try:
+            self.connect(
+                host,
+                port,
+                use_tls=bool(stored.get("use_tls", False)),
+                password=password if isinstance(password, str) else None,
+                name=stored.get("name") if isinstance(stored.get("name"), str) else "",
+            )
+        except (ValueError, ServerCommunicationError) as exc:
+            logger.info("The stored server %s:%s is not reachable: %s", host, port, exc)
+            return False
+        else:
+            return True
+
+    def disconnect(self) -> None:
+        """Disconnects the frontend from the multiplayer server."""
+        self.session.disconnect()
+        self._clear_server_data()
+
+    def _clear_server_data(self) -> None:
+        """Forgets every piece of data read from the multiplayer server."""
+        self.groups = []
+        self.games = []
+        self.games_by_group = {}
+        self.orphan_games = []
+        self.orphan_games_exact = True
+        self.server_info = None
+        self.server_config = None
+        self.connected_users = None
+        self.users = []
+        self.players = []
+        self.open_groups = set()
+        self.open_games = set()
+        self.__group_passwords = {}
+        self.mode = MainAreaMode.HOME
+
+    def discover(self) -> list[DiscoveredServer]:
+        """Searches for multiplayer servers on the local network.
+
+        Returns:
+            list[DiscoveredServer]: The servers found, possibly empty.
+        """
+        return self.session.discover()
+
+    # ------------------------------------------------------------------ #
+    # Authentication
+    # ------------------------------------------------------------------ #
+    def login(self, username: str, password: str) -> None:
+        """Authenticates a user and reloads the data of the server.
+
+        The language stored for the account becomes the language of the
+        interface, as required by the specifications.
+
+        Args:
+            username (str): The name of the account.
+            password (str): The password of the account.
+
+        Raises:
+            ValueError: If the name or the password is empty.
+            ServerCommunicationError: If the credentials are refused.
+        """
+        self.session.login(username, password)
+        language = self.config.account_language(username)
+        if language is not None:
+            self.config.language = language
+            self.translator.language = language
+        self.refresh()
+
+    def logout(self) -> None:
+        """Ends the authenticated session and reloads the data of the server.
+
+        Raises:
+            ServerCommunicationError: If the server refuses the request.
+        """
+        self.session.logout()
+        self.refresh()
+
+    def create_account(
+        self,
+        username: str,
+        password: str,
+        *,
+        email: str | None = None,
+        language: str | None = None,
+        avatar: str | None = None,
+    ) -> str:
+        """Creates a user account and stores its interface customisations.
+
+        The account itself is managed by the multiplayer server; only the
+        language and the avatar are stored by the frontend.
+
+        Args:
+            username (str): The name of the account to create.
+            password (str): The password of the account to create.
+            email (str | None): The email address of the account. Defaults to
+                `None`.
+            language (str | None): The language chosen for the account.
+                Defaults to `None`.
+            avatar (str | None): The avatar chosen for the account. Defaults
+                to `None`.
+
+        Returns:
+            str: The name of the created account.
+
+        Raises:
+            ValueError: If the name or the password is empty.
+            ServerCommunicationError: If the server refuses the creation.
+        """
+        created = self.session.create_account(
+            username, password, email=email or None
+        )
+        if language:
+            self.config.set_account_language(created, language)
+        if avatar:
+            self.config.set_account_avatar(created, avatar)
+        return created
+
+    def update_profile(
+        self,
+        *,
+        password: str | None = None,
+        email: str | None = None,
+        language: str | None = None,
+        avatar: str | None = None,
+    ) -> None:
+        """Updates the profile of the authenticated user.
+
+        The password and the email address are sent to the multiplayer
+        server; the language and the avatar are stored by the frontend.
+
+        Args:
+            password (str | None): The new password. Defaults to `None`.
+            email (str | None): The new email address. Defaults to `None`.
+            language (str | None): The new language. Defaults to `None`.
+            avatar (str | None): The new avatar. Defaults to `None`.
+
+        Raises:
+            ServerCommunicationError: If the server refuses the update.
+        """
+        if password or email:
+            self.session.update_profile(password=password or None, email=email or None)
+        if language:
+            self.set_language(language)
+        if avatar:
+            self.config.set_account_avatar(self.username, avatar)
+
+    # ------------------------------------------------------------------ #
+    # Reading the data of the server
+    # ------------------------------------------------------------------ #
+    def refresh(self) -> None:
+        """Reloads from the multiplayer server everything the interface shows.
+
+        Failures are logged and leave the previous data in place instead of
+        raising, so that a transient error does not empty the interface.
+        """
+        if not self.is_connected:
+            self._clear_server_data()
+            return
+
+        self._refresh_server_state()
+        self._refresh_accounts()
+        self._refresh_groups()
+        self._refresh_games()
+
+    def _refresh_server_state(self) -> None:
+        """Reloads the status and the configuration of the server."""
+        if self.access_level >= AccessLevel.ADMIN:
+            try:
+                self.server_info = self.session.server_info()
+                self.server_config = self.session.get_server_config()
+            except ServerCommunicationError as exc:
+                logger.warning("The server status could not be read: %s", exc)
+            else:
+                self.connected_users = self.server_info.connected_clients
+                if self.server_info.name:
+                    self.config.update_server_name(self.server_info.name)
+            return
+
+        self.connected_users = None
+
+    def _refresh_accounts(self) -> None:
+        """Reloads the user accounts and the players known by the server.
+
+        The interface reads those two lists while it draws itself, so they are
+        cached here instead of being requested from the drawing code. The
+        number of connected users comes from the same request when the access
+        level is not high enough to read the status of the server.
+        """
+        self.users = []
+        self.players = []
+        if self.access_level >= AccessLevel.ADMIN:
+            try:
+                self.users = self.session.list_all_users()
+                self.players = self.session.list_all_players()
+            except ServerCommunicationError as exc:
+                logger.info("The accounts could not be listed: %s", exc)
+            return
+        if self.access_level >= AccessLevel.PLAYER:
+            try:
+                self.users = self.session.list_users()
+            except ServerCommunicationError as exc:
+                logger.info("The connected users could not be listed: %s", exc)
+            else:
+                self.connected_users = len(self.users)
+
+    def _refresh_groups(self) -> None:
+        """Reloads the groups published by the server."""
+        try:
+            groups = self.session.list_groups()
+        except ServerCommunicationError as exc:
+            logger.warning("The groups could not be listed: %s", exc)
+            return
+        bans = {group.group_id: self.config.banned_users(group.group_id) for group in groups}
+        self.groups = visible_groups(groups, self.username, bans)
+
+    def _refresh_games(self) -> None:
+        """Reloads the games published by the server, group by group."""
+        try:
+            self.games = self.session.list_games()
+        except ServerCommunicationError as exc:
+            logger.warning("The games could not be listed: %s", exc)
+            return
+
+        listed: dict[str, list[GameSummary]] = {}
+        grouped_identifiers: set[str] = set()
+        exact = True
+        for group in self.groups:
+            password = self.__group_passwords.get(group.group_id)
+            readable = not group.requires_password or password is not None
+            if not readable and not self._administers(group.group_id):
+                exact = exact and group.games_count == 0
+                continue
+            try:
+                games = self.session.list_games(group.group_id, password)
+            except ServerCommunicationError as exc:
+                logger.info(
+                    "The games of the group '%s' could not be listed: %s",
+                    group.group_id,
+                    exc,
+                )
+                exact = exact and group.games_count == 0
+                continue
+            listed[group.group_id] = games
+            grouped_identifiers.update(game.game_id for game in games)
+
+        self.games_by_group = listed
+        self.orphan_games = [
+            game for game in self.games if game.game_id not in grouped_identifiers
+        ]
+        self.orphan_games_exact = exact
+
+    def _administers(self, group_id: str) -> bool:
+        """Whether the frontend administers a group.
+
+        Args:
+            group_id (str): The identifier of the group.
+
+        Returns:
+            bool: `True` when the group may be administered.
+        """
+        if self.access_level >= AccessLevel.ADMIN:
+            return True
+        return (
+            self.access_level >= AccessLevel.GROUP_ADMIN
+            and group_id in self.managed_groups
+        )
+
+    def authorize_group(self, group_id: str, password: str | None) -> None:
+        """Checks the password of a group and reads its games.
+
+        Args:
+            group_id (str): The identifier of the group to open.
+            password (str | None): The password of the group, or `None` when
+                the group is not protected.
+
+        Raises:
+            ServerCommunicationError: If the password is refused or the games
+                cannot be listed.
+        """
+        games = self.session.list_games(group_id, password)
+        if password:
+            self.__group_passwords[group_id] = password
+        self.games_by_group[group_id] = games
+        grouped = {
+            game.game_id
+            for games_of_group in self.games_by_group.values()
+            for game in games_of_group
+        }
+        self.orphan_games = [
+            game for game in self.games if game.game_id not in grouped
+        ]
+        try:
+            self.session.subscribe_group(group_id, password)
+        except ServerCommunicationError as exc:
+            logger.info("The group '%s' could not be followed: %s", group_id, exc)
+
+    def games_of_group(self, group_id: str) -> list[GameSummary]:
+        """Returns the games of a group already read from the server.
+
+        Args:
+            group_id (str): The identifier of the group.
+
+        Returns:
+            list[GameSummary]: The games of the group, empty when the group
+            was never opened.
+        """
+        return self.games_by_group.get(group_id, [])
+
+    def game(self, game_id: str) -> GameSummary | None:
+        """Returns a game by identifier.
+
+        Args:
+            game_id (str): The identifier of the game.
+
+        Returns:
+            GameSummary | None: The game, or `None` when it is unknown.
+        """
+        for candidate in self.games:
+            if candidate.game_id == game_id:
+                return candidate
+        return None
+
+    def group(self, group_id: str) -> GroupSummary | None:
+        """Returns a group by identifier.
+
+        Args:
+            group_id (str): The identifier of the group.
+
+        Returns:
+            GroupSummary | None: The group, or `None` when it is unknown.
+        """
+        for candidate in self.groups:
+            if candidate.group_id == group_id:
+                return candidate
+        return None
+
+    def group_of_game(self, game_id: str) -> str | None:
+        """Returns the group owning a game, when it is known.
+
+        Args:
+            game_id (str): The identifier of the game.
+
+        Returns:
+            str | None: The identifier of the group, or `None` when the game
+            is orphan or its group was never opened.
+        """
+        for group_id, games in self.games_by_group.items():
+            if any(game.game_id == game_id for game in games):
+                return group_id
+        return None
+
+    def participants(self, game_id: str) -> list[tuple[PlayerRecord, str]]:
+        """Returns the players and spectators of a game.
+
+        Only a server administrator may read this information: the protocol
+        exposes the participants of a game through the list of all players,
+        which is reserved to the `ADMIN` access level. The list is read from
+        the data loaded by the last refresh.
+
+        Args:
+            game_id (str): The identifier of the game.
+
+        Returns:
+            list[tuple[PlayerRecord, str]]: Each participant with the role it
+            holds in the game. The list is empty when the access level does
+            not allow reading it.
+        """
+        participants: list[tuple[PlayerRecord, str]] = []
+        for player in self.players:
+            for participation in player.games:
+                if participation.game_id == game_id:
+                    participants.append((player, participation.role.value))
+        return participants
+
+    def user_names(self) -> list[str]:
+        """Returns the names of the user accounts known by the server.
+
+        The names come from the data loaded by the last refresh: every
+        registered account for an administrator, and only the connected users
+        below that access level.
+
+        Returns:
+            list[str]: The account names, possibly empty.
+        """
+        return [user.username for user in self.users]
+
+    def assign_group_administrators(
+        self, group_id: str, usernames: list[str]
+    ) -> None:
+        """Assigns the administrators of a group.
+
+        The protocol assigns the administered groups account by account, and
+        replaces the whole set each time, so the groups already administered
+        by each account are preserved here. An account that does not
+        administer groups yet also receives the `GROUP_ADMIN` role, without
+        which the assignment would have no effect.
+
+        Args:
+            group_id (str): The identifier of the group.
+            usernames (list[str]): The names of the accounts administering
+                the group.
+
+        Raises:
+            ServerCommunicationError: If the server refuses an update, which
+                happens below the `ADMIN` access level.
+        """
+        if not group_id or not usernames:
+            return
+        accounts = {account.username: account for account in self.users}
+        for username in usernames:
+            account = accounts.get(username)
+            if account is None:
+                logger.info("The account '%s' is unknown to the server.", username)
+                continue
+            groups = tuple(sorted(set(account.managed_groups) | {group_id}))
+            role = (
+                account.role
+                if account.role in (UserRole.GROUP_ADMIN, UserRole.SERVER_ADMIN)
+                else UserRole.GROUP_ADMIN
+            )
+            self.session.set_group_administration(username, groups, role)
+        self.refresh()
+
+    # ------------------------------------------------------------------ #
+    # Groups and games
+    # ------------------------------------------------------------------ #
+    def create_group(
+        self,
+        name: str,
+        *,
+        password: str | None = None,
+        illustration: str | None = None,
+    ) -> str:
+        """Creates a group and stores its illustration.
+
+        The illustration is sent to the server as a custom attribute and
+        stored in the configuration file, because the protocol never returns
+        the attributes of a group.
+
+        Args:
+            name (str): The name of the group to create.
+            password (str | None): The password protecting the group.
+                Defaults to `None`.
+            illustration (str | None): The illustration of the group.
+                Defaults to `None`.
+
+        Returns:
+            str: The identifier of the created group.
+
+        Raises:
+            ValueError: If the name is empty.
+            ServerCommunicationError: If the server refuses the creation.
+        """
+        attributes = {"illustration": illustration} if illustration else None
+        group_id = self.session.create_group(
+            name, password=password, attributes=attributes
+        )
+        if group_id and illustration:
+            self.config.set_group_illustration(group_id, illustration)
+        self.refresh()
+        return group_id
+
+    def delete_group(self, group_id: str) -> None:
+        """Deletes a group and forgets its local metadata.
+
+        Args:
+            group_id (str): The identifier of the group to delete.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the deletion.
+        """
+        self.session.delete_group(group_id)
+        self.config.forget_group(group_id)
+        self.open_groups.discard(group_id)
+        self.games_by_group.pop(group_id, None)
+        self.refresh()
+
+    def set_group_password(self, group_id: str, password: str | None) -> bool:
+        """Sets, changes or removes the password protecting a group.
+
+        Args:
+            group_id (str): The identifier of the group.
+            password (str | None): The new password, or `None` to remove the
+                protection.
+
+        Returns:
+            bool: `True` when the group is password-protected afterwards.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the change.
+        """
+        protected = self.session.set_group_password(group_id, password)
+        if password:
+            self.__group_passwords[group_id] = password
+        else:
+            self.__group_passwords.pop(group_id, None)
+        self.refresh()
+        return protected
+
+    def group_requires_password(self, group_id: str) -> bool:
+        """Whether a group still needs its password to be used.
+
+        The server waives the group password of the listing requests for an
+        administrator, but never for a game creation, so the interface asks
+        for it as soon as it does not know it.
+
+        Args:
+            group_id (str): The identifier of the group.
+
+        Returns:
+            bool: `True` when the group is protected and its password is
+            unknown to this session.
+        """
+        group = self.group(group_id)
+        if group is None or not group.requires_password:
+            return False
+        return group_id not in self.__group_passwords
+
+    def create_game(
+        self,
+        name: str,
+        *,
+        group_id: str | None = None,
+        group_password: str | None = None,
+        password: str | None = None,
+        illustration: str | None = None,
+        max_players: int | None = None,
+        max_observers: int | None = None,
+        turn_based: bool = False,
+    ) -> str:
+        """Creates a game and remembers that the current user created it.
+
+        Args:
+            name (str): The name of the game to create.
+            group_id (str | None): The group owning the game, or `None` for
+                an orphan game. Defaults to `None`.
+            group_password (str | None): The password of the group. When
+                `None`, the password already accepted for that group during
+                this session is used. Defaults to `None`.
+            password (str | None): The password protecting the game. Defaults
+                to `None`.
+            illustration (str | None): The illustration of the game. Defaults
+                to `None`.
+            max_players (int | None): The maximum number of players. Defaults
+                to `None`.
+            max_observers (int | None): The maximum number of spectators.
+                Defaults to `None`.
+            turn_based (bool): Whether the game is turn-based. Defaults to
+                `False`.
+
+        Returns:
+            str: The identifier of the created game.
+
+        Raises:
+            ValueError: If the name is empty or a maximum is negative.
+            ServerCommunicationError: If the server refuses the creation.
+        """
+        attributes = {"illustration": illustration} if illustration else None
+        game_id = self.session.create_game(
+            name,
+            group_id=group_id or None,
+            group_password=(
+                group_password or self.__group_passwords.get(group_id or "")
+            ),
+            password=password,
+            max_players=max_players,
+            max_observers=max_observers,
+            turn_based=turn_based,
+            attributes=attributes,
+        )
+        if game_id:
+            self.config.add_created_game(self.username, game_id)
+            if illustration:
+                self.config.set_game_illustration(game_id, illustration)
+        self.refresh()
+        return game_id
+
+    def join_game(
+        self,
+        game_id: str,
+        role: ParticipationRole,
+        password: str | None = None,
+    ) -> None:
+        """Joins a game as a player or as a spectator.
+
+        Args:
+            game_id (str): The identifier of the game to join.
+            role (ParticipationRole): The role to hold in the game.
+            password (str | None): The password of the game. Defaults to
+                `None`.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the request.
+        """
+        group_id = self.group_of_game(game_id)
+        self.session.join_game(
+            game_id,
+            role,
+            password=password,
+            group_password=self.__group_passwords.get(group_id or ""),
+            player_name=self.username,
+        )
+        self.config.add_participation(self.username, game_id, role)
+        self.refresh()
+
+    def leave_game(self, game_id: str) -> None:
+        """Leaves a game previously joined.
+
+        Args:
+            game_id (str): The identifier of the game to leave.
+
+        Raises:
+            ValueError: If the identifier is empty or the session owns no
+                player.
+            ServerCommunicationError: If the server refuses the request.
+        """
+        self.session.leave_game(game_id)
+        self.config.remove_participation(self.username, game_id)
+        self.refresh()
+
+    def control_game(self, game_id: str, action: GameAction) -> None:
+        """Starts, pauses, resumes or stops a game.
+
+        Args:
+            game_id (str): The identifier of the game.
+            action (GameAction): The action to perform.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the action.
+        """
+        self.session.control_game(game_id, action)
+        self.refresh()
+
+    def kick(self, game_id: str, target_id: str, reason: str | None = None) -> None:
+        """Bans a player or a spectator from a game.
+
+        Args:
+            game_id (str): The identifier of the game.
+            target_id (str): The identifier of the participant to remove.
+            reason (str | None): The reason of the exclusion. Defaults to
+                `None`.
+
+        Raises:
+            ValueError: If an identifier is empty.
+            ServerCommunicationError: If the server refuses the exclusion.
+        """
+        self.session.kick(game_id, target_id, reason)
+        self.refresh()
+
+    def participation(self, game_id: str) -> ParticipationRole | None:
+        """Returns the role held by the current user in a game.
+
+        Args:
+            game_id (str): The identifier of the game.
+
+        Returns:
+            ParticipationRole | None: The role, or `None` when the user does
+            not take part in the game.
+        """
+        return self.config.participations(self.username).get(game_id)
+
+    def created_game_ids(self) -> tuple[str, ...]:
+        """Returns the games created by the current user.
+
+        Returns:
+            tuple[str, ...]: The identifiers of the created games.
+        """
+        return self.config.created_games(self.username)
+
+    def illustration_of_game(self, game: GameSummary) -> str | None:
+        """Returns the illustration to display for a game.
+
+        A game with no illustration of its own inherits the illustration of
+        its group, as required by the specifications.
+
+        Args:
+            game (GameSummary): The game to illustrate.
+
+        Returns:
+            str | None: The file name of the illustration, or `None` when
+            none is available.
+        """
+        own = self.config.game_illustration(game.game_id)
+        if own:
+            return own
+        group_id = game.group_id or self.group_of_game(game.game_id)
+        if group_id:
+            return self.config.group_illustration(group_id)
+        return None
+
+    # ------------------------------------------------------------------ #
+    # Server administration
+    # ------------------------------------------------------------------ #
+    def save_server_settings(
+        self,
+        *,
+        name: str | None = None,
+        server_password: str | None = None,
+        user_registration_enabled: bool | None = None,
+        orphan_games_allowed: bool | None = None,
+        unauthenticated_game_creation_allowed: bool | None = None,
+        unauthenticated_player_join_allowed: bool | None = None,
+        unauthenticated_observer_join_allowed: bool | None = None,
+    ) -> tuple[str, ...]:
+        """Sends the modified server settings to the multiplayer server.
+
+        Setting the name or the password of the server makes the server
+        disconnect every client, including this frontend: the settings are
+        applied, but the frontend goes back to its connection form.
+
+        Args:
+            name (str | None): The new name of the server. Defaults to `None`.
+            server_password (str | None): The new server password. Defaults to
+                `None`.
+            user_registration_enabled (bool | None): Whether account creation
+                is allowed. Defaults to `None`.
+            orphan_games_allowed (bool | None): Whether games without a group
+                are allowed. Defaults to `None`.
+            unauthenticated_game_creation_allowed (bool | None): Whether a
+                basic connection may create a game. Defaults to `None`.
+            unauthenticated_player_join_allowed (bool | None): Whether a basic
+                connection may join a game as a player. Defaults to `None`.
+            unauthenticated_observer_join_allowed (bool | None): Whether a
+                basic connection may join a game as a spectator. Defaults to
+                `None`.
+
+        Returns:
+            tuple[str, ...]: The names of the settings actually applied.
+
+        Raises:
+            ValueError: If no setting is provided.
+            ServerCommunicationError: If the server refuses the update.
+        """
+        updated = self.session.set_server_config(
+            name=name,
+            server_password=server_password,
+            user_registration_enabled=user_registration_enabled,
+            orphan_games_allowed=orphan_games_allowed,
+            unauthenticated_game_creation_allowed=(
+                unauthenticated_game_creation_allowed
+            ),
+            unauthenticated_player_join_allowed=unauthenticated_player_join_allowed,
+            unauthenticated_observer_join_allowed=(
+                unauthenticated_observer_join_allowed
+            ),
+        )
+        if name:
+            self.config.update_server_name(name)
+        if not self.is_connected:
+            # The name and the password of the server disconnect every client,
+            # so the frontend goes back to the connection form.
+            self._clear_server_data()
+            return updated
+        try:
+            self.server_config = self.session.get_server_config()
+        except ServerCommunicationError as exc:
+            logger.info("The server configuration could not be re-read: %s", exc)
+        return updated
+
+    def restart_server(self) -> None:
+        """Asks the multiplayer server to restart.
+
+        Raises:
+            ServerCommunicationError: If the server refuses the request.
+        """
+        self.session.control_server(ServerAction.RESTART)
+
+    # ------------------------------------------------------------------ #
+    # Change detection
+    # ------------------------------------------------------------------ #
+    def signature(self) -> tuple[Any, ...]:
+        """Returns a value summarizing everything the interface displays.
+
+        The interface compares the value returned before and after a periodic
+        refresh, and only redraws itself when the two differ. Without that
+        comparison, a redraw would clear the fields the user is typing in.
+
+        Returns:
+            tuple[Any, ...]: A hashable summary of the displayed data.
+        """
+        return (
+            self.is_connected,
+            self.access_level,
+            self.username,
+            self.translator.language,
+            self.mode,
+            self.server_display_name,
+            self.connected_users,
+            tuple(
+                (
+                    group.group_id,
+                    group.name,
+                    group.games_count,
+                    group.requires_password,
+                )
+                for group in self.groups
+            ),
+            tuple(
+                (
+                    game.game_id,
+                    game.name,
+                    game.state,
+                    game.players_count,
+                    game.observers_count,
+                )
+                for game in self.games
+            ),
+            tuple(sorted(self.games_by_group)),
+            tuple(sorted(self.open_groups)),
+            tuple(sorted(self.open_games)),
+            self.server_config,
+        )
+
+    # ------------------------------------------------------------------ #
+    # Notifications
+    # ------------------------------------------------------------------ #
+    def pending_notifications(self) -> list[dict[str, Any]]:
+        """Returns the notifications received from the server.
+
+        Returns:
+            list[dict[str, Any]]: The pending notification messages.
+        """
+        return self.session.pop_notifications()

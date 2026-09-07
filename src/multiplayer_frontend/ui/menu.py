@@ -1,0 +1,76 @@
+"""Menu area, on the left side of the window.
+
+The area is a fixed-size sidebar offering the modes of the main area. The
+choices depend on the role of the connected user: the "Server settings" mode
+is reserved to a server administrator.
+"""
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from nicegui import ui
+
+from ..constants import MainAreaMode
+from ..state import ApplicationState
+from ..viewmodel import menu_entries
+
+logger = logging.getLogger(__name__)
+
+# Icon displayed next to each mode of the main area.
+MODE_ICONS: dict[MainAreaMode, str] = {
+    MainAreaMode.HOME: "home",
+    MainAreaMode.SERVER_SETTINGS: "settings",
+}
+
+# Translation key of the name of each mode of the main area.
+MODE_LABELS: dict[MainAreaMode, str] = {
+    MainAreaMode.HOME: "menu.home",
+    MainAreaMode.SERVER_SETTINGS: "menu.server_settings",
+}
+
+
+class MenuArea:
+    """Draws and redraws the menu area."""
+
+    def __init__(self, state: ApplicationState, on_change: Callable[[], Any]):
+        """Builds the empty area.
+
+        Args:
+            state (ApplicationState): The state to display.
+            on_change (Callable[[], Any]): The callable redrawing the window
+                after the selected mode changed.
+        """
+        self.__state: ApplicationState = state
+        self.__on_change: Callable[[], Any] = on_change
+        self.__container: ui.element = ui.column().classes(
+            "w-56 shrink-0 gap-1 mf-panel"
+        )
+        self.render()
+
+    def render(self) -> None:
+        """Redraws the area from the current state."""
+        state = self.__state
+        self.__container.clear()
+        with self.__container:
+            ui.label(state.translate("menu.title")).classes(
+                "text-lg font-medium text-gray-700"
+            )
+            for mode in menu_entries(state.access_level):
+                button = ui.button(
+                    state.translate(MODE_LABELS[mode]),
+                    icon=MODE_ICONS[mode],
+                    on_click=lambda _=None, chosen=mode: self._select(chosen),
+                ).classes("w-full")
+                button.props("align=left")
+                if mode is not state.mode:
+                    button.props("flat")
+
+    def _select(self, mode: MainAreaMode) -> None:
+        """Selects the mode of the main area.
+
+        Args:
+            mode (MainAreaMode): The selected mode.
+        """
+        self.__state.mode = mode
+        self.__on_change()

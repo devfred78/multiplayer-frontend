@@ -1,0 +1,589 @@
+"""Graphical elements shared by the four areas of the window.
+
+This module holds the style sheet of the interface and the small elements
+reused by several areas: the squares representing a group and a game, the
+picker used to choose an avatar or an illustration, the language drop-down
+list, and the confirmation window opened before a sensitive action.
+"""
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from nicegui import run, ui
+
+from ..constants import GameColor
+from ..exceptions import FrontendError
+from ..models import GameSummary, GroupSummary
+from ..state import ApplicationState
+from ..viewmodel import format_capacity, game_state_label_key
+
+logger = logging.getLogger(__name__)
+
+# Style sheet of the interface.
+STYLE_SHEET = """
+<style>
+.mf-hoverable { position: relative; }
+.mf-hoverable > .mf-hover-panel {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 40;
+    min-width: 20rem;
+    padding: 0.75rem;
+    background: #ffffff;
+    border: 1px solid #c8c8c8;
+    border-radius: 0.375rem;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.mf-hoverable:hover > .mf-hover-panel { display: block; }
+.mf-square {
+    position: relative;
+    width: 11rem;
+    height: 11rem;
+    border-radius: 0.5rem;
+    padding: 0.4rem;
+    cursor: pointer;
+    color: #ffffff;
+    overflow: hidden;
+    transition: transform 0.1s ease-in-out;
+}
+.mf-square:hover { transform: scale(1.03); }
+.mf-square-title {
+    width: 100%;
+    text-align: center;
+    font-weight: 600;
+    line-height: 1.1rem;
+    max-height: 2.2rem;
+    overflow: hidden;
+}
+.mf-square-lock { position: absolute; top: 0.3rem; left: 0.3rem; }
+.mf-square-marker {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.4rem;
+}
+.mf-square-illustration {
+    position: absolute;
+    top: 2.4rem;
+    bottom: 1.9rem;
+    left: 0.6rem;
+    right: 0.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.mf-square-illustration img { max-height: 100%; max-width: 100%; object-fit: contain; }
+.mf-square-footer {
+    position: absolute;
+    bottom: 0.25rem;
+    left: 0.4rem;
+    right: 0.4rem;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+}
+.mf-group { background: #1d4ed8; }
+.mf-game-green { background: #15803d; }
+.mf-game-yellow { background: #b59000; }
+.mf-game-orange { background: #c2570c; }
+.mf-game-red { background: #b91c1c; }
+.mf-picker-panel {
+    border: 2px solid #1d4ed8;
+    border-radius: 0.375rem;
+    background: #eff6ff;
+    padding: 0.5rem;
+}
+.mf-picker-image {
+    width: 3.5rem;
+    height: 3.5rem;
+    object-fit: contain;
+    border: 2px solid transparent;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    background: #ffffff;
+}
+.mf-picker-image.mf-selected { border-color: #1d4ed8; }
+.mf-flag { width: 1.6rem; height: 1rem; object-fit: cover; border-radius: 2px; }
+.mf-panel { border: 1px solid #d4d4d4; border-radius: 0.5rem; padding: 0.75rem; }
+</style>
+"""
+
+# Background class of a game square, per game colour.
+GAME_COLOR_CLASSES: dict[GameColor, str] = {
+    GameColor.GREEN: "mf-game-green",
+    GameColor.YELLOW: "mf-game-yellow",
+    GameColor.ORANGE: "mf-game-orange",
+    GameColor.RED: "mf-game-red",
+}
+
+
+async def run_blocking(operation: Callable[..., Any], *arguments: Any) -> Any:
+    """Runs a blocking operation without freezing the interface.
+
+    The session talking to the multiplayer server uses blocking sockets, so
+    every call to it is delegated to a worker thread.
+
+    Args:
+        operation (Callable[..., Any]): The blocking callable to run.
+        *arguments: The positional arguments of the callable.
+
+    Returns:
+        Any: The value returned by the callable.
+    """
+    return await run.io_bound(operation, *arguments)
+
+
+async def guarded(
+    state: ApplicationState,
+    operation: Callable[..., Any],
+    *arguments: Any,
+    failure_key: str = "error.server",
+) -> tuple[bool, Any]:
+    """Runs a blocking operation and reports its failure to the user.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+        operation (Callable[..., Any]): The blocking callable to run.
+        *arguments: The positional arguments of the callable.
+        failure_key (str): The translation key of the message displayed when
+            the operation fails. It receives a `reason` argument. Defaults to
+            `"error.server"`.
+
+    Returns:
+        tuple[bool, Any]: `(True, result)` when the operation succeeded, and
+        `(False, None)` when it failed.
+    """
+    try:
+        result = await run_blocking(operation, *arguments)
+    except (FrontendError, ValueError) as exc:
+        logger.info("The operation %s failed: %s", operation, exc)
+        ui.notify(state.translate(failure_key, reason=str(exc)), type="negative")
+        return False, None
+    else:
+        return True, result
+
+
+async def confirm(state: ApplicationState, message: str) -> bool:
+    """Opens a confirmation window and waits for the answer of the user.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+        message (str): The question asked to the user.
+
+    Returns:
+        bool: `True` when the user confirmed the action.
+    """
+    with ui.dialog() as dialog, ui.card():
+        ui.label(message).classes("text-base")
+        with ui.row().classes("justify-end w-full"):
+            ui.button(
+                state.translate("common.cancel"), on_click=lambda: dialog.submit(False)
+            ).props("flat")
+            ui.button(
+                state.translate("common.confirm"), on_click=lambda: dialog.submit(True)
+            ).props("color=primary")
+    return bool(await dialog)
+
+
+async def ask_password(state: ApplicationState, title: str) -> str | None:
+    """Opens a window asking for a password.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+        title (str): The title of the window.
+
+    Returns:
+        str | None: The password typed by the user, or `None` when the user
+        cancelled the window.
+    """
+    with ui.dialog() as dialog, ui.card():
+        ui.label(title).classes("text-base font-medium")
+        field = ui.input(
+            label=state.translate("connection.password"), password=True
+        ).props("autofocus")
+        field.on(
+            "keydown.enter", lambda: dialog.submit(field.value or "")
+        )
+        with ui.row().classes("justify-end w-full"):
+            ui.button(
+                state.translate("common.cancel"), on_click=lambda: dialog.submit(None)
+            ).props("flat")
+            ui.button(
+                state.translate("common.ok"),
+                on_click=lambda: dialog.submit(field.value or ""),
+            ).props("color=primary")
+    return await dialog
+
+
+def message_dialog(state: ApplicationState, title: str, body: str) -> None:
+    """Opens a window displaying a message.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+        title (str): The title of the window.
+        body (str): The message displayed in the window.
+    """
+    with ui.dialog() as dialog, ui.card():
+        ui.label(title).classes("text-lg font-medium")
+        ui.label(body).classes("text-base")
+        with ui.row().classes("justify-end w-full"):
+            ui.button(
+                state.translate("common.close"), on_click=dialog.close
+            ).props("color=primary")
+    dialog.open()
+
+
+class ImagePicker:
+    """Button opening a highlighted area to choose an image.
+
+    The picker is used both for the avatar of a user and for the illustration
+    of a group or of a game: the button displays the current choice, and
+    pressing it reveals the available images as square pictures.
+
+    Attributes:
+        value (str | None): The file name of the selected image.
+    """
+
+    def __init__(
+        self,
+        state: ApplicationState,
+        label: str,
+        names: tuple[str, ...],
+        value: str | None = None,
+        *,
+        avatars: bool = False,
+        on_change: Callable[[str], None] | None = None,
+    ):
+        """Builds the picker.
+
+        Args:
+            state (ApplicationState): The state providing the images and the
+                localised texts.
+            label (str): The text of the button opening the picker.
+            names (tuple[str, ...]): The file names of the selectable images.
+            value (str | None): The file name selected initially. Defaults to
+                `None`.
+            avatars (bool): Whether the images are avatars rather than
+                illustrations. Defaults to `False`.
+            on_change (Callable[[str], None] | None): A callable invoked with
+                the file name of the newly selected image. Defaults to `None`.
+        """
+        self.value: str | None = value
+        self.__state: ApplicationState = state
+        self.__names: tuple[str, ...] = names
+        self.__avatars: bool = avatars
+        self.__on_change: Callable[[str], None] | None = on_change
+
+        with ui.column().classes("gap-1"):
+            with ui.row().classes("items-center gap-2"):
+                ui.button(label, on_click=self._toggle).props("outline dense")
+                self.__preview = ui.image(self._url(self.value)).classes(
+                    "mf-picker-image"
+                )
+            self.__panel = ui.row().classes("mf-picker-panel gap-2 flex-wrap")
+            self.__panel.set_visibility(False)
+        self._fill_panel()
+
+    def _url(self, name: str | None) -> str:
+        """Returns the URL of an image.
+
+        Args:
+            name (str | None): The file name of the image.
+
+        Returns:
+            str: The URL of the image, or an empty string when unavailable.
+        """
+        assets = self.__state.assets
+        url = assets.avatar_url(name) if self.__avatars else assets.illustration_url(name)
+        return url or ""
+
+    def _toggle(self) -> None:
+        """Shows or hides the area holding the selectable images."""
+        self.__panel.set_visibility(not self.__panel.visible)
+
+    def _fill_panel(self) -> None:
+        """Draws one clickable picture per selectable image."""
+        self.__panel.clear()
+        if not self.__names:
+            with self.__panel:
+                ui.label(self.__state.translate("common.none"))
+            return
+        with self.__panel:
+            for name in self.__names:
+                image = ui.image(self._url(name)).classes("mf-picker-image")
+                if name == self.value:
+                    image.classes(add="mf-selected")
+                image.on("click", lambda _=None, chosen=name: self._select(chosen))
+
+    def _select(self, name: str) -> None:
+        """Selects an image.
+
+        Args:
+            name (str): The file name of the selected image.
+        """
+        self.value = name
+        self.__preview.set_source(self._url(name))
+        self.__panel.set_visibility(False)
+        self._fill_panel()
+        if self.__on_change is not None:
+            self.__on_change(name)
+
+
+class LanguageSelect:
+    """Drop-down list to choose a language.
+
+    Each item of the list shows the flag of the language followed by its name
+    written in the language currently used by the interface.
+
+    Attributes:
+        value (str): The code of the selected language.
+    """
+
+    def __init__(
+        self,
+        state: ApplicationState,
+        value: str | None = None,
+        *,
+        on_change: Callable[[str], Any] | None = None,
+    ):
+        """Builds the drop-down list.
+
+        Args:
+            state (ApplicationState): The state providing the available
+                languages and the localised texts.
+            value (str | None): The language selected initially. When `None`,
+                the language of the interface is selected. Defaults to `None`.
+            on_change (Callable[[str], Any] | None): A callable invoked with
+                the code of the newly selected language. Defaults to `None`.
+        """
+        self.value: str = value or state.translator.language
+        self.__state: ApplicationState = state
+        self.__on_change: Callable[[str], Any] | None = on_change
+
+        with ui.element("div").classes("mf-hoverable"):
+            self.__button = ui.button(on_click=self._toggle).props("outline dense")
+            self.__panel = ui.column().classes("mf-picker-panel gap-1")
+            self.__panel.set_visibility(False)
+        self._fill_panel()
+        self._update_button()
+
+    @property
+    def codes(self) -> tuple[str, ...]:
+        """The codes of the languages offered by the list.
+
+        Returns:
+            tuple[str, ...]: The available language codes.
+        """
+        available = self.__state.config.available_languages
+        known = self.__state.translator.available_languages
+        return tuple(code for code in available if code in known) or available
+
+    def _toggle(self) -> None:
+        """Shows or hides the list of the languages."""
+        self.__panel.set_visibility(not self.__panel.visible)
+
+    def _update_button(self) -> None:
+        """Redraws the button showing the selected language."""
+        self.__button.clear()
+        with self.__button, ui.row().classes("items-center gap-2 no-wrap"):
+            flag = self.__state.translator.language_flag(self.value)
+            if flag:
+                ui.image(flag).classes("mf-flag")
+            ui.label(self.__state.translator.language_name(self.value)).classes(
+                "normal-case"
+            )
+            ui.icon("expand_more")
+
+    def _fill_panel(self) -> None:
+        """Draws one clickable row per available language."""
+        self.__panel.clear()
+        with self.__panel:
+            for code in self.codes:
+                row = ui.row().classes(
+                    "items-center gap-2 no-wrap cursor-pointer p-1 rounded "
+                    "hover:bg-blue-100"
+                )
+                with row:
+                    flag = self.__state.translator.language_flag(code)
+                    if flag:
+                        ui.image(flag).classes("mf-flag")
+                    ui.label(self.__state.translator.language_name(code))
+                row.on("click", lambda _=None, chosen=code: self._select(chosen))
+
+    def _select(self, code: str) -> None:
+        """Selects a language.
+
+        Args:
+            code (str): The code of the selected language.
+        """
+        self.value = code
+        self.__panel.set_visibility(False)
+        self._update_button()
+        if self.__on_change is not None:
+            self.__on_change(code)
+
+
+def group_square(
+    state: ApplicationState,
+    group: GroupSummary,
+    on_click: Callable[[GroupSummary], Any],
+) -> None:
+    """Draws the square representing a group.
+
+    The square shows the name of the group at the top, a padlock when the
+    group is password-protected, its illustration in the centre and its
+    number of games at the bottom.
+
+    Args:
+        state (ApplicationState): The state providing the images and texts.
+        group (GroupSummary): The group to draw.
+        on_click (Callable[[GroupSummary], Any]): The handler called when the
+            square is clicked.
+    """
+    square = ui.element("div").classes("mf-square mf-group")
+    with square:
+        ui.label(group.name).classes("mf-square-title")
+        if group.requires_password:
+            with ui.element("div").classes("mf-square-lock"):
+                ui.icon("lock").tooltip(state.translate("group.password_protected"))
+        illustration = state.assets.illustration_url(
+            state.config.group_illustration(group.group_id)
+        )
+        if illustration:
+            with ui.element("div").classes("mf-square-illustration"):
+                ui.image(illustration)
+        with ui.element("div").classes("mf-square-footer"):
+            ui.label(state.translate("group.games_count", count=group.games_count))
+    square.on("click", lambda _=None: on_click(group))
+
+
+def game_square(
+    state: ApplicationState,
+    game: GameSummary,
+    on_click: Callable[[GameSummary], Any],
+    *,
+    marker: str | None = None,
+) -> None:
+    """Draws the square representing a game.
+
+    The square shows the name of the game at the top, a padlock when the game
+    is password-protected, its illustration in the centre, and its numbers of
+    players and spectators at the bottom. Its colour depends on the state of
+    the game.
+
+    Args:
+        state (ApplicationState): The state providing the images and texts.
+        game (GameSummary): The game to draw.
+        on_click (Callable[[GameSummary], Any]): The handler called when the
+            square is clicked.
+        marker (str | None): A one-letter marker drawn at the top right, used
+            to tell whether the user takes part as a player or as a
+            spectator. Defaults to `None`.
+    """
+    square = ui.element("div").classes(
+        f"mf-square {GAME_COLOR_CLASSES[game.color]}"
+    )
+    with square:
+        ui.label(game.name).classes("mf-square-title")
+        if game.requires_password:
+            with ui.element("div").classes("mf-square-lock"):
+                ui.icon("lock").tooltip(state.translate("game.password_protected"))
+        if marker:
+            with ui.element("div").classes("mf-square-marker"):
+                ui.label(marker)
+        illustration = state.assets.illustration_url(
+            state.illustration_of_game(game)
+        )
+        if illustration:
+            with ui.element("div").classes("mf-square-illustration"):
+                ui.image(illustration)
+        with ui.element("div").classes("mf-square-footer"):
+            ui.label(
+                state.translate(
+                    "game.players",
+                    count=game.players_count,
+                    maximum=_maximum(state, game.max_players),
+                )
+            )
+            ui.label(
+                state.translate(
+                    "game.spectators",
+                    count=game.observers_count,
+                    maximum=_maximum(state, game.max_observers),
+                )
+            )
+    square.tooltip(state.translate(game_state_label_key(game.state)))
+    square.on("click", lambda _=None: on_click(game))
+
+
+def _maximum(state: ApplicationState, maximum: int | None) -> str:
+    """Formats a maximum number of participants.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+        maximum (int | None): The maximum, or `None` when unlimited.
+
+    Returns:
+        str: The maximum, or the symbol of an unlimited number.
+    """
+    if maximum is None:
+        return state.translate("game.unlimited")
+    return str(maximum)
+
+
+def capacity_label(count: int, maximum: int | None) -> str:
+    """Formats a number of participants out of its maximum.
+
+    Args:
+        count (int): The current number of participants.
+        maximum (int | None): The maximum, or `None` when unlimited.
+
+    Returns:
+        str: The formatted value, for example `"3/5"`.
+    """
+    return format_capacity(count, maximum)
+
+
+def section(state: ApplicationState, title_key: str) -> ui.column:
+    """Opens a titled section of the main area.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+        title_key (str): The translation key of the title of the section.
+
+    Returns:
+        ui.column: The column holding the content of the section.
+    """
+    column = ui.column().classes("w-full gap-2")
+    with column:
+        ui.label(state.translate(title_key)).classes(
+            "text-lg font-medium text-gray-700"
+        )
+    return column
+
+
+def language_options(state: ApplicationState) -> dict[str, str]:
+    """Returns the languages offered by a plain drop-down list.
+
+    This is used where a picture cannot be displayed, and keeps the names
+    written in the language currently used by the interface.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+
+    Returns:
+        dict[str, str]: The name of each available language, indexed by code.
+    """
+    return {
+        code: state.translator.language_name(code)
+        for code in state.config.available_languages
+    }
