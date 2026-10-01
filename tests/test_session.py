@@ -1,14 +1,23 @@
 """Tests of the exchanges between the frontend and a multiplayer server.
 
-Every test of this module talks to a real `multiplayer.server.GameServer`
-started by the fixtures of `conftest.py`, so the frontend is checked against
-the actual implementation of the protocol.
+Almost every test of this module talks to a real
+`multiplayer.server.GameServer` started by the fixtures of `conftest.py`, so
+the frontend is checked against the actual implementation of the protocol.
+Only the failures of the transport, which a real server cannot be made to
+produce on demand, are reproduced by a scripted client.
 """
+
+import logging
+from typing import Any
 
 import pytest
 from conftest import ADMIN_PASSWORD, ADMIN_USERNAME, ServerHandle, unique_name
+from multiplayer.exceptions import MultiplayerError, PasswordError, PlayerNotFoundError
 
+from multiplayer_frontend import session as session_module
 from multiplayer_frontend.constants import (
+    DISRUPTIVE_REQUEST_TIMEOUT,
+    REQUEST_TIMEOUT,
     AccessLevel,
     GameAction,
     GameState,
@@ -844,6 +853,396 @@ def test_the_notification_queue_is_emptied_when_read(
     _wait_for_notifications(admin_session)
 
     assert admin_session.pop_notifications() == []
+
+
+def test_a_full_notification_queue_drops_the_new_messages(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Notifications that nobody reads cannot exhaust the memory."""
+    monkeypatch.setattr(session_module, "NOTIFICATION_QUEUE_SIZE", 2)
+    session = FrontendSession()
+
+    with caplog.at_level(logging.WARNING, logger=session_module.__name__):
+        for index in range(3):
+            session._collect_notification({"type": "GROUP_GAME_UPDATED", "index": index})
+
+    assert [message["index"] for message in session.pop_notifications()] == [0, 1]
+    assert "full" in caplog.text
+
+
+# ---------------------------------------------------------------------- #
+# Failures of the transport
+# ---------------------------------------------------------------------- #
+class ScriptedClient:
+    """Stand-in for `multiplayer.client.GameClient` following a script.
+
+    A real server cannot be made to drop a connection in the middle of a
+    request, or to raise every exception of the multiplayer library, so
+    these situations are reproduced by this object.
+
+    Attributes:
+        answers (dict[str, object]): The payload returned, or the exception
+            raised, for each command. A command missing from the script
+            answers an empty payload.
+        requests (list[tuple[str, float, dict[str, Any]]]): The command, the
+            timeout and the arguments of every request sent.
+        is_connected (bool): Whether the client is connected.
+        login_outcome (object): The user returned, or the exception raised,
+            by `login`.
+        disconnect_error (OSError | None): The exception raised by
+            `disconnect`, when any.
+    """
+
+    def __init__(self) -> None:
+        """Initializes a disconnected client without any script."""
+        self.answers: dict[str, object] = {}
+        self.requests: list[tuple[str, float, dict[str, Any]]] = []
+        self.is_connected: bool = False
+        self.login_outcome: object = None
+        self.disconnect_error: OSError | None = None
+
+    def connect(self) -> None:
+        """Opens the simulated connection."""
+        self.is_connected = True
+
+    def disconnect(self) -> None:
+        """Closes the simulated connection.
+
+        Raises:
+            OSError: When `disconnect_error` is set.
+        """
+        self.is_connected = False
+        if self.disconnect_error is not None:
+            raise self.disconnect_error
+
+    def on_notification(self, notification_type: str, handler: Any) -> None:
+        """Ignores the subscription to a notification.
+
+        Args:
+            notification_type (str): The type of the notification.
+            handler (Any): The handler of the notification.
+        """
+
+    def send_request(
+        self, command: str, timeout: float, **arguments: Any
+    ) -> dict[str, Any]:
+        """Answers a request according to the script.
+
+        Args:
+            command (str): The command of the request.
+            timeout (float): The maximum waiting time of the request.
+            **arguments: The payload of the request.
+
+        Returns:
+            dict[str, Any]: The scripted payload.
+
+        Raises:
+            Exception: The scripted exception, when there is one.
+        """
+        self.requests.append((command, timeout, arguments))
+        answer = self.answers.get(command, {})
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer  # type: ignore[return-value]
+
+    def login(self, username: str, password: str) -> Any:
+        """Authenticates according to the script.
+
+        Args:
+            username (str): The name of the account.
+            password (str): The password of the account.
+
+        Returns:
+            Any: The scripted user.
+
+        Raises:
+            Exception: The scripted exception, when there is one.
+        """
+        if isinstance(self.login_outcome, BaseException):
+            raise self.login_outcome
+        return self.login_outcome
+
+
+@pytest.fixture
+def scripted() -> ScriptedClient:
+    """Provides a scripted protocol client.
+
+    Returns:
+        ScriptedClient: The client, not connected yet.
+    """
+    return ScriptedClient()
+
+
+@pytest.fixture
+def scripted_session(scripted: ScriptedClient) -> FrontendSession:
+    """Provides a session connected through the scripted client.
+
+    Args:
+        scripted (ScriptedClient): The client used by the session.
+
+    Returns:
+        FrontendSession: The session, at the `BASE` access level.
+    """
+    created = FrontendSession(client_factory=lambda **_: scripted)
+    created.connect("192.168.1.20", 65432, name="Scripted server")
+    return created
+
+
+def test_the_client_is_built_with_the_address_of_the_server() -> None:
+    """The protocol client receives the address and the security option."""
+    built: list[dict[str, Any]] = []
+
+    def factory(**arguments: Any) -> ScriptedClient:
+        """Builds a scripted client and remembers its arguments.
+
+        Args:
+            **arguments: The arguments given by the session.
+
+        Returns:
+            ScriptedClient: The built client.
+        """
+        built.append(arguments)
+        return ScriptedClient()
+
+    session = FrontendSession(client_factory=factory)
+    session.connect("192.168.1.20", 65432, use_tls=True, name="Secure")
+
+    assert built == [{"host": "192.168.1.20", "port": 65432, "use_tls": True}]
+    assert session.use_tls is True
+    assert session.server_name == "Secure"
+
+
+def test_a_lost_connection_is_reported_with_its_code(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """A request that cannot be sent is tagged as a lost connection."""
+    scripted.answers["GROUP_LIST"] = ConnectionResetError("Reset by peer.")
+
+    with pytest.raises(ServerCommunicationError) as raised:
+        scripted_session.list_groups()
+
+    assert raised.value.error_code == "CONNECTION_LOST"
+    assert "192.168.1.20:65432" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (PasswordError("Wrong password."), "INVALID_CREDENTIALS"),
+        (PlayerNotFoundError("player-1"), "PLAYER_NOT_FOUND"),
+        (MultiplayerError("Refused."), None),
+    ],
+)
+def test_the_errors_of_the_library_keep_their_meaning(
+    scripted_session: FrontendSession,
+    scripted: ScriptedClient,
+    error: Exception,
+    code: str | None,
+) -> None:
+    """Each exception of the multiplayer library maps to an error code.
+
+    Args:
+        scripted_session (FrontendSession): The session under test.
+        scripted (ScriptedClient): The client used by the session.
+        error (Exception): The exception raised by the library.
+        code (str | None): The expected error code.
+    """
+    scripted.answers["GAME_LIST"] = error
+
+    with pytest.raises(ServerCommunicationError) as raised:
+        scripted_session.list_games()
+
+    assert raised.value.error_code == code
+    assert raised.value.__cause__ is error
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (PasswordError("Wrong password."), "INVALID_CREDENTIALS"),
+        (PlayerNotFoundError("someone"), "USER_NOT_FOUND"),
+        (MultiplayerError("Refused."), None),
+        (OSError("Network unreachable."), None),
+    ],
+)
+def test_the_errors_of_the_authentication_keep_their_meaning(
+    scripted_session: FrontendSession,
+    scripted: ScriptedClient,
+    error: Exception,
+    code: str | None,
+) -> None:
+    """Each failure of the authentication maps to an error code.
+
+    Args:
+        scripted_session (FrontendSession): The session under test.
+        scripted (ScriptedClient): The client used by the session.
+        error (Exception): The exception raised by the library.
+        code (str | None): The expected error code.
+    """
+    scripted.login_outcome = error
+
+    with pytest.raises(ServerCommunicationError) as raised:
+        scripted_session.login("someone", "secret")
+
+    assert raised.value.error_code == code
+    assert scripted_session.access_level is AccessLevel.BASE
+
+
+def test_a_connection_that_cannot_be_closed_is_forgotten_anyway(
+    scripted_session: FrontendSession,
+    scripted: ScriptedClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failure while closing the connection does not raise."""
+    scripted.disconnect_error = OSError("Already closed.")
+
+    with caplog.at_level(logging.WARNING, logger=session_module.__name__):
+        scripted_session.disconnect()
+
+    assert scripted_session.is_connected is False
+    assert "Already closed." in caplog.text
+
+
+def test_the_access_level_granted_by_the_server_password_is_kept(
+    scripted: ScriptedClient,
+) -> None:
+    """The level returned by the server password check is not lowered."""
+    scripted.answers["SERVER_AUTH"] = {"access_level": "PLAYER"}
+    session = FrontendSession(client_factory=lambda **_: scripted)
+
+    session.connect("192.168.1.20", 65432, password="secret")
+
+    assert session.access_level is AccessLevel.PLAYER
+    assert scripted.requests[0] == ("SERVER_AUTH", REQUEST_TIMEOUT, {"password": "secret"})
+
+
+def test_malformed_listings_are_read_as_empty(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """A listing without its list returns nothing instead of failing."""
+    scripted.answers.update(
+        {
+            "USER_LIST": {"users": None},
+            "USER_LIST_ALL": {"users": "admin"},
+            "PLAYER_LIST_ALL": {},
+            "GROUP_LIST": {"groups": {"id": "group-1"}},
+            "GAME_LIST": {"games": ["not a game"]},
+        }
+    )
+
+    assert scripted_session.list_users() == []
+    assert scripted_session.list_all_users() == []
+    assert scripted_session.list_all_players() == []
+    assert scripted_session.list_groups() == []
+    assert scripted_session.list_games() == []
+
+
+def test_a_server_status_without_information_keeps_the_known_name(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """An empty status leaves the name received on connection in place."""
+    scripted.answers["SERVER_INFO_GET"] = {"info": None}
+    scripted.answers["SERVER_CONFIG_GET"] = {"config": []}
+
+    info = scripted_session.server_info()
+    config = scripted_session.get_server_config()
+
+    assert info.name == ""
+    assert scripted_session.server_name == "Scripted server"
+    assert config.user_registration_enabled is True
+
+
+def test_a_player_creation_without_identifier_returns_nothing(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """A creation answer without a player identifier creates no player."""
+    scripted.answers["PLAYER_CREATE"] = {"player_id": None}
+
+    assert scripted_session.create_player("guest") == ""
+    assert scripted_session.player_id is None
+
+
+def test_a_guest_name_is_generated_to_join_a_game(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """An unauthenticated frontend joins under a name built from its session."""
+    scripted.answers["PLAYER_CREATE"] = {"player_id": "player-1"}
+
+    scripted_session.join_game("game-1", ParticipationRole.OBSERVER)
+
+    commands = {command: arguments for command, _, arguments in scripted.requests}
+    assert commands["PLAYER_CREATE"]["name"] == f"guest-{scripted_session.ID[:8]}"
+    assert commands["GAME_JOIN"] == {
+        "game_id": "game-1",
+        "player_id": "player-1",
+        "role": "OBSERVER",
+    }
+
+
+def test_a_disruptive_setting_waits_briefly_for_its_answer(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """Renaming the server uses the short timeout, other settings do not."""
+    scripted.answers["SERVER_CONFIG_SET"] = {"updated_fields": ["name", 42]}
+
+    assert scripted_session.set_server_config(name="Renamed") == ("name",)
+    scripted_session.set_server_config(orphan_games_allowed=False)
+
+    timeouts = [
+        timeout for command, timeout, _ in scripted.requests
+        if command == "SERVER_CONFIG_SET"
+    ]
+    assert timeouts == [DISRUPTIVE_REQUEST_TIMEOUT, REQUEST_TIMEOUT]
+
+
+def test_an_answer_without_the_applied_fields_lists_the_sent_ones(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """When the server does not list the applied fields, all are assumed."""
+    scripted.answers["SERVER_CONFIG_SET"] = {}
+
+    applied = scripted_session.set_server_config(
+        orphan_games_allowed=False, user_registration_enabled=True
+    )
+
+    assert set(applied) == {"orphan_games_allowed", "user_registration_enabled"}
+
+
+def test_a_lost_connection_after_a_disruptive_setting_is_a_success(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """The server drops every client once its password changed."""
+    scripted.answers["SERVER_CONFIG_SET"] = TimeoutError("No answer.")
+
+    applied = scripted_session.set_server_config(server_password="new-secret")
+
+    assert applied == ("server_password",)
+    assert scripted_session.is_connected is False
+
+
+def test_a_lost_connection_after_a_normal_setting_is_a_failure(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """Only the disruptive settings explain a lost connection."""
+    scripted.answers["SERVER_CONFIG_SET"] = TimeoutError("No answer.")
+
+    with pytest.raises(ServerCommunicationError) as raised:
+        scripted_session.set_server_config(orphan_games_allowed=False)
+
+    assert raised.value.error_code == "CONNECTION_LOST"
+
+
+def test_renaming_a_real_server_disconnects_the_frontend(
+    admin_session: FrontendSession, running_server: ServerHandle
+) -> None:
+    """A real server applies its new name and drops the frontend."""
+    applied = admin_session.set_server_config(name="Renamed server")
+
+    assert applied == ("name",)
+    assert admin_session.is_connected is False
+    admin_session.connect(running_server.host, running_server.port)
+    admin_session.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    assert admin_session.server_info().name == "Renamed server"
 
 
 def _wait_for_notifications(

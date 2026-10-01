@@ -227,12 +227,16 @@ async def ask_password(state: ApplicationState, title: str) -> str | None:
 def message_dialog(state: ApplicationState, title: str, body: str) -> None:
     """Opens a window displaying a message.
 
+    The window is attached to the layout of the page rather than to the area
+    that opened it, because that area is usually redrawn right afterwards,
+    which would delete the window together with the rest of its content.
+
     Args:
         state (ApplicationState): The state providing the localised texts.
         title (str): The title of the window.
         body (str): The message displayed in the window.
     """
-    with ui.dialog() as dialog, ui.card():
+    with ui.context.client.layout, ui.dialog() as dialog, ui.card():
         ui.label(title).classes("text-lg font-medium")
         ui.label(body).classes("text-base")
         with ui.row().classes("justify-end w-full"):

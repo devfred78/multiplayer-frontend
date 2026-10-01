@@ -745,6 +745,10 @@ class HomeArea:
             action (GameActionKind): The chosen action.
         """
         state = self.__state
+        # The area holding the clicked button may be redrawn by a server
+        # notification while the request is in flight, so the page layout is
+        # captured now to open the game window once the game is joined.
+        layout = ui.context.client.layout
         if action is GameActionKind.MANAGE:
             self._open_game_management(game)
             return
@@ -780,11 +784,12 @@ class HomeArea:
                 if role is ParticipationRole.PLAYER
                 else "game.simulated_spectator_title"
             )
-            message_dialog(
-                state,
-                state.translate(title_key),
-                state.translate("game.simulated_body", name=game.name),
-            )
+            with layout:
+                message_dialog(
+                    state,
+                    state.translate(title_key),
+                    state.translate("game.simulated_body", name=game.name),
+                )
         self.__on_change()
 
     def _open_game_management(self, game: GameSummary) -> None:
@@ -900,14 +905,22 @@ class HomeArea:
     # Creation forms
     # ------------------------------------------------------------------ #
     def _toggle_new_game(self) -> None:
-        """Shows or hides the area used to create a game."""
+        """Shows or hides the area used to create a game.
+
+        Only this area is redrawn: redrawing the whole window would rebuild
+        it from scratch and forget that the creation area is shown.
+        """
         self.__show_new_game = not self.__show_new_game
-        self.__on_change()
+        self.render()
 
     def _toggle_new_group(self) -> None:
-        """Shows or hides the area used to create a group."""
+        """Shows or hides the area used to create a group.
+
+        Only this area is redrawn: redrawing the whole window would rebuild
+        it from scratch and forget that the creation area is shown.
+        """
         self.__show_new_group = not self.__show_new_group
-        self.__on_change()
+        self.render()
 
     def _render_new_game_form(self) -> None:
         """Draws the area holding the options of a new game."""

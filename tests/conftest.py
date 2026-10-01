@@ -1,4 +1,4 @@
-"""Fixtures shared by the tests of multiplayer-frontend.
+﻿"""Fixtures shared by the tests of multiplayer-frontend.
 
 The tests that exchange messages with a multiplayer server talk to a real
 `multiplayer.server.GameServer`, started on a free TCP port in a background
@@ -9,12 +9,18 @@ frontend against the actual protocol implementation.
 import asyncio
 import socket
 import threading
+import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from multiplayer.server import GameServer
+from nicegui import ElementFilter, ui
+from nicegui.testing.user import User
+from nicegui.testing.user_interaction import UserInteraction
+from nicegui.testing.user_simulation import user_simulation
 
 from multiplayer_frontend.assets import AssetLibrary
 from multiplayer_frontend.config import FrontendConfig
@@ -22,6 +28,7 @@ from multiplayer_frontend.constants import languages_directory
 from multiplayer_frontend.i18n import Translator
 from multiplayer_frontend.session import FrontendSession
 from multiplayer_frontend.state import ApplicationState
+from multiplayer_frontend.ui import PageView
 
 # Credentials of the account every multiplayer server bootstraps.
 ADMIN_USERNAME = "admin"
@@ -260,3 +267,325 @@ def state_factory(
         )
 
     return build
+
+
+# ---------------------------------------------------------------------- #
+# User interface
+# ---------------------------------------------------------------------- #
+@pytest.fixture
+def ui_state(
+    state_factory: Callable[[FrontendSession | None], ApplicationState],
+) -> Iterator[ApplicationState]:
+    """Provides the state displayed by a simulated browser.
+
+    The state is built disconnected: a test connects it, or authenticates a
+    user, before opening the page, so that the page shows that situation.
+
+    Args:
+        state_factory (Callable[[FrontendSession | None], ApplicationState]):
+            The builder of application states.
+
+    Yields:
+        ApplicationState: The state, disconnected when the test ends.
+    """
+    built = state_factory(None)
+    try:
+        yield built
+    finally:
+        built.disconnect()
+
+
+@pytest.fixture
+async def ui_user(ui_state: ApplicationState) -> AsyncIterator[User]:
+    """Provides a simulated browser showing the window of the frontend.
+
+    The page is not opened yet: the test calls `await ui_user.open("/")` once
+    the state is prepared.
+
+    Args:
+        ui_state (ApplicationState): The state displayed by the window.
+
+    Yields:
+        User: The simulated user, driving the NiceGUI page without a browser.
+    """
+    async with user_simulation(root=lambda: PageView(ui_state)) as simulated:
+        yield simulated
+
+
+def _visible(user: User, kind: type[ui.element] = ui.element) -> list[Any]:
+    """Returns the elements of a kind the user can currently see.
+
+    The elements of a hidden area are left out, and so are the elements of a
+    closed window: NiceGUI keeps a closed dialog in the page, only hidden.
+
+    Args:
+        user (User): The simulated user.
+        kind (type[ui.element]): The kind of the elements. Defaults to every
+            kind of element.
+
+    Returns:
+        list[Any]: The visible elements, possibly empty.
+    """
+    with user:
+        return [
+            element
+            for element in ElementFilter(kind=kind, only_visible=True, local_scope=False)
+            if not any(
+                isinstance(ancestor, ui.dialog) and not ancestor.value
+                for ancestor in (element, *element.ancestors())
+            )
+        ]
+
+
+def _buttons(user: User, label: str) -> list[Any]:
+    """Returns the visible buttons whose text is exactly a label.
+
+    Args:
+        user (User): The simulated user.
+        label (str): The text of the buttons.
+
+    Returns:
+        list[Any]: The matching buttons, possibly empty.
+    """
+    return [element for element in _visible(user, ui.button) if element.text == label]
+
+
+def _fields(user: User, label: str) -> list[Any]:
+    """Returns the visible input fields whose label is exactly a text.
+
+    Args:
+        user (User): The simulated user.
+        label (str): The label of the fields.
+
+    Returns:
+        list[Any]: The matching fields, possibly empty.
+    """
+    return [
+        element
+        for element in _visible(user)
+        if element.props.get("label") == label and hasattr(element, "value")
+    ]
+
+
+def _click_target(element: Any) -> Any:
+    """Returns the closest element handling the clicks made on an element.
+
+    Args:
+        element (Any): The element clicked by the user.
+
+    Returns:
+        Any: The element itself or its closest ancestor listening to the
+        `click` event, or `None` when no ancestor listens to it.
+    """
+    while element is not None:
+        if any(
+            listener.type == "click"
+            for listener in element._event_listeners.values()
+        ):
+            return element
+        slot = element.parent_slot
+        element = slot.parent if slot is not None else None
+    return None
+
+
+def _areas(user: User, text: str) -> list[Any]:
+    """Returns the visible clickable areas holding a text.
+
+    Args:
+        user (User): The simulated user.
+        text (str): The text written inside the areas.
+
+    Returns:
+        list[Any]: The matching areas, possibly empty.
+    """
+    return [
+        target
+        for element in _visible(user, ui.label)
+        if element.text == text and (target := _click_target(element)) is not None
+    ]
+
+
+async def _newest(
+    find: Callable[[], list[Any]], description: str, timeout: float = 10.0
+) -> Any:
+    """Waits until an element is displayed and returns the newest one.
+
+    The interface reacts to a click from an asynchronous handler, so the
+    element a test looks for may only appear a few loop iterations later.
+    When several elements match, the newest one is the one on top of the
+    window, for example inside the dialog that just opened.
+
+    Args:
+        find (Callable[[], list[Any]]): The callable listing the matches.
+        description (str): The description of the element, used in the
+            failure message.
+        timeout (float): The maximum waiting time, in seconds. Defaults to
+            ten seconds.
+
+    Returns:
+        Any: The match with the highest identifier.
+    """
+    deadline = time.monotonic() + timeout
+    while not (found := find()):
+        assert time.monotonic() < deadline, f"No {description} is displayed."
+        await asyncio.sleep(0.02)
+    return max(found, key=lambda element: element.id)
+
+
+async def press(user: User, label: str) -> None:
+    """Clicks the button whose text is exactly a label.
+
+    Args:
+        user (User): The simulated user.
+        label (str): The text of the button.
+    """
+    target = await _newest(lambda: _buttons(user, label), f"button '{label}'")
+    UserInteraction(user, {target}, None).click()
+
+
+async def click_on(user: User, text: str) -> None:
+    """Clicks the clickable area holding a text.
+
+    This targets the squares of the groups and of the games, the rows of the
+    discovered servers and the rows of the language list.
+
+    Args:
+        user (User): The simulated user.
+        text (str): The text written inside the area.
+    """
+    target = await _newest(lambda: _areas(user, text), f"area showing '{text}'")
+    UserInteraction(user, {target}, None).click()
+
+
+async def click_image(user: User, source: str) -> None:
+    """Clicks the picture displaying an image.
+
+    Args:
+        user (User): The simulated user.
+        source (str): The URL of the image.
+    """
+    target = await _newest(
+        lambda: [
+            element
+            for element in _visible(user, ui.image)
+            if element.source == source
+        ],
+        f"picture of '{source}'",
+    )
+    UserInteraction(user, {target}, None).click()
+
+
+async def tick(user: User, text: str) -> None:
+    """Clicks the checkbox whose text is exactly a label.
+
+    Args:
+        user (User): The simulated user.
+        text (str): The text of the checkbox.
+    """
+    target = await _newest(
+        lambda: [
+            element
+            for element in _visible(user, ui.checkbox)
+            if element.text == text
+        ],
+        f"checkbox '{text}'",
+    )
+    UserInteraction(user, {target}, None).click()
+
+
+async def fill(user: User, label: str, value: object) -> None:
+    """Replaces the value of the input field whose label is a text.
+
+    Args:
+        user (User): The simulated user.
+        label (str): The label of the field.
+        value (object): The new value of the field.
+    """
+    target = await _newest(lambda: _fields(user, label), f"field '{label}'")
+    with user:
+        target.value = value
+
+
+async def value_of(user: User, label: str) -> object:
+    """Returns the value of the input field whose label is a text.
+
+    Args:
+        user (User): The simulated user.
+        label (str): The label of the field.
+
+    Returns:
+        object: The current value of the field.
+    """
+    target = await _newest(lambda: _fields(user, label), f"field '{label}'")
+    return target.value
+
+
+async def wait_for_button(user: User, label: str) -> None:
+    """Waits until a button whose text is exactly a label is displayed.
+
+    This is how a test knows that a window opened by an asynchronous handler
+    is on screen, before filling its fields.
+
+    Args:
+        user (User): The simulated user.
+        label (str): The text of the button.
+    """
+    await _newest(lambda: _buttons(user, label), f"button '{label}'")
+
+
+def shows_button(user: User, label: str) -> bool:
+    """Whether a button whose text is exactly a label is displayed.
+
+    Args:
+        user (User): The simulated user.
+        label (str): The text of the button.
+
+    Returns:
+        bool: `True` when such a button is visible.
+    """
+    return bool(_buttons(user, label))
+
+
+async def eventually(condition: Callable[[], bool], timeout: float = 10.0) -> None:
+    """Waits until a condition holds, letting the event loop run meanwhile.
+
+    The interface delegates every request to a worker thread, so the effect
+    of a click is only visible after a few iterations of the event loop.
+
+    Args:
+        condition (Callable[[], bool]): The condition to wait for.
+        timeout (float): The maximum waiting time, in seconds. Defaults to
+            ten seconds.
+    """
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "The expected condition never held."
+        await asyncio.sleep(0.02)
+
+
+async def notified(user: User, message: str, timeout: float = 10.0) -> None:
+    """Waits until the user received a notification containing a text.
+
+    Args:
+        user (User): The simulated user.
+        message (str): The text expected in a notification.
+        timeout (float): The maximum waiting time, in seconds. Defaults to
+            ten seconds.
+    """
+    await eventually(lambda: user.notify.contains(message), timeout)
+
+
+def failure(state: ApplicationState, key: str) -> str:
+    """Returns the fixed beginning of a failure message.
+
+    Every failure message ends with the reason given by the server, so only
+    the text written before that reason can be predicted.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+        key (str): The translation key of the failure message.
+
+    Returns:
+        str: The beginning of the message.
+    """
+    return state.translate(key, reason="").strip()

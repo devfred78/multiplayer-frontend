@@ -1,0 +1,778 @@
+"""Tests of the main area in "Home" mode.
+
+Every test drives the real NiceGUI page through a simulated browser, while
+the frontend talks to a real `multiplayer.server.GameServer`. Only the
+search for servers on the local network is replaced, because multicast
+traffic cannot be relied upon on a test machine.
+"""
+
+import pytest
+from conftest import (
+    ADMIN_PASSWORD,
+    ADMIN_USERNAME,
+    ServerHandle,
+    click_image,
+    click_on,
+    eventually,
+    failure,
+    fill,
+    notified,
+    press,
+    shows_button,
+    unique_name,
+    value_of,
+    wait_for_button,
+)
+from nicegui import ui
+from nicegui.testing.user import User
+
+from multiplayer_frontend.constants import GameState, ParticipationRole
+from multiplayer_frontend.models import DiscoveredServer
+from multiplayer_frontend.session import FrontendSession
+from multiplayer_frontend.state import ApplicationState
+
+
+def _game_state(state: ApplicationState, game_id: str) -> GameState | None:
+    """Returns the state of a game, as last read from the server.
+
+    Args:
+        state (ApplicationState): The state of the application.
+        game_id (str): The identifier of the game.
+
+    Returns:
+        GameState | None: The state of the game, or `None` when unknown.
+    """
+    game = state.game(game_id)
+    return game.state if game is not None else None
+
+
+# ---------------------------------------------------------------------- #
+# Connection form
+# ---------------------------------------------------------------------- #
+async def test_the_connection_form_is_shown_while_disconnected(
+    ui_user: User, ui_state: ApplicationState
+) -> None:
+    """A disconnected frontend shows the connection form and its search."""
+    await ui_user.open("/")
+
+    await ui_user.should_see(ui_state.translate("connect.title"))
+    await ui_user.should_see(ui_state.translate("connect.search"))
+    await ui_user.should_not_see(ui_state.translate("home.new_game"))
+
+
+async def test_the_connection_form_recalls_the_last_server(
+    ui_user: User, ui_state: ApplicationState
+) -> None:
+    """The address of the last server pre-fills the connection form."""
+    ui_state.config.remember_server("192.168.1.20", 4242, use_tls=True)
+    await ui_user.open("/")
+
+    address = await value_of(ui_user, ui_state.translate("connect.server_address"))
+    port = await value_of(ui_user, ui_state.translate("connect.server_port"))
+    assert address == "192.168.1.20"
+    assert port == 4242
+
+
+async def test_the_connection_form_connects_to_a_server(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Connecting from the form shows the home of the server."""
+    await ui_user.open("/")
+
+    await fill(ui_user, ui_state.translate("connect.server_address"), running_server.host)
+    await fill(ui_user, ui_state.translate("connect.server_port"), running_server.port)
+    await press(ui_user, ui_state.translate("connect.connect"))
+
+    await notified(ui_user, ui_state.translate("connect.connected"))
+    assert ui_state.is_connected
+    assert ui_state.config.server["port"] == running_server.port
+    await ui_user.should_see(ui_state.translate("home.server_groups"))
+    await ui_user.should_see(
+        ui_state.translate(
+            "home.access_level", level=ui_state.translate("access_level.base")
+        )
+    )
+
+
+async def test_the_connection_form_needs_an_address(
+    ui_user: User, ui_state: ApplicationState
+) -> None:
+    """An empty address is reported without any connection attempt."""
+    await ui_user.open("/")
+
+    await fill(ui_user, ui_state.translate("connect.server_address"), "")
+    await press(ui_user, ui_state.translate("connect.connect"))
+
+    await notified(ui_user, ui_state.translate("connect.address_required"))
+    assert not ui_state.is_connected
+
+
+async def test_an_unreachable_server_is_reported(
+    ui_user: User, ui_state: ApplicationState
+) -> None:
+    """A server that does not answer is reported by the connection form."""
+    await ui_user.open("/")
+
+    await fill(ui_user, ui_state.translate("connect.server_address"), "127.0.0.1")
+    await fill(ui_user, ui_state.translate("connect.server_port"), 1)
+    await press(ui_user, ui_state.translate("connect.connect"))
+
+    await notified(ui_user, failure(ui_state, "connect.failed"))
+    assert not ui_state.is_connected
+    await ui_user.should_see(ui_state.translate("connect.title"))
+
+
+async def test_a_search_without_answer_is_reported(
+    ui_user: User, ui_state: ApplicationState, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A search finding no server tells the user so."""
+    monkeypatch.setattr(ui_state, "discover", list)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("connect.search"))
+
+    await notified(ui_user, ui_state.translate("connect.no_server_found"))
+
+
+async def test_a_discovered_server_is_listed_and_joined(
+    ui_user: User,
+    ui_state: ApplicationState,
+    running_server: ServerHandle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Clicking a server found on the network connects the frontend to it."""
+    found = DiscoveredServer(
+        name="Discovered server", host=running_server.host, port=running_server.port
+    )
+    monkeypatch.setattr(ui_state, "discover", lambda: [found])
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("connect.search"))
+    await ui_user.should_see(ui_state.translate("connect.servers_found"))
+    await click_on(ui_user, "Discovered server")
+
+    await notified(ui_user, ui_state.translate("connect.connected"))
+    assert ui_state.session.server_name == "Discovered server"
+
+
+async def test_a_discovered_server_asks_for_its_password(
+    ui_user: User,
+    ui_state: ApplicationState,
+    password_server: ServerHandle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A protected server found on the network asks for its password."""
+    found = DiscoveredServer(
+        name="Protected server",
+        host=password_server.host,
+        port=password_server.port,
+        password_required=True,
+    )
+    monkeypatch.setattr(ui_state, "discover", lambda: [found])
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("connect.search"))
+    await ui_user.should_see(ui_state.translate("connect.servers_found"))
+    await click_on(ui_user, "Protected server")
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await fill(ui_user, ui_state.translate("connection.password"), "server-secret")
+    await press(ui_user, ui_state.translate("common.ok"))
+
+    await notified(ui_user, ui_state.translate("connect.connected"))
+    assert ui_state.session.server_password == "server-secret"
+
+
+async def test_cancelling_the_server_password_keeps_the_frontend_disconnected(
+    ui_user: User,
+    ui_state: ApplicationState,
+    password_server: ServerHandle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cancelling the password window does not connect the frontend."""
+    found = DiscoveredServer(
+        name="Protected server",
+        host=password_server.host,
+        port=password_server.port,
+        password_required=True,
+    )
+    monkeypatch.setattr(ui_state, "discover", lambda: [found])
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("connect.search"))
+    await ui_user.should_see(ui_state.translate("connect.servers_found"))
+    await click_on(ui_user, "Protected server")
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await press(ui_user, ui_state.translate("common.cancel"))
+
+    await ui_user.should_see(ui_state.translate("connect.servers_found"))
+    assert not ui_state.is_connected
+
+
+# ---------------------------------------------------------------------- #
+# Sections of a connected frontend
+# ---------------------------------------------------------------------- #
+async def test_a_basic_connection_shows_the_public_sections(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A basic connection sees the groups and the orphan games only."""
+    ui_state.connect(running_server.host, running_server.port)
+    await ui_user.open("/")
+
+    await ui_user.should_see(ui_state.translate("home.new_game"))
+    await ui_user.should_see(ui_state.translate("home.server_groups"))
+    await ui_user.should_see(ui_state.translate("home.orphan_games"))
+    await ui_user.should_not_see(ui_state.translate("home.new_group"))
+    await ui_user.should_not_see(ui_state.translate("home.my_games"))
+    await ui_user.should_not_see(ui_state.translate("home.participating_games"))
+
+
+async def test_an_administrator_sees_every_section(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A server administrator may also create groups and sees their games."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+
+    await ui_user.should_see(ui_state.translate("home.new_group"))
+    await ui_user.should_see(ui_state.translate("home.my_games"))
+    await ui_user.should_see(ui_state.translate("home.participating_games"))
+
+
+async def test_a_group_administrator_sees_the_groups_assigned_to_them(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The groups of a group administrator are shown in their own section."""
+    username = unique_name("manager")
+    group_name = unique_name("group")
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    ui_state.create_account(username, "secret")
+    group_id = ui_state.create_group(group_name)
+    ui_state.assign_group_administrators(group_id, [username])
+    ui_state.logout()
+    ui_state.login(username, "secret")
+    await ui_user.open("/")
+
+    await ui_user.should_see(ui_state.translate("home.administered_groups"))
+    await ui_user.should_see(group_name)
+
+
+async def test_the_refresh_button_reloads_the_server_data(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A game created by another client appears after a refresh."""
+    ui_state.connect(running_server.host, running_server.port)
+    await ui_user.open("/")
+    name = unique_name("game")
+    other = FrontendSession()
+    other.connect(running_server.host, running_server.port)
+    try:
+        other.create_game(name)
+    finally:
+        other.disconnect()
+
+    await press(ui_user, ui_state.translate("common.refresh"))
+
+    await ui_user.should_see(name, retries=50)
+
+
+# ---------------------------------------------------------------------- #
+# Creation forms
+# ---------------------------------------------------------------------- #
+async def test_a_game_is_created_from_the_new_game_area(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The new game area creates a game shown with its square."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+    name = unique_name("game")
+
+    await press(ui_user, ui_state.translate("home.new_game"))
+    await ui_user.should_see(ui_state.translate("new_game.title"))
+    await fill(ui_user, ui_state.translate("new_game.group"), "")
+    await fill(ui_user, ui_state.translate("new_game.name"), name)
+    await fill(ui_user, ui_state.translate("new_game.max_players"), 2)
+    await press(ui_user, ui_state.translate("common.create"))
+
+    await notified(ui_user, ui_state.translate("new_game.created", name=name))
+    await eventually(lambda: any(game.name == name for game in ui_state.games))
+    created = next(game for game in ui_state.games if game.name == name)
+    assert created.max_players == 2
+    assert created.game_id in ui_state.created_game_ids()
+    await ui_user.should_see(name)
+    await ui_user.should_not_see(ui_state.translate("new_game.title"))
+
+
+async def test_a_new_game_needs_a_name(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A game without a name is reported without any request."""
+    ui_state.connect(running_server.host, running_server.port)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("home.new_game"))
+    await press(ui_user, ui_state.translate("common.create"))
+
+    await notified(ui_user, ui_state.translate("new_game.name_required"))
+    assert ui_state.games == []
+
+
+async def test_a_refused_game_creation_is_reported(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A game refused by the server is reported by the new game area."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("home.new_game"))
+    await fill(ui_user, ui_state.translate("new_game.group"), "")
+    await fill(ui_user, ui_state.translate("new_game.name"), unique_name("game"))
+    await fill(ui_user, ui_state.translate("new_game.max_players"), -1)
+    await press(ui_user, ui_state.translate("common.create"))
+
+    await notified(ui_user, failure(ui_state, "new_game.failed"))
+
+
+async def test_a_game_of_a_protected_group_asks_for_its_password(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Creating a game in a protected group asks for the group password."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    group_id = ui_state.create_group(group_name, password="secret")
+    await ui_user.open("/")
+    name = unique_name("game")
+
+    await press(ui_user, ui_state.translate("home.new_game"))
+    await fill(ui_user, ui_state.translate("new_game.group"), group_id)
+    await fill(ui_user, ui_state.translate("new_game.name"), name)
+    await press(ui_user, ui_state.translate("common.create"))
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await fill(ui_user, ui_state.translate("connection.password"), "secret")
+    await press(ui_user, ui_state.translate("common.ok"))
+
+    await notified(ui_user, ui_state.translate("new_game.created", name=name))
+    assert len(ui_state.session.list_games(group_id)) == 1
+
+
+async def test_a_group_is_created_from_the_new_group_area(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The new group area creates a group shown with its square."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+    name = unique_name("group")
+
+    await press(ui_user, ui_state.translate("home.new_group"))
+    await ui_user.should_see(ui_state.translate("new_group.title"))
+    await fill(ui_user, ui_state.translate("new_group.name"), name)
+    await press(ui_user, ui_state.translate("common.create"))
+
+    await notified(ui_user, ui_state.translate("new_group.created", name=name))
+    await eventually(lambda: any(group.name == name for group in ui_state.groups))
+    await ui_user.should_see(name)
+
+
+async def test_a_new_group_needs_a_name(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A group without a name is reported without any request."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("home.new_group"))
+    await press(ui_user, ui_state.translate("common.create"))
+
+    await notified(ui_user, ui_state.translate("new_group.name_required"))
+
+
+async def test_the_new_game_area_can_be_closed(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Pressing the new game button again hides its area."""
+    ui_state.connect(running_server.host, running_server.port)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("home.new_game"))
+    await ui_user.should_see(ui_state.translate("new_game.title"))
+    await press(ui_user, ui_state.translate("home.new_game"))
+
+    await ui_user.should_not_see(ui_state.translate("new_game.title"))
+
+
+# ---------------------------------------------------------------------- #
+# Groups
+# ---------------------------------------------------------------------- #
+async def test_clicking_a_group_opens_its_games(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A public group opens the area holding its games, and closes it."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    game_name = unique_name("game")
+    group_id = ui_state.create_group(group_name)
+    ui_state.create_game(game_name, group_id=group_id)
+    ui_state.logout()
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+
+    await ui_user.should_see(ui_state.translate("group.opened", name=group_name))
+    await ui_user.should_see(game_name)
+    await click_on(ui_user, group_name)
+    await ui_user.should_not_see(
+        ui_state.translate("group.opened", name=group_name)
+    )
+
+
+async def test_a_protected_group_asks_for_its_password(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A wrong group password is reported and the right one opens it."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    ui_state.create_group(group_name, password="secret")
+    ui_state.logout()
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await fill(ui_user, ui_state.translate("connection.password"), "wrong")
+    await press(ui_user, ui_state.translate("common.ok"))
+    await notified(ui_user, ui_state.translate("group.wrong_password", reason=""))
+
+    await click_on(ui_user, group_name)
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await fill(ui_user, ui_state.translate("connection.password"), "secret")
+    await press(ui_user, ui_state.translate("common.ok"))
+    await ui_user.should_see(
+        ui_state.translate("group.opened", name=group_name), retries=50
+    )
+
+
+async def test_an_administrator_chooses_between_managing_and_joining(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A group administered by the user offers to join it."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    ui_state.create_group(group_name)
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await ui_user.should_see(ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.join"))
+
+    await ui_user.should_see(
+        ui_state.translate("group.opened", name=group_name), retries=50
+    )
+
+
+async def test_the_management_window_protects_a_group_and_bans_a_user(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The management window sets a password and records a ban."""
+    username = unique_name("player")
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    ui_state.create_account(username, "secret")
+    group_name = unique_name("group")
+    group_id = ui_state.create_group(group_name)
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await press(ui_user, ui_state.translate("group.manage"))
+    await ui_user.should_see(
+        ui_state.translate("group.manage_title", name=group_name)
+    )
+    await fill(ui_user, ui_state.translate("group.password"), "secret")
+    await fill(ui_user, ui_state.translate("group.ban_user"), username)
+    await press(ui_user, ui_state.translate("common.save"))
+
+    await notified(ui_user, ui_state.translate("group.password_updated"))
+    await notified(ui_user, ui_state.translate("group.banned", username=username))
+    assert username in ui_state.config.banned_users(group_id)
+    await eventually(
+        lambda: (group := ui_state.group(group_id)) is not None
+        and group.requires_password
+    )
+
+
+async def test_the_management_window_lifts_a_ban_and_removes_a_password(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A banned user can be allowed again and a password removed."""
+    username = unique_name("player")
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    group_id = ui_state.create_group(group_name, password="secret")
+    ui_state.config.ban_user(group_id, username)
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await press(ui_user, ui_state.translate("group.manage"))
+    await fill(ui_user, ui_state.translate("group.unban_user"), username)
+    await press(ui_user, ui_state.translate("common.save"))
+    await notified(ui_user, ui_state.translate("group.unbanned", username=username))
+    assert username not in ui_state.config.banned_users(group_id)
+
+    await click_on(ui_user, group_name)
+    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.remove_password"))
+    await notified(ui_user, ui_state.translate("group.password_updated"))
+    await eventually(
+        lambda: (group := ui_state.group(group_id)) is not None
+        and not group.requires_password
+    )
+
+
+async def test_the_management_window_chooses_an_illustration(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The illustration chosen for a group is stored by the frontend."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    group_id = ui_state.create_group(group_name)
+    illustrations = ui_state.assets.illustrations
+    assert illustrations, "The project ships at least one illustration."
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.illustration"))
+    await click_image(ui_user, ui_state.assets.illustration_url(illustrations[0]) or "")
+    await press(ui_user, ui_state.translate("common.save"))
+
+    await notified(ui_user, ui_state.translate("group.illustration_saved"))
+    assert ui_state.config.group_illustration(group_id) == illustrations[0]
+
+
+async def test_a_group_is_deleted_after_confirmation(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Deleting a group asks for a confirmation first."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    group_id = ui_state.create_group(group_name)
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.delete"))
+    await ui_user.should_see(
+        ui_state.translate("group.confirm_delete", name=group_name)
+    )
+    await press(ui_user, ui_state.translate("common.confirm"))
+
+    await notified(ui_user, ui_state.translate("group.deleted", name=group_name))
+    assert ui_state.group(group_id) is None
+
+
+async def test_cancelling_the_deletion_keeps_the_group(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Refusing the confirmation leaves the group on the server."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    group_id = ui_state.create_group(group_name)
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.delete"))
+    await ui_user.should_see(
+        ui_state.translate("group.confirm_delete", name=group_name)
+    )
+    await press(ui_user, ui_state.translate("common.cancel"))
+
+    await ui_user.should_see(
+        ui_state.translate("group.manage_title", name=group_name)
+    )
+    assert ui_state.group(group_id) is not None
+
+
+# ---------------------------------------------------------------------- #
+# Games
+# ---------------------------------------------------------------------- #
+async def test_clicking_a_game_shows_its_details(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The area opened below a game shows its state and its actions."""
+    ui_state.connect(running_server.host, running_server.port)
+    name = unique_name("game")
+    ui_state.create_game(name, max_players=2)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+
+    await eventually(lambda: shows_button(ui_user, ui_state.translate("game.play")))
+    assert shows_button(ui_user, ui_state.translate("game.spectate"))
+    await ui_user.should_see(
+        f"{ui_state.translate('game.state')}: "
+        f"{ui_state.translate('game.state_pending')}"
+    )
+    await ui_user.should_see(ui_state.translate("game.participants_unavailable"))
+    await click_on(ui_user, name)
+    await eventually(
+        lambda: not shows_button(ui_user, ui_state.translate("game.play"))
+    )
+
+
+async def test_a_game_is_joined_and_left(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Playing a game opens the simulated game window, and leaving works."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, max_players=2)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.play"))
+
+    await ui_user.should_see(
+        ui_state.translate("game.simulated_player_title"), retries=50
+    )
+    assert ui_state.participation(game_id) is ParticipationRole.PLAYER
+    await press(ui_user, ui_state.translate("common.close"))
+    await ui_user.should_see(ui_state.translate("game.you_play"))
+    await ui_user.should_see(f"[{ui_state.translate('game.marker_player')}] {ADMIN_USERNAME}")
+
+    await press(ui_user, ui_state.translate("game.leave"))
+    await notified(ui_user, ui_state.translate("game.left", name=name))
+    assert ui_state.participation(game_id) is None
+
+
+async def test_a_game_is_watched(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Spectating a game opens the simulated spectator window."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.spectate"))
+
+    await ui_user.should_see(
+        ui_state.translate("game.simulated_spectator_title"), retries=50
+    )
+    assert ui_state.participation(game_id) is ParticipationRole.OBSERVER
+    await ui_user.should_see(ui_state.translate("game.marker_spectator"))
+
+
+async def test_a_protected_game_asks_for_its_password(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A wrong game password is reported, and cancelling joins nothing."""
+    ui_state.connect(running_server.host, running_server.port)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, password="secret")
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.play"))
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await fill(ui_user, ui_state.translate("connection.password"), "wrong")
+    await press(ui_user, ui_state.translate("common.ok"))
+    await notified(ui_user, failure(ui_state, "game.join_failed"))
+
+    await press(ui_user, ui_state.translate("game.play"))
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await press(ui_user, ui_state.translate("common.cancel"))
+    assert ui_state.participation(game_id) is None
+
+    await press(ui_user, ui_state.translate("game.play"))
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await fill(ui_user, ui_state.translate("connection.password"), "secret")
+    await press(ui_user, ui_state.translate("common.ok"))
+    await ui_user.should_see(
+        ui_state.translate("game.simulated_player_title"), retries=50
+    )
+
+
+async def test_a_game_is_driven_from_its_management_window(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The management window starts a game and stops it after confirmation."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, max_players=2)
+    ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.manage"))
+    await ui_user.should_see(ui_state.translate("game.manage_title", name=name))
+    await press(ui_user, ui_state.translate("game.start"))
+    await notified(
+        ui_user, ui_state.translate("game.controlled", action="START")
+    )
+    assert _game_state(ui_state, game_id) is GameState.IN_PROGRESS
+
+    await press(ui_user, ui_state.translate("game.manage"))
+    await press(ui_user, ui_state.translate("game.stop"))
+    await ui_user.should_see(ui_state.translate("game.confirm_stop", name=name))
+    await press(ui_user, ui_state.translate("common.confirm"))
+    await notified(ui_user, ui_state.translate("game.controlled", action="STOP"))
+    assert _game_state(ui_state, game_id) is GameState.FINISHED
+
+
+async def test_a_refused_game_action_is_reported(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """An action forbidden by the state of the game is reported."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    ui_state.create_game(name)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.manage"))
+    await press(ui_user, ui_state.translate("game.pause"))
+
+    await notified(ui_user, failure(ui_state, "game.control_failed"))
+
+
+async def test_a_participant_is_banned_from_the_management_window(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The management window removes a spectator from a game."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name)
+    ui_state.join_game(game_id, ParticipationRole.OBSERVER)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.manage"))
+    await fill(ui_user, ui_state.translate("game.kick_reason"), "Test")
+    with ui_user:
+        target = max(ui_user.find(kind=ui.select).elements, key=lambda e: e.id)
+        target.value = ui_state.session.player_id
+    await press(ui_user, ui_state.translate("game.kick"))
+
+    await notified(ui_user, ui_state.translate("game.kicked"))
+    await eventually(
+        lambda: (game := ui_state.game(game_id)) is not None
+        and game.observers_count == 0
+    )

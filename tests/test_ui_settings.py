@@ -1,0 +1,122 @@
+"""Tests of the main area in "Server settings" mode.
+
+Every test drives the real NiceGUI page through a simulated browser, while
+the frontend talks to a real `multiplayer.server.GameServer`.
+"""
+
+from conftest import (
+    ADMIN_PASSWORD,
+    ADMIN_USERNAME,
+    ServerHandle,
+    eventually,
+    fill,
+    notified,
+    press,
+    tick,
+)
+from nicegui.testing.user import User
+
+from multiplayer_frontend.constants import MainAreaMode
+from multiplayer_frontend.state import ApplicationState
+
+
+def _open_settings(state: ApplicationState, server: ServerHandle) -> None:
+    """Connects as the administrator and selects the settings mode.
+
+    Args:
+        state (ApplicationState): The state displayed by the window.
+        server (ServerHandle): The running server.
+    """
+    state.connect(server.host, server.port)
+    state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    state.mode = MainAreaMode.SERVER_SETTINGS
+
+
+async def test_the_settings_are_refused_below_the_administration_level(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A basic connection reaching the settings mode is told it may not."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.mode = MainAreaMode.SERVER_SETTINGS
+    await ui_user.open("/")
+
+    await ui_user.should_see(ui_state.translate("settings.title"))
+    await ui_user.should_see(ui_state.translate("error.permission_denied"))
+    await ui_user.should_not_see(ui_state.translate("settings.user_registration"))
+
+
+async def test_the_settings_need_the_configuration_of_the_server(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A configuration that could not be read is reported."""
+    _open_settings(ui_state, running_server)
+    ui_state.server_config = None
+    await ui_user.open("/")
+
+    await ui_user.should_see(ui_state.translate("error.server", reason="").strip())
+    await ui_user.should_not_see(ui_state.translate("settings.user_registration"))
+
+
+async def test_the_settings_show_the_configuration_of_the_server(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Every setting offered by the specifications is displayed."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    for key in (
+        "settings.warning",
+        "settings.user_registration",
+        "settings.orphan_games",
+        "settings.base_game_creation",
+        "settings.base_player_join",
+        "settings.base_observer_join",
+        "settings.password_not_set",
+    ):
+        await ui_user.should_see(ui_state.translate(key))
+
+
+async def test_a_changed_setting_is_sent_to_the_server(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Unticking a setting and saving applies it on the server."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.user_registration"))
+    await tick(ui_user, ui_state.translate("settings.base_observer_join"))
+    await press(ui_user, ui_state.translate("common.save"))
+
+    await notified(ui_user, ui_state.translate("settings.saved"))
+    config = ui_state.session.get_server_config()
+    assert config.user_registration_enabled is False
+    assert config.unauthenticated_observer_join_allowed is False
+    assert config.orphan_games_allowed is True
+
+
+async def test_saving_without_any_change_is_reported(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Pressing the save button without any change sends nothing."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("common.save"))
+
+    await notified(ui_user, ui_state.translate("settings.nothing_to_save"))
+
+
+async def test_renaming_the_server_disconnects_the_frontend(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A new server name is applied, and the server drops the frontend."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await fill(ui_user, ui_state.translate("settings.server_name"), "Renamed server")
+    await press(ui_user, ui_state.translate("common.save"))
+
+    await notified(ui_user, ui_state.translate("settings.saved_disconnected"))
+    await eventually(lambda: not ui_state.is_connected)
+    assert ui_state.config.server.get("name") == "Renamed server"
+    await ui_user.should_see(ui_state.translate("connect.title"))
