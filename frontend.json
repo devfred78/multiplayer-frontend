@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "available_languages": [
+    "en",
+    "fr"
+  ],
+  "language": "fr",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 65432,
+    "use_tls": false,
+    "name": "Mon petit serveur local",
+    "password": null
+  },
+  "accounts": {
+    "guest": {},
+    "Fred": {
+      "language": "fr",
+      "avatar": "KingOfDiamonds.png",
+      "created_games": [
+        "c68996ba-6e32-4096-8934-6639de676a95"
+      ],
+      "participations": {}
+    },
+    "admin": {}
+  },
+  "groups": {},
+  "games": {
+    "c68996ba-6e32-4096-8934-6639de676a95": {
+      "illustration": "Checkers.png"
+    }
+  }
+}
