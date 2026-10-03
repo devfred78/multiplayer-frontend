@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import signal
 import sys
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from multiplayer import SaveFormat  # noqa: E402
 from multiplayer.server import (  # noqa: E402
     DEFAULT_MULTICAST_GROUP,
     DEFAULT_MULTICAST_PORT,
@@ -55,6 +57,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_MULTICAST_PORT,
         help="discovery multicast port",
     )
+    parser.add_argument(
+        "--persistence-file",
+        type=Path,
+        help="JSON file persisting the server data; created with an empty "
+        "structure when absent, validated then loaded otherwise "
+        "(default: no persistence)",
+    )
     return parser
 
 
@@ -64,6 +73,16 @@ async def serve(arguments: argparse.Namespace) -> None:
     Args:
         arguments (argparse.Namespace): The parsed command-line arguments.
     """
+    if hasattr(signal, "SIGBREAK"):
+        # Under Windows, `run_local_stack.py` stops the server with a break
+        # event: cancel this task, like asyncio does on Ctrl+C, so the server
+        # stops cleanly and persists its data.
+        loop = asyncio.get_running_loop()
+        task = asyncio.current_task()
+        assert task is not None
+        signal.signal(
+            signal.SIGBREAK, lambda *_: loop.call_soon_threadsafe(task.cancel)
+        )
     server = GameServer(
         host=arguments.host,
         port=arguments.port,
@@ -72,8 +91,14 @@ async def serve(arguments: argparse.Namespace) -> None:
         discoverable=True,
         multicast_group=arguments.multicast_group,
         multicast_port=arguments.multicast_port,
+        persistence_mode=(
+            SaveFormat.JSON if arguments.persistence_file is not None else None
+        ),
+        persistence_path=arguments.persistence_file,
     )
     await server.start()
+    if arguments.persistence_file is not None:
+        logger.info("Server data persisted in %s.", arguments.persistence_file)
     logger.info(
         "Server '%s' listening on %s:%s (account admin / admin).",
         arguments.name,

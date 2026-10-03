@@ -2,8 +2,11 @@
 
 The multiplayer server is started through `run_test_server.py`, so it is
 discoverable on the local network and offers the default `admin` / `admin`
-account. The frontend is started next, and the default web browser is opened
-on its page once it accepts connections. Both processes are stopped when the
+account. Its data is persisted by default in the `multiplayer.json` file next
+to this script: the file is created with an empty structure when absent, and
+its structure is validated before its content is loaded otherwise. The
+frontend is started next, and the default web browser is opened on its page
+once it accepts connections. Both processes are stopped when the
 script is interrupted (Ctrl+C) or when one of them exits.
 
 Example:
@@ -40,11 +43,20 @@ logger = logging.getLogger("run_local_stack")
 # Script launching the multiplayer server.
 SERVER_SCRIPT = Path(__file__).resolve().parent / "run_test_server.py"
 
+# Default JSON file persisting the data of the multiplayer server.
+DEFAULT_PERSISTENCE_FILE = Path(__file__).resolve().parent / "multiplayer.json"
+
 # Period, in seconds, between two checks of a listening port.
 POLL_PERIOD = 0.2
 
 # Time, in seconds, given to a process to stop before it is killed.
 STOP_TIMEOUT = 5.0
+
+# Creation flags starting a process in its own process group. Under Windows,
+# such a process can then be stopped cleanly by a break event, which lets the
+# server persist its data, and it does not receive the Ctrl+C of the console,
+# so it is only stopped once, by `stop`.
+NEW_GROUP_FLAGS = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -65,6 +77,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--name", default="Local game server", help="server name")
     parser.add_argument("--password", help="optional server password")
+    persistence = parser.add_mutually_exclusive_group()
+    persistence.add_argument(
+        "--persistence-file",
+        type=Path,
+        default=DEFAULT_PERSISTENCE_FILE,
+        help="JSON file persisting the server data (default: multiplayer.json "
+        "next to this script)",
+    )
+    persistence.add_argument(
+        "--no-persistence",
+        action="store_true",
+        help="do not persist the server data",
+    )
     parser.add_argument(
         "--ui-host", default=DEFAULT_UI_HOST, help="listening address of the frontend"
     )
@@ -131,17 +156,23 @@ def wait_for_port(
     return False
 
 
-def stop(process: subprocess.Popen[bytes], label: str) -> None:
+def stop(process: subprocess.Popen[bytes], label: str, group: bool = False) -> None:
     """Stops a process, killing it when it does not stop in time.
 
     Args:
         process (subprocess.Popen[bytes]): The process to stop.
         label (str): The name of the process, used in the messages.
+        group (bool): Whether the process was started in its own process
+            group (see `NEW_GROUP_FLAGS`). Under Windows, such a process
+            receives a break event and can stop cleanly, where the other ones
+            are terminated abruptly. Defaults to `False`.
     """
     if process.poll() is not None:
         return
     logger.info("Stopping the %s.", label)
-    if sys.platform == "win32":
+    if sys.platform == "win32" and group:
+        process.send_signal(signal.CTRL_BREAK_EVENT)
+    elif sys.platform == "win32":
         process.terminate()
     else:
         process.send_signal(signal.SIGINT)
@@ -174,6 +205,8 @@ def server_command(arguments: argparse.Namespace) -> list[str]:
     ]
     if arguments.password:
         command += ["--password", arguments.password]
+    if not arguments.no_persistence:
+        command += ["--persistence-file", str(arguments.persistence_file.resolve())]
     return command
 
 
@@ -225,10 +258,15 @@ def run(arguments: argparse.Namespace) -> int:
         them could not start or stopped unexpectedly.
     """
     environment = child_environment()
-    processes: list[tuple[subprocess.Popen[bytes], str]] = []
+    processes: list[tuple[subprocess.Popen[bytes], str, bool]] = []
     try:
-        server = subprocess.Popen(server_command(arguments), cwd=ROOT, env=environment)
-        processes.append((server, "multiplayer server"))
+        server = subprocess.Popen(
+            server_command(arguments),
+            cwd=ROOT,
+            env=environment,
+            creationflags=NEW_GROUP_FLAGS,
+        )
+        processes.append((server, "multiplayer server", True))
         if not wait_for_port(
             server, arguments.server_host, arguments.server_port, arguments.timeout
         ):
@@ -238,7 +276,7 @@ def run(arguments: argparse.Namespace) -> int:
         frontend = subprocess.Popen(
             frontend_command(arguments), cwd=ROOT, env=environment
         )
-        processes.append((frontend, "frontend"))
+        processes.append((frontend, "frontend", False))
         if not wait_for_port(
             frontend, arguments.ui_host, arguments.ui_port, arguments.timeout
         ):
@@ -251,7 +289,7 @@ def run(arguments: argparse.Namespace) -> int:
             webbrowser.open(url)
 
         while True:
-            for process, label in processes:
+            for process, label, _ in processes:
                 if process.poll() is not None:
                     logger.error(
                         "The %s stopped with code %s.", label, process.returncode
@@ -262,8 +300,8 @@ def run(arguments: argparse.Namespace) -> int:
         logger.info("Interrupted.")
         return 0
     finally:
-        for process, label in reversed(processes):
-            stop(process, label)
+        for process, label, group in reversed(processes):
+            stop(process, label, group)
 
 
 def main(argv: list[str] | None = None) -> int:
