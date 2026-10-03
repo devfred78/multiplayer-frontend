@@ -39,6 +39,11 @@ DISCOVERY_TIMEOUT = 60.0
 # Duration, in seconds, of a single discovery attempt inside that search.
 DISCOVERY_STEP_TIMEOUT = 2.0
 
+# Duration, in seconds, of the discovery request asking its name to a server
+# the frontend connected to without knowing it. The protocol only reveals that
+# name to an administrator, or in a discovery answer. `0` disables the request.
+SERVER_NAME_DISCOVERY_TIMEOUT = 1.0
+
 # Default network parameters of the embedded web server hosting the interface.
 DEFAULT_UI_HOST = "127.0.0.1"
 DEFAULT_UI_PORT = 8080

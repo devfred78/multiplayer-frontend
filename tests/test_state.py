@@ -7,10 +7,13 @@ both the exchanges with the server and what the interface would display.
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from conftest import ADMIN_PASSWORD, ADMIN_USERNAME, ServerHandle, unique_name
+from multiplayer.client import GameClient
 
+from multiplayer_frontend import constants
 from multiplayer_frontend.config import FrontendConfig
 from multiplayer_frontend.constants import (
     AccessLevel,
@@ -179,6 +182,64 @@ def test_the_name_advertised_on_the_network_names_the_server(
         built.disconnect()
 
 
+def answering_discovery(
+    monkeypatch: pytest.MonkeyPatch, *answers: dict[str, Any]
+) -> None:
+    """Enables the name discovery request and fixes the answers it receives.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): The patching fixture.
+        *answers (dict[str, Any]): The answers of the servers, in the format
+            of `multiplayer.client.GameClient.discover`.
+    """
+    monkeypatch.setattr(constants, "SERVER_NAME_DISCOVERY_TIMEOUT", 0.1)
+    monkeypatch.setattr(
+        GameClient, "discover", classmethod(lambda cls, **_: list(answers))
+    )
+
+
+def test_an_unknown_name_is_asked_through_the_discovery(
+    monkeypatch: pytest.MonkeyPatch,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
+) -> None:
+    """Below the administration level, the server advertises its name."""
+    answering_discovery(
+        monkeypatch,
+        {"name": "Elsewhere", "host": "192.168.1.20", "port": running_server.port},
+        {"name": "Local", "host": running_server.host, "port": running_server.port},
+    )
+    built = state_factory(None)
+    built.connect("localhost", running_server.port)
+    try:
+        assert built.access_level is AccessLevel.BASE
+        assert built.server_display_name == "Local"
+        assert built.config.server["name"] == "Local"
+    finally:
+        built.disconnect()
+
+
+def test_the_answers_of_other_servers_do_not_name_the_server(
+    monkeypatch: pytest.MonkeyPatch,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
+) -> None:
+    """Only an answer matching the address of the server gives its name."""
+    answering_discovery(
+        monkeypatch,
+        {"name": "Same host", "host": running_server.host, "port": 1},
+        {"name": "Same port", "host": "192.168.1.20", "port": running_server.port},
+    )
+    built = state_factory(None)
+    built.connect(running_server.host, running_server.port)
+    try:
+        expected = f"{running_server.host}:{running_server.port}"
+        assert built.server_display_name == expected
+        assert built.config.server["name"] == ""
+    finally:
+        built.disconnect()
+
+
 def test_an_administrator_reads_the_real_name_of_the_server(
     admin_state: ApplicationState,
 ) -> None:
@@ -312,7 +373,9 @@ def test_the_password_of_a_group_can_be_changed(
 
 
 def test_opening_a_protected_group_needs_its_password(
-    admin_state: ApplicationState, state_factory: StateFactory, running_server: ServerHandle
+    admin_state: ApplicationState,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
 ) -> None:
     """A visitor reads the games of a protected group with its password."""
     group_id = admin_state.create_group(unique_name("group"), password="secret")
@@ -431,7 +494,9 @@ def test_an_orphan_game_is_listed_apart(admin_state: ApplicationState) -> None:
 
 
 def test_an_unreadable_group_makes_the_orphan_games_approximate(
-    admin_state: ApplicationState, state_factory: StateFactory, running_server: ServerHandle
+    admin_state: ApplicationState,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
 ) -> None:
     """A protected group that cannot be read is reported to the interface."""
     group_id = admin_state.create_group(unique_name("group"), password="secret")

@@ -22,6 +22,7 @@ from nicegui.testing.user import User
 from nicegui.testing.user_interaction import UserInteraction
 from nicegui.testing.user_simulation import user_simulation
 
+from multiplayer_frontend import constants
 from multiplayer_frontend.assets import AssetLibrary
 from multiplayer_frontend.config import FrontendConfig
 from multiplayer_frontend.constants import languages_directory
@@ -131,6 +132,20 @@ def start_server(**arguments: object) -> Iterator[ServerHandle]:
             loop.call_soon_threadsafe(loop.stop)
             thread.join(timeout=5)
             loop.close()
+
+
+@pytest.fixture(autouse=True)
+def no_server_name_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Disables the discovery request asking its name to a server.
+
+    Without it, every connection to a test server, which is not discoverable,
+    would wait for the discovery answer that never comes. The tests of that
+    request enable it again.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): The patching fixture.
+    """
+    monkeypatch.setattr(constants, "SERVER_NAME_DISCOVERY_TIMEOUT", 0.0)
 
 
 @pytest.fixture

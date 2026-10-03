@@ -233,14 +233,16 @@ class FrontendSession:
                 payload = client.send_request(
                     command.value, timeout=_timeout, **arguments
                 )
+        # A refusal is an expected answer of the server, reported to the user:
+        # it is logged without its traceback, kept for the network failures.
         except PasswordError as exc:
-            logger.exception("The request '%s' was refused.", command.value)
+            logger.warning("The request '%s' was refused: %s", command.value, exc)
             raise ServerCommunicationError(str(exc), _PASSWORD_ERROR_CODE) from exc
         except PlayerNotFoundError as exc:
-            logger.exception("The request '%s' was refused.", command.value)
+            logger.warning("The request '%s' was refused: %s", command.value, exc)
             raise ServerCommunicationError(str(exc), _PLAYER_ERROR_CODE) from exc
         except MultiplayerError as exc:
-            logger.exception("The request '%s' was refused.", command.value)
+            logger.warning("The request '%s' was refused: %s", command.value, exc)
             raise ServerCommunicationError(str(exc)) from exc
         except (ConnectionError, OSError) as exc:
             logger.exception("The request '%s' could not be sent.", command.value)
@@ -488,14 +490,16 @@ class FrontendSession:
         try:
             with self.__lock:
                 user = client.login(username, password)
+        # Refused credentials are an expected answer of the server, reported to
+        # the user: they are logged without their traceback.
         except PasswordError as exc:
-            logger.exception("The authentication of '%s' failed.", username)
+            logger.warning("The authentication of '%s' failed: %s", username, exc)
             raise ServerCommunicationError(str(exc), _PASSWORD_ERROR_CODE) from exc
         except PlayerNotFoundError as exc:
-            logger.exception("The authentication of '%s' failed.", username)
+            logger.warning("The authentication of '%s' failed: %s", username, exc)
             raise ServerCommunicationError(str(exc), "USER_NOT_FOUND") from exc
         except MultiplayerError as exc:
-            logger.exception("The authentication of '%s' failed.", username)
+            logger.warning("The authentication of '%s' failed: %s", username, exc)
             raise ServerCommunicationError(str(exc)) from exc
         except (ConnectionError, OSError) as exc:
             logger.exception("The authentication of '%s' failed.", username)

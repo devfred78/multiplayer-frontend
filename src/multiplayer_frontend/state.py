@@ -12,8 +12,10 @@ and refreshes itself once they return.
 """
 
 import logging
+import socket
 from typing import Any
 
+from . import constants
 from .assets import AssetLibrary
 from .config import FrontendConfig
 from .constants import (
@@ -268,7 +270,9 @@ class ApplicationState:
         """Connects the frontend to a multiplayer server and loads its data.
 
         A successful connection is stored in the configuration file so that
-        the frontend reconnects to the same server when it restarts.
+        the frontend reconnects to the same server when it restarts. When the
+        name of the server is not known, it is asked through a short discovery
+        request, since the protocol only reveals it to an administrator.
 
         Args:
             host (str): The address of the server.
@@ -284,13 +288,54 @@ class ApplicationState:
             ValueError: If the address or the port is invalid.
             ServerCommunicationError: If the connection fails.
         """
-        self.session.connect(
-            host, port, use_tls=use_tls, password=password, name=name
-        )
+        self.session.connect(host, port, use_tls=use_tls, password=password, name=name)
+        if not name:
+            name = self._discovered_name(host, port)
+            if name:
+                self.session.server_name = name
         self.config.remember_server(
             host, port, use_tls=use_tls, name=name, password=password
         )
         self.refresh()
+
+    def _discovered_name(self, host: str, port: int) -> str:
+        """Asks its name to a server through a discovery request.
+
+        Args:
+            host (str): The address of the server.
+            port (int): The TCP port of the server.
+
+        Returns:
+            str: The name advertised by the server, or `""` when it does not
+            answer, for example because it is not discoverable.
+        """
+        timeout = constants.SERVER_NAME_DISCOVERY_TIMEOUT
+        if timeout <= 0:
+            return ""
+        address = self._resolved(host)
+        for server in self.session.discover(timeout=0, step_timeout=timeout):
+            if port not in (server.port, server.unencrypted_port):
+                continue
+            if server.name and self._resolved(server.host) == address:
+                return server.name
+        logger.debug("The server %s:%s did not advertise its name.", host, port)
+        return ""
+
+    @staticmethod
+    def _resolved(host: str) -> str:
+        """Returns the IP address of a host, to compare two server addresses.
+
+        Args:
+            host (str): A host name or an IP address.
+
+        Returns:
+            str: The IPv4 address of the host, or the host itself when it
+            cannot be resolved.
+        """
+        try:
+            return socket.gethostbyname(host)
+        except OSError:
+            return host
 
     def reconnect_last_server(self) -> bool:
         """Connects the frontend to the last server it was connected to.
@@ -416,9 +461,7 @@ class ApplicationState:
             ValueError: If the name or the password is empty.
             ServerCommunicationError: If the server refuses the creation.
         """
-        created = self.session.create_account(
-            username, password, email=email or None
-        )
+        created = self.session.create_account(username, password, email=email or None)
         if language:
             self.config.set_account_language(created, language)
         if avatar:
@@ -520,7 +563,9 @@ class ApplicationState:
         except ServerCommunicationError as exc:
             logger.warning("The groups could not be listed: %s", exc)
             return
-        bans = {group.group_id: self.config.banned_users(group.group_id) for group in groups}
+        bans = {
+            group.group_id: self.config.banned_users(group.group_id) for group in groups
+        }
         self.groups = visible_groups(groups, self.username, bans)
 
     def _refresh_games(self) -> None:
@@ -596,9 +641,7 @@ class ApplicationState:
             for games_of_group in self.games_by_group.values()
             for game in games_of_group
         }
-        self.orphan_games = [
-            game for game in self.games if game.game_id not in grouped
-        ]
+        self.orphan_games = [game for game in self.games if game.game_id not in grouped]
         try:
             self.session.subscribe_group(group_id, password)
         except ServerCommunicationError as exc:
@@ -694,9 +737,7 @@ class ApplicationState:
         """
         return [user.username for user in self.users]
 
-    def assign_group_administrators(
-        self, group_id: str, usernames: list[str]
-    ) -> None:
+    def assign_group_administrators(self, group_id: str, usernames: list[str]) -> None:
         """Assigns the administrators of a group.
 
         The protocol assigns the administered groups account by account, and

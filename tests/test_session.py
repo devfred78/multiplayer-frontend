@@ -178,6 +178,24 @@ def test_a_wrong_password_is_refused(connected_session: FrontendSession) -> None
     assert connected_session.access_level is AccessLevel.BASE
 
 
+def test_refused_credentials_are_logged_without_traceback(
+    connected_session: FrontendSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A refusal is an expected answer, logged as a warning on a single line."""
+    with (
+        caplog.at_level(logging.WARNING, logger=session_module.__name__),
+        pytest.raises(ServerCommunicationError),
+    ):
+        connected_session.login(ADMIN_USERNAME, "wrong-password")
+
+    records = [
+        record for record in caplog.records if record.name == session_module.__name__
+    ]
+    assert [record.levelno for record in records] == [logging.WARNING]
+    assert records[0].exc_info is None
+    assert "Invalid username or password" in records[0].getMessage()
+
+
 def test_an_unknown_user_is_refused(connected_session: FrontendSession) -> None:
     """An unknown account cannot be authenticated."""
     with pytest.raises(ServerCommunicationError):
