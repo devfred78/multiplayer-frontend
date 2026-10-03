@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,14 @@ DEFAULT_AVAILABLE_LANGUAGES = ("en", "fr")
 
 # Key used to store the customisations of an unauthenticated user.
 GUEST_KEY = "guest"
+
+# Number of attempts made to replace the configuration file, and delay, in
+# seconds, before the first retry (doubled at each new attempt). Under Windows,
+# another process (IDE, indexer, antivirus) may briefly open the file right
+# after it changed, which makes its replacement fail with an access denied
+# error for a few milliseconds.
+REPLACE_ATTEMPTS = 8
+REPLACE_RETRY_DELAY = 0.01
 
 
 class FrontendConfig:
@@ -182,7 +191,7 @@ class FrontendConfig:
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
                 json.dump(self.__data, stream, indent=2, ensure_ascii=False)
                 stream.write("\n")
-            os.replace(temporary_path, self.path)
+            self._replace(temporary_path)
         except OSError as exc:
             logger.exception("Cannot write the configuration file.")
             raise ConfigurationError(
@@ -198,6 +207,31 @@ class FrontendConfig:
                     logger.warning(
                         "Cannot remove the temporary file '%s'.", temporary_path
                     )
+
+    def _replace(self, temporary_path: str) -> None:
+        """Replaces the configuration file by a completely written one.
+
+        An access denied error is retried a few times, since it is usually
+        caused by another process holding the file open for a short while.
+
+        Args:
+            temporary_path (str): The path of the new version of the file.
+
+        Raises:
+            OSError: If the file still cannot be replaced after the last
+                attempt.
+        """
+        delay = REPLACE_RETRY_DELAY
+        for attempt in range(1, REPLACE_ATTEMPTS + 1):
+            try:
+                os.replace(temporary_path, self.path)
+                return
+            except PermissionError:
+                if attempt == REPLACE_ATTEMPTS:
+                    raise
+                logger.debug("The configuration file is busy, retrying in %s s.", delay)
+                time.sleep(delay)
+                delay *= 2
 
     def _touch(self) -> None:
         """Saves the configuration when the automatic saving is enabled."""

@@ -1,14 +1,17 @@
 """Tests of the persistence of the frontend characteristics."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
+from multiplayer_frontend import config as config_module
 from multiplayer_frontend.config import (
     DEFAULT_AVAILABLE_LANGUAGES,
     DEFAULT_LANGUAGE,
     GUEST_KEY,
+    REPLACE_ATTEMPTS,
     FrontendConfig,
 )
 from multiplayer_frontend.constants import CONFIG_VERSION, ParticipationRole
@@ -111,6 +114,61 @@ def test_saving_leaves_no_temporary_file_behind(config_path: Path) -> None:
 
     config.save()
 
+    assert [path.name for path in config_path.parent.iterdir()] == [config_path.name]
+
+
+def busy_replace(
+    monkeypatch: pytest.MonkeyPatch, failures: int
+) -> list[tuple[str, Path]]:
+    """Makes the replacement of a file fail as if another process held it.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): The patching fixture.
+        failures (int): The number of attempts refused before the replacement
+            succeeds.
+
+    Returns:
+        list[tuple[str, Path]]: The arguments of every attempt, in order.
+    """
+    attempts: list[tuple[str, Path]] = []
+    replace = os.replace
+
+    def refuse(source: str, target: Path) -> None:
+        attempts.append((source, target))
+        if len(attempts) <= failures:
+            raise PermissionError(13, "Access is denied", str(target))
+        replace(source, target)
+
+    monkeypatch.setattr(config_module, "REPLACE_RETRY_DELAY", 0.0)
+    monkeypatch.setattr(config_module.os, "replace", refuse)
+    return attempts
+
+
+def test_a_file_briefly_held_by_another_process_is_saved(
+    monkeypatch: pytest.MonkeyPatch, config_path: Path
+) -> None:
+    """A transient access denied error is retried until the file is written."""
+    config = FrontendConfig(config_path)
+    attempts = busy_replace(monkeypatch, failures=3)
+
+    config.language = "fr"
+
+    assert len(attempts) == 4
+    assert json.loads(config_path.read_text(encoding="utf-8"))["language"] == "fr"
+    assert [path.name for path in config_path.parent.iterdir()] == [config_path.name]
+
+
+def test_a_file_held_for_too_long_by_another_process_raises(
+    monkeypatch: pytest.MonkeyPatch, config_path: Path
+) -> None:
+    """A lasting access denied error ends up raising a configuration error."""
+    config = FrontendConfig(config_path)
+    attempts = busy_replace(monkeypatch, failures=REPLACE_ATTEMPTS)
+
+    with pytest.raises(ConfigurationError):
+        config.language = "fr"
+
+    assert len(attempts) == REPLACE_ATTEMPTS
     assert [path.name for path in config_path.parent.iterdir()] == [config_path.name]
 
 
@@ -257,9 +315,7 @@ def test_a_participation_can_be_forgotten(config: FrontendConfig) -> None:
 def test_an_unknown_participation_role_is_ignored(config_path: Path) -> None:
     """A role that is not part of the protocol is dropped when loading."""
     config_path.write_text(
-        json.dumps(
-            {"accounts": {"alice": {"participations": {"game-1": "REFEREE"}}}}
-        ),
+        json.dumps({"accounts": {"alice": {"participations": {"game-1": "REFEREE"}}}}),
         encoding="utf-8",
     )
 
