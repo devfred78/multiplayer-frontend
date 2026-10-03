@@ -39,12 +39,23 @@ def _svg_data_url(svg: str) -> str:
     return "data:image/svg+xml;utf8," + quote(svg)
 
 
-# Flag of England, used for the English language.
+# Flag of the United Kingdom (Union Jack), used for the English language. It
+# is drawn with its official 1:2 proportions, then stretched to the 60 x 36
+# frame shared by every flag. The red saltire is clipped so that it is offset
+# counterclockwise, as on the official flag.
 _ENGLISH_FLAG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 36">'
-    '<rect width="60" height="36" fill="#ffffff"/>'
-    '<rect x="25" width="10" height="36" fill="#ce1124"/>'
-    '<rect y="13" width="60" height="10" fill="#ce1124"/>'
+    '<svg width="60" height="36" viewBox="0 0 60 30" preserveAspectRatio="none">'
+    '<clipPath id="t">'
+    '<path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/>'
+    "</clipPath>"
+    '<rect width="60" height="30" fill="#012169"/>'
+    '<path d="M0,0 L60,30 M60,0 L0,30" stroke="#ffffff" stroke-width="6"/>'
+    '<path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#t)" stroke="#c8102e"'
+    ' stroke-width="4"/>'
+    '<path d="M30,0 v30 M0,15 h60" stroke="#ffffff" stroke-width="10"/>'
+    '<path d="M30,0 v30 M0,15 h60" stroke="#c8102e" stroke-width="6"/>'
+    "</svg>"
     '<rect width="60" height="36" fill="none" stroke="#c8c8c8"/>'
     "</svg>"
 )
