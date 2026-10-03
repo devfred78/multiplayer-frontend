@@ -5,8 +5,9 @@ discoverable on the local network and offers the default `admin` / `admin`
 account. Its data is persisted by default in the `multiplayer.json` file next
 to this script: the file is created with an empty structure when absent, and
 its structure is validated before its content is loaded otherwise. The
-frontend is started next, and the default web browser is opened on its page
-once it accepts connections. Both processes are stopped when the
+frontend is started next, with its `frontend.json` file also next to this
+script by default, and the default web browser is opened on its page once it
+accepts connections. Both processes are stopped when the
 script is interrupted (Ctrl+C) or when one of them exits.
 
 Example:
@@ -34,6 +35,7 @@ sys.path.insert(0, str(SOURCES))
 from multiplayer.server import DEFAULT_PORT  # noqa: E402
 
 from multiplayer_frontend.constants import (  # noqa: E402
+    CONFIG_FILE_NAME,
     DEFAULT_UI_HOST,
     DEFAULT_UI_PORT,
 )
@@ -45,6 +47,9 @@ SERVER_SCRIPT = Path(__file__).resolve().parent / "run_test_server.py"
 
 # Default JSON file persisting the data of the multiplayer server.
 DEFAULT_PERSISTENCE_FILE = Path(__file__).resolve().parent / "multiplayer.json"
+
+# Default `frontend.json` file persisting the data of the frontend.
+DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / CONFIG_FILE_NAME
 
 # Period, in seconds, between two checks of a listening port.
 POLL_PERIOD = 0.2
@@ -97,7 +102,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--ui-port", type=int, default=DEFAULT_UI_PORT, help="TCP port of the frontend"
     )
     parser.add_argument(
-        "--config", type=Path, help="path of the frontend.json file of the frontend"
+        "--config",
+        type=Path,
+        default=DEFAULT_CONFIG_FILE,
+        help="path of the frontend.json file of the frontend (default: next to "
+        "this script)",
     )
     parser.add_argument(
         "--no-browser", action="store_true", help="do not open the web browser"
@@ -230,7 +239,7 @@ def frontend_command(arguments: argparse.Namespace) -> list[str]:
         "--no-browser",
     ]
     if arguments.config is not None:
-        command += ["--config", str(arguments.config)]
+        command += ["--config", str(arguments.config.resolve())]
     return command
 
 
