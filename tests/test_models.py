@@ -92,6 +92,7 @@ def test_the_configuration_of_a_server_is_parsed() -> None:
             "unauthenticated_player_join_allowed": False,
             "unauthenticated_observer_join_allowed": True,
             "hidden": True,
+            "persistence_periodicity": 30,
             "server_password_set": True,
         }
     )
@@ -102,6 +103,7 @@ def test_the_configuration_of_a_server_is_parsed() -> None:
     assert config.unauthenticated_player_join_allowed is False
     assert config.unauthenticated_observer_join_allowed is True
     assert config.hidden is True
+    assert config.persistence_periodicity == 30
     assert config.server_password_set is True
 
 
@@ -112,6 +114,7 @@ def test_an_empty_configuration_allows_everything() -> None:
     assert config.user_registration_enabled is True
     assert config.orphan_games_allowed is True
     assert config.unauthenticated_game_creation_allowed is True
+    assert config.persistence_periodicity == 0
     assert config.server_password_set is False
 
 

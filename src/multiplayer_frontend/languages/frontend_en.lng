@@ -227,6 +227,8 @@
   "settings.server_password_hint": "Leave empty to keep the current password.",
   "settings.password_set": "A server password is set.",
   "settings.password_not_set": "No server password is set.",
+  "settings.persistence_periodicity": "Persistence periodicity (seconds)",
+  "settings.persistence_periodicity_hint": "Periodicity in seconds for automatic saving (0 to disable).",
   "settings.user_registration": "Allow account creation",
   "settings.orphan_games": "Allow games without a group",
   "settings.base_game_creation": "Allow game creation with a basic connection",

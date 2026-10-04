@@ -831,6 +831,7 @@ def test_the_configuration_of_the_server_is_updated(
         unauthenticated_game_creation_allowed=False,
         unauthenticated_player_join_allowed=False,
         unauthenticated_observer_join_allowed=False,
+        persistence_periodicity=45,
     )
 
     assert set(updated) == {
@@ -839,6 +840,7 @@ def test_the_configuration_of_the_server_is_updated(
         "unauthenticated_game_creation_allowed",
         "unauthenticated_player_join_allowed",
         "unauthenticated_observer_join_allowed",
+        "persistence_periodicity",
     }
     config = admin_session.get_server_config()
     assert config.user_registration_enabled is False
@@ -846,6 +848,7 @@ def test_the_configuration_of_the_server_is_updated(
     assert config.unauthenticated_game_creation_allowed is False
     assert config.unauthenticated_player_join_allowed is False
     assert config.unauthenticated_observer_join_allowed is False
+    assert config.persistence_periodicity == 45
 
 
 def test_updating_the_configuration_needs_a_setting(

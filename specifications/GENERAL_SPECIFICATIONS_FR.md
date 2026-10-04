@@ -395,11 +395,12 @@ Ce mode, accessible uniquement par l'administrateur du serveur, permet de config
 Les paramètres suivants peuvent être configurés:
 - Nom du serveur
 - Mot de passe du serveur
+- Périodicité de persistance (en secondes)
 - Autorisation / interdiction de création de compte (en cas d'interdiction, seul l'administrateur du serveur peut créer des comptes)
 - Autorisation / interdiction de création de parties orphelines, c'est-à-dire sans groupe
 - Autorisation / Interdiction de création de parties avec une connexion de niveau `BASE`
 - Autorisation / Interdiction d'accès à une partie en tant que joueur avec une connexion de niveau `BASE`
-- - Autorisation / Interdiction d'accès à une partie en tant qu'observateur avec une connexion de niveau `BASE`
+- Autorisation / Interdiction d'accès à une partie en tant qu'observateur avec une connexion de niveau `BASE`
 - Un bouton `Enregistrer` pour enregistrer les modifications
 
 Toutes ces modifications doivent être transmises au serveur multiplayer pour être prises en compte. Elles ne sont pas sauvegardées au niveau du serveur.

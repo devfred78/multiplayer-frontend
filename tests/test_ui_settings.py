@@ -72,6 +72,7 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.base_player_join",
         "settings.base_observer_join",
         "settings.password_not_set",
+        "settings.persistence_periodicity",
     ):
         await ui_user.should_see(ui_state.translate(key))
 
@@ -85,6 +86,7 @@ async def test_a_changed_setting_is_sent_to_the_server(
 
     await tick(ui_user, ui_state.translate("settings.user_registration"))
     await tick(ui_user, ui_state.translate("settings.base_observer_join"))
+    await fill(ui_user, ui_state.translate("settings.persistence_periodicity"), 60)
     await press(ui_user, ui_state.translate("common.save"))
 
     await notified(ui_user, ui_state.translate("settings.saved"))
@@ -92,6 +94,7 @@ async def test_a_changed_setting_is_sent_to_the_server(
     assert config.user_registration_enabled is False
     assert config.unauthenticated_observer_join_allowed is False
     assert config.orphan_games_allowed is True
+    assert config.persistence_periodicity == 60
 
 
 async def test_saving_without_any_change_is_reported(

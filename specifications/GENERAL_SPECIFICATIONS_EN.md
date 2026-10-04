@@ -395,6 +395,7 @@ This mode, accessible only to the server administrator, allows server settings t
 The following settings may be configured:
 - Server name
 - Server password
+- Persistence periodicity (in seconds)
 - Allowing or forbidding account creation (if forbidden, only the server administrator may create accounts)
 - Allowing or forbidding the creation of orphan games, that is, games without a group
 - Allowing or forbidding the creation of games with a `BASE`-level connection

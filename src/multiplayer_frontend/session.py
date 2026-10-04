@@ -1206,6 +1206,7 @@ class FrontendSession:
         unauthenticated_game_creation_allowed: bool | None = None,
         unauthenticated_player_join_allowed: bool | None = None,
         unauthenticated_observer_join_allowed: bool | None = None,
+        persistence_periodicity: int | None = None,
     ) -> tuple[str, ...]:
         """Updates the configuration of the multiplayer server.
 
@@ -1231,6 +1232,8 @@ class FrontendSession:
             unauthenticated_observer_join_allowed (bool | None): Whether a
                 client at the `BASE` level may join a game as a spectator.
                 Defaults to `None`.
+            persistence_periodicity (int | None): The periodicity of automatic
+                persistence in seconds. Defaults to `None`.
 
         Returns:
             tuple[str, ...]: The names of the fields actually applied by the
@@ -1256,6 +1259,7 @@ class FrontendSession:
                 "unauthenticated_observer_join_allowed": (
                     unauthenticated_observer_join_allowed
                 ),
+                "persistence_periodicity": persistence_periodicity,
             }
         )
         if not arguments:

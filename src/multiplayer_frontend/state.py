@@ -1130,6 +1130,7 @@ class ApplicationState:
         unauthenticated_game_creation_allowed: bool | None = None,
         unauthenticated_player_join_allowed: bool | None = None,
         unauthenticated_observer_join_allowed: bool | None = None,
+        persistence_periodicity: int | None = None,
     ) -> tuple[str, ...]:
         """Sends the modified server settings to the multiplayer server.
 
@@ -1152,6 +1153,8 @@ class ApplicationState:
             unauthenticated_observer_join_allowed (bool | None): Whether a
                 basic connection may join a game as a spectator. Defaults to
                 `None`.
+            persistence_periodicity (int | None): The periodicity of automatic
+                persistence in seconds. Defaults to `None`.
 
         Returns:
             tuple[str, ...]: The names of the settings actually applied.
@@ -1172,6 +1175,7 @@ class ApplicationState:
             unauthenticated_observer_join_allowed=(
                 unauthenticated_observer_join_allowed
             ),
+            persistence_periodicity=persistence_periodicity,
         )
         if name:
             self.config.update_server_name(name)

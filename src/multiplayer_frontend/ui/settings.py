@@ -90,6 +90,16 @@ class SettingsArea:
                 )
             ).classes("text-xs text-gray-500")
 
+            persistence_periodicity = ui.number(
+                label=state.translate("settings.persistence_periodicity"),
+                value=config.persistence_periodicity,
+                min=0,
+                format="%d",
+            ).classes("w-full")
+            ui.label(state.translate("settings.persistence_periodicity_hint")).classes(
+                "text-xs text-gray-500"
+            )
+
             registration = ui.checkbox(
                 state.translate("settings.user_registration"),
                 value=config.user_registration_enabled,
@@ -119,6 +129,14 @@ class SettingsArea:
                     changes["name"] = typed_name
                 if password.value:
                     changes["server_password"] = password.value
+                if persistence_periodicity.value is not None:
+                    try:
+                        typed_periodicity = int(persistence_periodicity.value)
+                    except (ValueError, TypeError):
+                        pass
+                    else:
+                        if typed_periodicity != config.persistence_periodicity:
+                            changes["persistence_periodicity"] = typed_periodicity
                 for key, field, current in (
                     (
                         "user_registration_enabled",

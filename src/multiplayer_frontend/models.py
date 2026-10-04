@@ -171,6 +171,8 @@ class ServerConfig:
         unauthenticated_observer_join_allowed (bool): Whether a client at the
             `BASE` level may join a game as a spectator.
         hidden (bool): Whether the server is hidden on the network.
+        persistence_periodicity (int): The periodicity of automatic
+            persistence in seconds.
         server_password_set (bool): Whether a server password is set.
     """
 
@@ -180,6 +182,7 @@ class ServerConfig:
     unauthenticated_player_join_allowed: bool = True
     unauthenticated_observer_join_allowed: bool = True
     hidden: bool = False
+    persistence_periodicity: int = 0
     server_password_set: bool = False
 
     @classmethod
@@ -222,6 +225,11 @@ class ServerConfig:
                 )
             ),
             hidden=bool(payload.get("hidden", defaults.hidden)),
+            persistence_periodicity=_as_int(
+                payload.get(
+                    "persistence_periodicity", defaults.persistence_periodicity
+                )
+            ),
             server_password_set=bool(
                 payload.get("server_password_set", defaults.server_password_set)
             ),

@@ -227,6 +227,8 @@
   "settings.server_password_hint": "Laisser vide pour conserver le mot de passe actuel.",
   "settings.password_set": "Un mot de passe du serveur est défini.",
   "settings.password_not_set": "Aucun mot de passe du serveur n'est défini.",
+  "settings.persistence_periodicity": "Périodicité de persistance (en secondes)",
+  "settings.persistence_periodicity_hint": "Périodicité en secondes de la sauvegarde automatique (0 pour désactiver).",
   "settings.user_registration": "Autoriser la création de compte",
   "settings.orphan_games": "Autoriser les parties sans groupe",
   "settings.base_game_creation": "Autoriser la création de partie avec une connexion basique",
