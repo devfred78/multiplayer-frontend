@@ -8,12 +8,15 @@ from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ServerHandle,
+    eventually,
     failure,
     fill,
     notified,
     press,
+    shows_button,
     unique_name,
 )
+from nicegui import ui
 from nicegui.testing.user import User
 
 from multiplayer_frontend.constants import AccessLevel, MainAreaMode, UserRole
@@ -141,3 +144,104 @@ async def test_a_refused_creation_is_reported_by_the_area(
     await _create_user(ui_user, ui_state, ADMIN_USERNAME, UserRole.PLAYER)
 
     await notified(ui_user, failure(ui_state, "account.creation_failed"))
+
+
+# ---------------------------------------------------------------------- #
+# Edition and deletion
+#
+# The list is sorted by name, and `press` clicks the newest matching button:
+# the "player-..." account of a test comes after "admin", so its buttons are
+# the ones clicked.
+# ---------------------------------------------------------------------- #
+async def test_an_account_is_edited_from_the_list(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Password, role, language and avatar are changed from the window."""
+    _open_user_management(ui_state, running_server)
+    username = unique_name("player")
+    ui_state.create_account(username, "first")
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("users.edit"))
+    await ui_user.should_see(ui_state.translate("users.edit_title"))
+    await ui_user.should_see(ui_state.translate("users.rename_unsupported"))
+    await fill(ui_user, ui_state.translate("profile.new_password"), "second")
+    await fill(ui_user, ui_state.translate("profile.password_confirmation"), "second")
+    await fill(ui_user, ui_state.translate("account.role"), UserRole.SERVER_ADMIN.value)
+    await press(ui_user, ui_state.translate("common.save"))
+
+    await notified(ui_user, ui_state.translate("users.updated", username=username))
+    accounts = {account.username: account.role for account in ui_state.users}
+    assert accounts[username] is UserRole.SERVER_ADMIN
+    assert ui_state.config.account_language(username) == "en"
+    assert ui_state.config.account_avatar(username) is not None
+    ui_state.logout()
+    ui_state.login(username, "second")
+    assert ui_state.access_level is AccessLevel.ADMIN
+
+
+async def test_the_edit_window_checks_the_confirmation(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Two different passwords are reported without updating the account."""
+    _open_user_management(ui_state, running_server)
+    username = unique_name("player")
+    ui_state.create_account(username, "first")
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("users.edit"))
+    await fill(ui_user, ui_state.translate("profile.new_password"), "second")
+    await fill(ui_user, ui_state.translate("profile.password_confirmation"), "other")
+    await press(ui_user, ui_state.translate("common.save"))
+
+    await notified(ui_user, ui_state.translate("account.password_mismatch"))
+    ui_state.logout()
+    ui_state.login(username, "first")
+
+
+async def test_the_administrator_cannot_change_their_own_role(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The role of the administrator is shown but cannot be changed."""
+    _open_user_management(ui_state, running_server)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("users.edit"))
+
+    await ui_user.should_see(ui_state.translate("users.own_role"))
+    with ui_user:
+        role = max(ui_user.find(kind=ui.select).elements, key=lambda e: e.id)
+    assert role.enabled is False
+
+
+async def test_an_account_is_deleted_after_confirmation(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The deletion asks for a confirmation, then removes the account."""
+    _open_user_management(ui_state, running_server)
+    username = unique_name("player")
+    ui_state.create_account(username, "secret", avatar="bk.png")
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("common.delete"))
+    await ui_user.should_see(
+        ui_state.translate("users.confirm_delete", username=username)
+    )
+    await press(ui_user, ui_state.translate("common.confirm"))
+
+    await notified(ui_user, ui_state.translate("users.deleted", username=username))
+    await eventually(lambda: username not in ui_state.user_names())
+    assert ui_state.config.account_avatar(username) is None
+    assert not shows_button(ui_user, ui_state.translate("common.delete"))
+
+
+async def test_the_administrator_cannot_delete_their_own_account(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The account of the administrator offers no `Delete` button."""
+    _open_user_management(ui_state, running_server)
+    await ui_user.open("/")
+
+    await ui_user.should_see(ADMIN_USERNAME)
+    assert shows_button(ui_user, ui_state.translate("users.edit"))
+    assert not shows_button(ui_user, ui_state.translate("common.delete"))

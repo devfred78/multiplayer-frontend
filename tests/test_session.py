@@ -318,6 +318,46 @@ def test_updating_a_profile_needs_an_account(session: FrontendSession) -> None:
         session.update_profile(password="secret")
 
 
+def test_an_administrator_changes_the_role_of_an_account(
+    admin_session: FrontendSession,
+) -> None:
+    """The role sent by an administrator is applied to the account."""
+    username = unique_name("player")
+    admin_session.create_account(username, "secret")
+
+    admin_session.update_profile(username=username, role=UserRole.SERVER_ADMIN)
+
+    accounts = {item.username: item.role for item in admin_session.list_all_users()}
+    assert accounts[username] is UserRole.SERVER_ADMIN
+
+
+def test_an_administrator_deletes_an_account(admin_session: FrontendSession) -> None:
+    """A deleted account disappears and can no longer log in."""
+    username = unique_name("player")
+    admin_session.create_account(username, "secret")
+
+    admin_session.delete_account(username)
+
+    accounts = {item.username for item in admin_session.list_all_users()}
+    assert username not in accounts
+    with pytest.raises(ServerCommunicationError):
+        admin_session.login(username, "secret")
+
+
+def test_an_administrator_cannot_delete_their_own_account(
+    admin_session: FrontendSession,
+) -> None:
+    """The server refuses the deletion of the account issuing it."""
+    with pytest.raises(ServerCommunicationError):
+        admin_session.delete_account(ADMIN_USERNAME)
+
+
+def test_deleting_an_account_needs_its_name(admin_session: FrontendSession) -> None:
+    """A deletion without any account name is refused."""
+    with pytest.raises(ValueError):
+        admin_session.delete_account("")
+
+
 def test_the_connected_users_are_listed(admin_session: FrontendSession) -> None:
     """The administrator appears in the list of the connected users."""
     users = admin_session.list_users()

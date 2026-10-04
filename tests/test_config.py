@@ -312,6 +312,22 @@ def test_the_language_of_another_account_can_be_stored_alone(
     assert config.language == DEFAULT_LANGUAGE
 
 
+def test_the_customisations_of_an_account_can_be_forgotten(
+    config: FrontendConfig, config_path: Path
+) -> None:
+    """Forgetting an account removes its section, and only that one."""
+    config.set_account_avatar("alice", "wq.png")
+    config.set_account_avatar("bob", "bk.png")
+
+    config.forget_account("alice")
+    config.forget_account("unknown")
+
+    assert config.account_avatar("alice") is None
+    assert config.account_avatar("bob") == "bk.png"
+    stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
+    assert "alice" not in stored
+
+
 def test_a_participation_can_be_forgotten(config: FrontendConfig) -> None:
     """Leaving a game forgets its participation."""
     config.add_participation("alice", "game-1", ParticipationRole.PLAYER)

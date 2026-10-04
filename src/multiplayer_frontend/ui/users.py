@@ -6,6 +6,12 @@ administrator create a new account. The creation window is the one offered to
 a visitor, with the choice of the role of the account in addition, so an
 administrator may create a player or another server administrator, even when
 the server refuses the account creations of the visitors.
+
+Each account of the list may also be edited (password, role, language and
+avatar) or deleted. The protocol offers no way to rename an account, so its
+name is only displayed. The administrator may neither change their own role
+nor delete their own account, which could leave the server without any
+administrator.
 """
 
 import logging
@@ -14,9 +20,11 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import AccessLevel
+from ..constants import AccessLevel, UserRole
+from ..models import UserAccount
 from ..state import ApplicationState
-from ..viewmodel import role_label_key
+from ..viewmodel import CREATABLE_ROLES, role_label_key
+from .components import ImagePicker, LanguageSelect, confirm, guarded
 from .connection import open_account_dialog
 
 logger = logging.getLogger(__name__)
@@ -70,12 +78,157 @@ class UsersArea:
                 )
                 return
             for account in sorted(state.users, key=lambda item: item.username.lower()):
-                with ui.row().classes("w-full items-center justify-between no-wrap"):
-                    ui.label(account.username)
-                    ui.label(state.translate(role_label_key(account.role))).classes(
-                        "text-sm text-gray-600"
-                    )
+                self._render_account(account)
+
+    def _render_account(self, account: UserAccount) -> None:
+        """Draws one account of the list, with its buttons.
+
+        Args:
+            account (UserAccount): The account to draw.
+        """
+        state = self.__state
+        is_self = account.username == state.username
+        with ui.row().classes("w-full items-center gap-2 no-wrap"):
+            avatar = state.assets.avatar_url(
+                state.config.account_avatar(account.username)
+                or state.assets.default_avatar
+            )
+            if avatar:
+                ui.image(avatar).classes("w-8 h-8 rounded")
+            ui.label(account.username).classes("grow")
+            ui.label(state.translate(role_label_key(account.role))).classes(
+                "text-sm text-gray-600"
+            )
+            ui.button(
+                state.translate("users.edit"),
+                icon="edit",
+                on_click=lambda _=None, chosen=account: self._open_edit_dialog(chosen),
+            ).props("flat dense")
+            if not is_self:
+                ui.button(
+                    state.translate("common.delete"),
+                    icon="delete",
+                    on_click=lambda _=None, chosen=account: self._delete(chosen),
+                ).props("flat dense color=negative")
 
     def _open_account_dialog(self) -> None:
         """Opens the window creating an account whose role may be chosen."""
         open_account_dialog(self.__state, self.__on_change, choose_role=True)
+
+    def _open_edit_dialog(self, account: UserAccount) -> None:
+        """Opens the window editing an account.
+
+        Args:
+            account (UserAccount): The account to edit.
+        """
+        state = self.__state
+        is_self = account.username == state.username
+        # A group administrator keeps its role unless another one is chosen.
+        roles = (
+            CREATABLE_ROLES
+            if account.role in CREATABLE_ROLES
+            else (*CREATABLE_ROLES, account.role)
+        )
+        with ui.dialog() as dialog, ui.card().classes("w-96"):
+            ui.label(state.translate("users.edit_title")).classes("text-lg font-medium")
+            ui.input(
+                label=state.translate("account.username"), value=account.username
+            ).classes("w-full").props("readonly")
+            ui.label(state.translate("users.rename_unsupported")).classes(
+                "text-xs text-gray-500"
+            )
+            password = ui.input(
+                label=state.translate("profile.new_password"), password=True
+            ).classes("w-full")
+            confirmation = ui.input(
+                label=state.translate("profile.password_confirmation"), password=True
+            ).classes("w-full")
+            ui.label(state.translate("users.password_hint")).classes(
+                "text-xs text-gray-500"
+            )
+            role = ui.select(
+                options={
+                    choice.value: state.translate(role_label_key(choice))
+                    for choice in roles
+                },
+                value=account.role.value,
+                label=state.translate("account.role"),
+            ).classes("w-full")
+            if is_self:
+                role.disable()
+                ui.label(state.translate("users.own_role")).classes(
+                    "text-xs text-gray-500"
+                )
+            ui.label(state.translate("account.language")).classes(
+                "text-sm text-gray-600"
+            )
+            language = LanguageSelect(
+                state, state.config.account_language(account.username)
+            )
+            avatar = ImagePicker(
+                state,
+                state.translate("account.choose_avatar"),
+                state.assets.avatars,
+                state.config.account_avatar(account.username)
+                or state.assets.default_avatar,
+                avatars=True,
+            )
+
+            async def save() -> None:
+                """Saves the changes made in the window."""
+                if (password.value or "") != (confirmation.value or ""):
+                    ui.notify(
+                        state.translate("account.password_mismatch"), type="warning"
+                    )
+                    return
+                chosen = UserRole(role.value)
+                succeeded, _ = await guarded(
+                    state,
+                    lambda: state.update_account(
+                        account.username,
+                        password=password.value or None,
+                        role=chosen if chosen != account.role else None,
+                        language=language.value,
+                        avatar=avatar.value,
+                    ),
+                    failure_key="users.update_failed",
+                )
+                if succeeded:
+                    ui.notify(
+                        state.translate("users.updated", username=account.username),
+                        type="positive",
+                    )
+                    dialog.close()
+                    self.__on_change()
+
+            with ui.row().classes("justify-end w-full"):
+                ui.button(
+                    state.translate("common.cancel"), on_click=dialog.close
+                ).props("flat")
+                ui.button(state.translate("common.save"), on_click=save).props(
+                    "color=primary"
+                )
+        dialog.open()
+
+    async def _delete(self, account: UserAccount) -> None:
+        """Deletes an account, after confirmation.
+
+        Args:
+            account (UserAccount): The account to delete.
+        """
+        state = self.__state
+        if not await confirm(
+            state, state.translate("users.confirm_delete", username=account.username)
+        ):
+            return
+        succeeded, _ = await guarded(
+            state,
+            lambda: state.delete_account(account.username),
+            failure_key="users.delete_failed",
+        )
+        if succeeded:
+            ui.notify(
+                state.translate("users.deleted", username=account.username),
+                type="positive",
+            )
+        self.__on_change()

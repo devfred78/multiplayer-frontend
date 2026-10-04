@@ -384,7 +384,10 @@ Clicking the `New group` button opens an area displaying the options for creatin
 
 This mode, accessible only to the server administrator, allows user accounts to be managed. It is accessible by clicking the `User management` button in the menu area. It displays:
 - A `Create a user` button, which opens the same window as the account creation from the connection area, with in addition the choice of the role of the account: player (the default) or server administrator. This creation remains possible when account creation is forbidden in the server settings.
-- The list of the accounts registered on the server, with the role of each of them.
+- The list of the accounts registered on the server, with the avatar and the role of each of them. Each account of the list offers:
+  - An `Edit` button, which opens a window used to change the password (left empty to keep it), the role, the language and the avatar of the account. The name of the account is displayed there without being editable, as the protocol of the multiplayer server does not allow an account to be renamed.
+  - A `Delete` button, which deletes the account after confirmation. The customisations of the account stored by the frontend (language, avatar...) are deleted with it.
+- The administrator may neither change their own role nor delete their own account, so that the server is never left without an administrator.
 
 #### Main area in "Server settings" mode
 

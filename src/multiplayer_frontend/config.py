@@ -393,6 +393,18 @@ class FrontendConfig:
             accounts[key] = section
         return section
 
+    def forget_account(self, username: str) -> None:
+        """Removes every customisation stored for an account.
+
+        Args:
+            username (str): The name of the account, typically just deleted
+                from the server.
+        """
+        accounts = self.__data.setdefault("accounts", {})
+        if username in accounts:
+            del accounts[username]
+            self._touch()
+
     def account_language(self, username: str | None) -> str | None:
         """Returns the language chosen by an account.
 

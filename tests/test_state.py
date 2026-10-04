@@ -353,6 +353,53 @@ def test_an_administrator_creates_an_account_with_a_role(
     assert admin_state.access_level is AccessLevel.ADMIN
 
 
+def test_an_administrator_updates_another_account(
+    admin_state: ApplicationState,
+) -> None:
+    """Password and role reach the server, language and avatar the file."""
+    username = unique_name("player")
+    admin_state.create_account(username, "first")
+
+    admin_state.update_account(
+        username,
+        password="second",
+        role=UserRole.SERVER_ADMIN,
+        language="fr",
+        avatar="bk.png",
+    )
+
+    accounts = {account.username: account.role for account in admin_state.users}
+    assert accounts[username] is UserRole.SERVER_ADMIN
+    assert admin_state.config.account_language(username) == "fr"
+    assert admin_state.config.account_avatar(username) == "bk.png"
+    assert admin_state.config.language == "en"
+    assert admin_state.translator.language == "en"
+    admin_state.logout()
+    admin_state.login(username, "second")
+    assert admin_state.access_level is AccessLevel.ADMIN
+
+
+def test_an_administrator_cannot_change_their_own_role(
+    admin_state: ApplicationState,
+) -> None:
+    """Demoting oneself is refused before any request."""
+    with pytest.raises(ValueError):
+        admin_state.update_account(ADMIN_USERNAME, role=UserRole.PLAYER)
+
+    assert admin_state.role is UserRole.SERVER_ADMIN
+
+
+def test_a_deleted_account_is_forgotten(admin_state: ApplicationState) -> None:
+    """Deleting an account removes it from the list and from the file."""
+    username = unique_name("player")
+    admin_state.create_account(username, "secret", avatar="bk.png")
+
+    admin_state.delete_account(username)
+
+    assert username not in admin_state.user_names()
+    assert admin_state.config.account_avatar(username) is None
+
+
 # ---------------------------------------------------------------------- #
 # Groups
 # ---------------------------------------------------------------------- #

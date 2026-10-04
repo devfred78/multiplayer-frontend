@@ -591,18 +591,25 @@ class FrontendSession:
         password: str | None = None,
         email: str | None = None,
         username: str | None = None,
+        role: UserRole | None = None,
     ) -> None:
         """Updates a user account on the multiplayer server.
+
+        An account other than the authenticated one, as well as the role of
+        any account, may only be updated by a server administrator. The
+        protocol offers no way to rename an account.
 
         Args:
             password (str | None): The new password. Defaults to `None`.
             email (str | None): The new email address. Defaults to `None`.
             username (str | None): The account to update. When `None`, the
                 authenticated account is updated. Defaults to `None`.
+            role (UserRole | None): The new role of the account. Defaults to
+                `None`, which leaves the role unchanged.
 
         Raises:
             ValueError: If no account can be determined, or if neither a
-                password nor an email address is provided.
+                password, an email address nor a role is provided.
             ServerCommunicationError: If the server refuses the update.
         """
         target = username or self.username
@@ -611,17 +618,39 @@ class FrontendSession:
                 "No account to update: no user is authenticated and no user "
                 "name was provided."
             )
-        if password is None and email is None:
+        if password is None and email is None and role is None:
             raise ValueError(
-                "Nothing to update: neither a password nor an email address "
-                "was provided."
+                "Nothing to update: neither a password, an email address nor "
+                "a role was provided."
             )
         self._request(
             Command.USER_UPDATE,
             **self._clean(
-                {"username": target, "password": password, "email": email}
+                {
+                    "username": target,
+                    "password": password,
+                    "email": email,
+                    "role": role.value if role is not None else None,
+                }
             ),
         )
+
+    def delete_account(self, username: str) -> None:
+        """Deletes a user account from the multiplayer server.
+
+        Only a server administrator may issue this request, and the server
+        refuses to delete the account of the administrator issuing it.
+
+        Args:
+            username (str): The account to delete.
+
+        Raises:
+            ValueError: If the account name is empty.
+            ServerCommunicationError: If the server refuses the deletion.
+        """
+        if not username:
+            raise ValueError("An account name is required to delete an account.")
+        self._request(Command.USER_DELETE, username=username)
 
     def set_group_administration(
         self,

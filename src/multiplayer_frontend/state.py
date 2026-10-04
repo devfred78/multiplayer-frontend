@@ -508,6 +508,69 @@ class ApplicationState:
         if avatar:
             self.config.set_account_avatar(self.username, avatar)
 
+    def update_account(
+        self,
+        username: str,
+        *,
+        password: str | None = None,
+        role: UserRole | None = None,
+        language: str | None = None,
+        avatar: str | None = None,
+    ) -> None:
+        """Updates any account, on behalf of a server administrator.
+
+        The password and the role are sent to the multiplayer server; the
+        language and the avatar are stored by the frontend. The protocol
+        offers no way to rename an account.
+
+        Args:
+            username (str): The account to update.
+            password (str | None): The new password. Defaults to `None`,
+                which keeps the current one.
+            role (UserRole | None): The new role. Defaults to `None`, which
+                keeps the current one.
+            language (str | None): The new language. Defaults to `None`.
+            avatar (str | None): The new avatar. Defaults to `None`.
+
+        Raises:
+            ValueError: If the administrator tries to change their own role,
+                which could leave the server without any administrator.
+            ServerCommunicationError: If the server refuses the update.
+        """
+        if role is not None and username == self.username and role != self.role:
+            raise ValueError("A server administrator cannot change their own role.")
+        if password or role is not None:
+            self.session.update_profile(
+                username=username, password=password or None, role=role
+            )
+        if language:
+            if username == self.username:
+                self.set_language(language)
+            else:
+                self.config.set_account_language(username, language, select=False)
+        if avatar:
+            self.config.set_account_avatar(username, avatar)
+        self._refresh_accounts()
+
+    def delete_account(self, username: str) -> None:
+        """Deletes an account, on behalf of a server administrator.
+
+        The customisations stored by the frontend for the account are
+        forgotten together with it.
+
+        Args:
+            username (str): The account to delete.
+
+        Raises:
+            ValueError: If the account name is empty.
+            ServerCommunicationError: If the server refuses the deletion, for
+                example when the administrator tries to delete their own
+                account.
+        """
+        self.session.delete_account(username)
+        self.config.forget_account(username)
+        self._refresh_accounts()
+
     # ------------------------------------------------------------------ #
     # Reading the data of the server
     # ------------------------------------------------------------------ #
