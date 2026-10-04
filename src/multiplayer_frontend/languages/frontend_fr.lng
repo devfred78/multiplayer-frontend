@@ -40,9 +40,11 @@
   "server_info.connected_users": "Utilisateurs connectés",
   "server_info.disconnect": "Déconnecter",
   "server_info.restart": "Redémarrer",
+  "server_info.save": "Sauvegarder",
   "server_info.confirm_disconnect": "Voulez-vous vraiment déconnecter le frontend du serveur ?",
   "server_info.confirm_restart": "Voulez-vous vraiment redémarrer le serveur ? Tous les clients connectés seront déconnectés.",
   "server_info.restart_requested": "Le redémarrage du serveur a été demandé.",
+  "server_info.save_requested": "La sauvegarde des données du serveur a été effectuée.",
 
   "connection.not_connected": "Non connecté",
   "connection.username": "Nom d'utilisateur",

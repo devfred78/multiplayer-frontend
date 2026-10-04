@@ -40,9 +40,11 @@
   "server_info.connected_users": "Connected users",
   "server_info.disconnect": "Disconnect",
   "server_info.restart": "Restart",
+  "server_info.save": "Save",
   "server_info.confirm_disconnect": "Do you really want to disconnect the frontend from the server?",
   "server_info.confirm_restart": "Do you really want to restart the server? Every connected client will be disconnected.",
   "server_info.restart_requested": "The server has been asked to restart.",
+  "server_info.save_requested": "Server data was saved successfully.",
 
   "connection.not_connected": "Not connected",
   "connection.username": "User name",

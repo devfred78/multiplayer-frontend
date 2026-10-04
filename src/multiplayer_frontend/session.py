@@ -1305,3 +1305,13 @@ class FrontendSession:
         if delay < 0:
             raise ValueError(f"The delay cannot be negative: {delay}.")
         self._request(Command.SERVER_CONTROL, action=action.value, delay=delay)
+
+    def save_persistence(self) -> None:
+        """Asks the multiplayer server to immediately persist its data.
+
+        Raises:
+            ServerCommunicationError: If the server refuses the request, which
+                happens below the `ADMIN` access level, or if persistence is
+                disabled on the server.
+        """
+        self._request(Command.SERVER_PERSISTENCE_SAVE)

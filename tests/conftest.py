@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from multiplayer.save import SaveFormat
 from multiplayer.server import GameServer
 from nicegui import ElementFilter, ui
 from nicegui.testing.user import User
@@ -156,6 +157,24 @@ def running_server() -> Iterator[ServerHandle]:
         ServerHandle: The running server and its address.
     """
     yield from start_server(name="Test server")
+
+
+@pytest.fixture
+def persisting_server(tmp_path: Path) -> Iterator[ServerHandle]:
+    """Provides a multiplayer server configured with JSON persistence.
+
+    Args:
+        tmp_path (Path): The temporary directory of the test.
+
+    Yields:
+        ServerHandle: The running server and its address.
+    """
+    save_file = tmp_path / "multiplayer.json"
+    yield from start_server(
+        name="Persisting server",
+        persistence_mode=SaveFormat.JSON,
+        persistence_path=save_file,
+    )
 
 
 @pytest.fixture

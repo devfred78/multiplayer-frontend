@@ -150,6 +150,7 @@ La zone d'information serveur présente les caractéristiques du serveur multipl
 Les caractéristiques affichées sont:
 - Nom du serveur
 - Adresse IP du serveur (`ADMIN` uniquement)
+- Un bouton `Sauvegarder` pour demander une sauvegarde immédiate de la persistance au serveur (`ADMIN` uniquement)
 - Un bouton `Déconnecter` pour déconnecter le frontend du serveur (`ADMIN` uniquement)
 - Un bouton `Redémarrer` pour redémarrer le serveur (`ADMIN` uniquement)
 - Nombre d'utilisateurs connectés au serveur

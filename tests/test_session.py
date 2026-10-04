@@ -885,6 +885,31 @@ def test_stopping_the_server_is_refused_below_the_administration_level(
         connected_session.control_server(ServerAction.STOP)
 
 
+def test_the_server_can_be_asked_to_save_persistence(
+    persisting_server: ServerHandle, session: FrontendSession
+) -> None:
+    """The persistence save request is accepted by the server."""
+    session.connect(persisting_server.host, persisting_server.port)
+    session.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    session.save_persistence()
+
+
+def test_saving_persistence_when_disabled_raises_an_error(
+    admin_session: FrontendSession,
+) -> None:
+    """The server returns an error when persistence is disabled."""
+    with pytest.raises(ServerCommunicationError):
+        admin_session.save_persistence()
+
+
+def test_saving_persistence_is_refused_below_the_administration_level(
+    connected_session: FrontendSession,
+) -> None:
+    """A basic connection may not ask the server to persist data."""
+    with pytest.raises(ServerCommunicationError):
+        connected_session.save_persistence()
+
+
 # ---------------------------------------------------------------------- #
 # Notifications
 # ---------------------------------------------------------------------- #

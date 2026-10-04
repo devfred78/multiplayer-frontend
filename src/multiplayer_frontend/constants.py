@@ -243,6 +243,7 @@ class Command(StrEnum):
     SERVER_CONFIG_GET = "SERVER_CONFIG_GET"
     SERVER_CONFIG_SET = "SERVER_CONFIG_SET"
     SERVER_CONTROL = "SERVER_CONTROL"
+    SERVER_PERSISTENCE_SAVE = "SERVER_PERSISTENCE_SAVE"
 
 
 # Notification types the frontend subscribes to.

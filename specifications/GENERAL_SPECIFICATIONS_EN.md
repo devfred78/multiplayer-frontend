@@ -151,6 +151,7 @@ The server information area displays the characteristics of the multiplayer serv
 The displayed characteristics are:
 - Server name
 - Server IP address (`ADMIN` only)
+- A `Save` button to request an immediate persistence save on the server (`ADMIN` only)
 - A `Disconnect` button to disconnect the frontend from the server (`ADMIN` only)
 - A `Restart` button to restart the server (`ADMIN` only)
 - Number of users connected to the server

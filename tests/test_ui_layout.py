@@ -124,6 +124,19 @@ async def test_the_server_area_shows_everything_to_an_administrator(
     )
     assert shows_button(ui_user, ui_state.translate("server_info.disconnect"))
     assert shows_button(ui_user, ui_state.translate("server_info.restart"))
+    assert shows_button(ui_user, ui_state.translate("server_info.save"))
+
+
+async def test_the_server_area_asks_the_server_to_save_persistence(
+    ui_user: User, ui_state: ApplicationState, persisting_server: ServerHandle
+) -> None:
+    """Clicking the save button asks the server to save its persistence."""
+    ui_state.connect(persisting_server.host, persisting_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("server_info.save"))
+    await notified(ui_user, ui_state.translate("server_info.save_requested"))
 
 
 async def test_the_server_area_disconnects_after_confirmation(

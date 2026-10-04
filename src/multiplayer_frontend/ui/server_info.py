@@ -4,9 +4,9 @@ The area is a collapsible rectangle showing the characteristics of the
 multiplayer server the frontend is connected to. It is hidden while the
 frontend is not connected to any server.
 
-The address of the server and the `Disconnect` and `Restart` buttons are only
-shown to a server administrator, and both buttons ask for a confirmation
-before acting.
+The address of the server, the `Disconnect` and `Restart` buttons (both asking
+for a confirmation before acting), and the `Save` button are only shown to a
+server administrator.
 """
 
 import logging
@@ -69,6 +69,10 @@ class ServerInfoArea:
             if is_admin:
                 with ui.row().classes("gap-2"):
                     ui.button(
+                        state.translate("server_info.save"),
+                        on_click=self._save,
+                    ).props("dense outline color=primary")
+                    ui.button(
                         state.translate("server_info.disconnect"),
                         on_click=self._disconnect,
                     ).props("dense outline color=negative")
@@ -76,6 +80,16 @@ class ServerInfoArea:
                         state.translate("server_info.restart"),
                         on_click=self._restart,
                     ).props("dense outline color=warning")
+
+    async def _save(self) -> None:
+        """Asks the server to immediately save its persistent data."""
+        state = self.__state
+        succeeded, _ = await guarded(state, state.save_persistence)
+        if succeeded:
+            ui.notify(
+                state.translate("server_info.save_requested"), type="positive"
+            )
+        self.__on_change()
 
     async def _disconnect(self) -> None:
         """Disconnects the frontend from the server, after confirmation."""

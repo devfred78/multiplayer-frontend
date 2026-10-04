@@ -1198,6 +1198,14 @@ class ApplicationState:
         """
         self.session.control_server(ServerAction.RESTART)
 
+    def save_persistence(self) -> None:
+        """Asks the multiplayer server to immediately persist its data.
+
+        Raises:
+            ServerCommunicationError: If the server refuses the request.
+        """
+        self.session.save_persistence()
+
     # ------------------------------------------------------------------ #
     # Change detection
     # ------------------------------------------------------------------ #

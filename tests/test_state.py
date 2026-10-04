@@ -714,6 +714,21 @@ def test_the_server_can_be_asked_to_restart(
     admin_state.restart_server()
 
 
+def test_the_server_can_be_asked_to_save_persistence(
+    persisting_server: ServerHandle,
+    state_factory: Callable[[FrontendSession | None], ApplicationState],
+) -> None:
+    """The persistence save request is accepted by the server."""
+    session = FrontendSession()
+    try:
+        session.connect(persisting_server.host, persisting_server.port)
+        session.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+        state = state_factory(session)
+        state.save_persistence()
+    finally:
+        session.disconnect()
+
+
 # ---------------------------------------------------------------------- #
 # Change detection
 # ---------------------------------------------------------------------- #
