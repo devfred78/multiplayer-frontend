@@ -31,6 +31,7 @@
 
   "menu.title": "Menu",
   "menu.home": "Home",
+  "menu.user_management": "User management",
   "menu.server_settings": "Server settings",
 
   "server_info.title": "Server",
@@ -63,6 +64,7 @@
   "account.password": "Password",
   "account.password_confirmation": "Password confirmation",
   "account.email": "Email",
+  "account.role": "Role",
   "account.language": "Language",
   "account.avatar": "Avatar",
   "account.choose_avatar": "Choose an avatar",
@@ -70,6 +72,11 @@
   "account.password_mismatch": "The password and its confirmation do not match.",
   "account.missing_credentials": "A user name and a password are required.",
   "account.creation_failed": "Account creation failed: {reason}",
+
+  "users.title": "User management",
+  "users.create": "Create a user",
+  "users.accounts": "Registered accounts",
+  "users.no_account": "No account is registered on this server.",
 
   "profile.title": "Edit profile",
   "profile.new_password": "New password",

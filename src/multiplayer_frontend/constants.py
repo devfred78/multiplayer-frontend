@@ -193,6 +193,7 @@ class MainAreaMode(StrEnum):
     """Mode of the main area of the window, selected from the menu area."""
 
     HOME = "home"
+    USER_MANAGEMENT = "user_management"
     SERVER_SETTINGS = "server_settings"
 
 

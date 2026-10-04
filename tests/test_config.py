@@ -302,6 +302,16 @@ def test_the_participations_are_remembered(config: FrontendConfig) -> None:
     }
 
 
+def test_the_language_of_another_account_can_be_stored_alone(
+    config: FrontendConfig,
+) -> None:
+    """Storing the language of an account may leave the interface as it is."""
+    config.set_account_language("alice", "fr", select=False)
+
+    assert config.account_language("alice") == "fr"
+    assert config.language == DEFAULT_LANGUAGE
+
+
 def test_a_participation_can_be_forgotten(config: FrontendConfig) -> None:
     """Leaving a game forgets its participation."""
     config.add_participation("alice", "game-1", ParticipationRole.PLAYER)

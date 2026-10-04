@@ -62,6 +62,7 @@ async def test_the_menu_only_offers_the_home_below_the_administration_level(
 
     await ui_user.should_see(ui_state.translate("menu.title"))
     assert shows_button(ui_user, ui_state.translate("menu.home"))
+    assert not shows_button(ui_user, ui_state.translate("menu.user_management"))
     assert not shows_button(ui_user, ui_state.translate("menu.server_settings"))
 
 

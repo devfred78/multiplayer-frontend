@@ -160,6 +160,7 @@ Les caractéristiques affichées sont:
 
 Les choix disponibles dans la zone de menu dépendent du rôle de l'utilisateur connecté. En fonction de ces choix, le mode de la zone principale sera modifié. Les choix du menu sont:
 - Accueil
+- Gestion des utilisateurs (`ADMIN` uniquement)
 - Réglages serveur (`ADMIN` uniquement)
 
 #### Zone de connexion
@@ -378,6 +379,12 @@ Un clic sur le bouton `Nouveau groupe` ouvre une zone où sont affichées les op
 - Illustration du groupe (optionnel)
 - Adminstrateurs du groupe: liste à choix multiples parmi les utilisateurs du serveur (par défaut: l'utilisateur administrateur qui crée le groupe)
 - Un bouton `Créer` pour créer le groupe
+
+#### Zone principale en mode "Gestion des utilisateurs"
+
+Ce mode, accessible uniquement par l'administrateur du serveur, permet de gérer les comptes utilisateurs. Il est accessible en cliquant sur le bouton `Gestion des utilisateurs` dans la zone de menu. Il affiche:
+- Un bouton `Créer un utilisateur`, qui ouvre la même fenêtre que la création de compte depuis la zone de connexion, avec en plus le choix du rôle du compte: joueur (par défaut) ou administrateur du serveur. Cette création reste possible lorsque la création de compte est interdite dans les réglages du serveur.
+- La liste des comptes enregistrés sur le serveur, avec le rôle de chacun.
 
 #### Zone principale en mode "Réglages du serveur"
 

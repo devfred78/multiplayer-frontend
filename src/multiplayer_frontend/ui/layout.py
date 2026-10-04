@@ -22,6 +22,7 @@ from .home import HomeArea
 from .menu import MenuArea
 from .server_info import ServerInfoArea
 from .settings import SettingsArea
+from .users import UsersArea
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,7 @@ class PageView:
                 self.__main: ui.element = ui.column().classes("grow gap-4")
 
         self.__home: HomeArea | None = None
+        self.__users: UsersArea | None = None
         self.__settings: SettingsArea | None = None
         self.__signature: tuple[Any, ...] = state.signature()
         self.render_main()
@@ -75,12 +77,15 @@ class PageView:
         """Redraws the main area, according to the selected mode."""
         self.__main.clear()
         with self.__main:
+            self.__home = None
+            self.__users = None
+            self.__settings = None
             if self.state.mode is MainAreaMode.SERVER_SETTINGS:
                 self.__settings = SettingsArea(self.state, self.render)
-                self.__home = None
+            elif self.state.mode is MainAreaMode.USER_MANAGEMENT:
+                self.__users = UsersArea(self.state, self.render)
             else:
                 self.__home = HomeArea(self.state, self.render)
-                self.__settings = None
 
     # ------------------------------------------------------------------ #
     # Automatic updates

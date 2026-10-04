@@ -438,11 +438,14 @@ class ApplicationState:
         email: str | None = None,
         language: str | None = None,
         avatar: str | None = None,
+        role: UserRole | None = None,
     ) -> str:
         """Creates a user account and stores its interface customisations.
 
         The account itself is managed by the multiplayer server; only the
-        language and the avatar are stored by the frontend.
+        language and the avatar are stored by the frontend. The language of
+        the account does not change the language of the interface, since the
+        account is not logged in by its creation.
 
         Args:
             username (str): The name of the account to create.
@@ -453,6 +456,9 @@ class ApplicationState:
                 Defaults to `None`.
             avatar (str | None): The avatar chosen for the account. Defaults
                 to `None`.
+            role (UserRole | None): The role of the account, which only a
+                server administrator may choose. When `None`, the server
+                applies the `PLAYER` role. Defaults to `None`.
 
         Returns:
             str: The name of the created account.
@@ -461,11 +467,16 @@ class ApplicationState:
             ValueError: If the name or the password is empty.
             ServerCommunicationError: If the server refuses the creation.
         """
-        created = self.session.create_account(username, password, email=email or None)
+        created = self.session.create_account(
+            username, password, email=email or None, role=role
+        )
         if language:
-            self.config.set_account_language(created, language)
+            self.config.set_account_language(created, language, select=False)
         if avatar:
             self.config.set_account_avatar(created, avatar)
+        if self.access_level >= AccessLevel.ADMIN:
+            # The administrator sees the list of every account: show the new one.
+            self._refresh_accounts()
         return created
 
     def update_profile(

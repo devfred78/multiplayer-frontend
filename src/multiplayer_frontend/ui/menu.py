@@ -1,8 +1,8 @@
 """Menu area, on the left side of the window.
 
 The area is a fixed-size sidebar offering the modes of the main area. The
-choices depend on the role of the connected user: the "Server settings" mode
-is reserved to a server administrator.
+choices depend on the role of the connected user: the "User management" and
+"Server settings" modes are reserved to a server administrator.
 """
 
 import logging
@@ -20,12 +20,14 @@ logger = logging.getLogger(__name__)
 # Icon displayed next to each mode of the main area.
 MODE_ICONS: dict[MainAreaMode, str] = {
     MainAreaMode.HOME: "home",
+    MainAreaMode.USER_MANAGEMENT: "manage_accounts",
     MainAreaMode.SERVER_SETTINGS: "settings",
 }
 
 # Translation key of the name of each mode of the main area.
 MODE_LABELS: dict[MainAreaMode, str] = {
     MainAreaMode.HOME: "menu.home",
+    MainAreaMode.USER_MANAGEMENT: "menu.user_management",
     MainAreaMode.SERVER_SETTINGS: "menu.server_settings",
 }
 

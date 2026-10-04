@@ -334,6 +334,25 @@ def test_the_role_and_the_administered_groups_are_exposed(
     assert admin_state.managed_groups == ()
 
 
+def test_an_administrator_creates_an_account_with_a_role(
+    admin_state: ApplicationState,
+) -> None:
+    """The role chosen by an administrator is applied to the new account."""
+    username = unique_name("admin")
+
+    admin_state.create_account(
+        username, "secret", language="fr", role=UserRole.SERVER_ADMIN
+    )
+
+    accounts = {account.username: account.role for account in admin_state.users}
+    assert accounts[username] is UserRole.SERVER_ADMIN
+    assert admin_state.config.account_language(username) == "fr"
+    assert admin_state.config.language == "en"
+    admin_state.logout()
+    admin_state.login(username, "secret")
+    assert admin_state.access_level is AccessLevel.ADMIN
+
+
 # ---------------------------------------------------------------------- #
 # Groups
 # ---------------------------------------------------------------------- #

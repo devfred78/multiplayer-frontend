@@ -161,6 +161,7 @@ The displayed characteristics are:
 
 The choices available in the menu area depend on the role of the connected user. The main area's mode changes according to these choices. The menu choices are:
 - Home
+- User management (`ADMIN` only)
 - Server settings (`ADMIN` only)
 
 #### Connection area
@@ -378,6 +379,12 @@ Clicking the `New group` button opens an area displaying the options for creatin
 - Group illustration (optional)
 - Group administrators: a multiple-choice list of the server's users (by default, the administrator user who creates the group)
 - A `Create` button for creating the group
+
+#### Main area in "User management" mode
+
+This mode, accessible only to the server administrator, allows user accounts to be managed. It is accessible by clicking the `User management` button in the menu area. It displays:
+- A `Create a user` button, which opens the same window as the account creation from the connection area, with in addition the choice of the role of the account: player (the default) or server administrator. This creation remains possible when account creation is forbidden in the server settings.
+- The list of the accounts registered on the server, with the role of each of them.
 
 #### Main area in "Server settings" mode
 

@@ -31,6 +31,7 @@
 
   "menu.title": "Menu",
   "menu.home": "Accueil",
+  "menu.user_management": "Gestion des utilisateurs",
   "menu.server_settings": "Paramètres du serveur",
 
   "server_info.title": "Serveur",
@@ -63,6 +64,7 @@
   "account.password": "Mot de passe",
   "account.password_confirmation": "Confirmation du mot de passe",
   "account.email": "Adresse e-mail",
+  "account.role": "Rôle",
   "account.language": "Langue",
   "account.avatar": "Avatar",
   "account.choose_avatar": "Choisir un avatar",
@@ -70,6 +72,11 @@
   "account.password_mismatch": "Le mot de passe et sa confirmation sont différents.",
   "account.missing_credentials": "Un nom d'utilisateur et un mot de passe sont obligatoires.",
   "account.creation_failed": "Échec de la création du compte : {reason}",
+
+  "users.title": "Gestion des utilisateurs",
+  "users.create": "Créer un utilisateur",
+  "users.accounts": "Comptes enregistrés",
+  "users.no_account": "Aucun compte n'est enregistré sur ce serveur.",
 
   "profile.title": "Modifier le profil",
   "profile.new_password": "Nouveau mot de passe",

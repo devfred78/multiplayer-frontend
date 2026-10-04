@@ -23,6 +23,11 @@ from .models import GameSummary, GroupSummary, ServerConfig
 # Symbol displayed instead of a maximum number when it is unlimited.
 UNLIMITED_SYMBOL = "∞"
 
+# Roles a server administrator may give to the accounts it creates. The group
+# administrator role is not offered: it follows from the administration of a
+# group, assigned when the group is created.
+CREATABLE_ROLES = (UserRole.PLAYER, UserRole.SERVER_ADMIN)
+
 
 class GameActionKind(StrEnum):
     """Action offered to the user on the area opened below a game."""
@@ -148,7 +153,11 @@ def menu_entries(level: AccessLevel) -> tuple[MainAreaMode, ...]:
         tuple[MainAreaMode, ...]: The modes the user may select.
     """
     if level >= AccessLevel.ADMIN:
-        return (MainAreaMode.HOME, MainAreaMode.SERVER_SETTINGS)
+        return (
+            MainAreaMode.HOME,
+            MainAreaMode.USER_MANAGEMENT,
+            MainAreaMode.SERVER_SETTINGS,
+        )
     return (MainAreaMode.HOME,)
 
 

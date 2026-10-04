@@ -409,13 +409,19 @@ class FrontendConfig:
             return language
         return None
 
-    def set_account_language(self, username: str | None, code: str) -> None:
+    def set_account_language(
+        self, username: str | None, code: str, *, select: bool = True
+    ) -> None:
         """Stores the language chosen by an account.
 
         Args:
             username (str | None): The account name, or `None` for an
                 unauthenticated user.
             code (str): The language code to store.
+            select (bool): Whether the language also becomes the language of
+                the interface. `False` when the account is not the one using
+                the frontend, for example an account just created for someone
+                else. Defaults to `True`.
 
         Raises:
             ValueError: If the language is not one of the available languages.
@@ -426,7 +432,8 @@ class FrontendConfig:
                 f"{', '.join(self.available_languages)}."
             )
         self._account(username)["language"] = code
-        self.__data["language"] = code
+        if select:
+            self.__data["language"] = code
         self._touch()
 
     def account_avatar(self, username: str | None) -> str | None:

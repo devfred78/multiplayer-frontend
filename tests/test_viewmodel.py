@@ -185,13 +185,20 @@ def test_the_server_information_area_needs_a_connection() -> None:
         (AccessLevel.BASE, (MainAreaMode.HOME,)),
         (AccessLevel.PLAYER, (MainAreaMode.HOME,)),
         (AccessLevel.GROUP_ADMIN, (MainAreaMode.HOME,)),
-        (AccessLevel.ADMIN, (MainAreaMode.HOME, MainAreaMode.SERVER_SETTINGS)),
+        (
+            AccessLevel.ADMIN,
+            (
+                MainAreaMode.HOME,
+                MainAreaMode.USER_MANAGEMENT,
+                MainAreaMode.SERVER_SETTINGS,
+            ),
+        ),
     ],
 )
 def test_the_menu_offers_the_settings_to_an_administrator_only(
     level: AccessLevel, expected: tuple[MainAreaMode, ...]
 ) -> None:
-    """Only a server administrator may open the server settings.
+    """Only a server administrator may manage the users and the settings.
 
     Args:
         level (AccessLevel): The access level of the frontend.

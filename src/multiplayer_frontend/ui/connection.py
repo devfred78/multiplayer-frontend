@@ -7,7 +7,8 @@ their profile and the log out button.
 
 The account creation and profile windows are also built here, because both
 edit the same information: the credentials handled by the multiplayer server
-and the interface customisations stored by the frontend.
+and the interface customisations stored by the frontend. The account creation
+window is also opened by the "User management" mode of the main area.
 """
 
 import logging
@@ -16,8 +17,14 @@ from typing import Any
 
 from nicegui import ui
 
+from ..constants import UserRole
 from ..state import ApplicationState
-from ..viewmodel import access_level_label_key, can_create_account, role_label_key
+from ..viewmodel import (
+    CREATABLE_ROLES,
+    access_level_label_key,
+    can_create_account,
+    role_label_key,
+)
 from .components import ImagePicker, LanguageSelect, guarded
 
 logger = logging.getLogger(__name__)
@@ -169,78 +176,7 @@ class ConnectionArea:
     # ------------------------------------------------------------------ #
     def _open_account_dialog(self) -> None:
         """Opens the window used to create a user account."""
-        state = self.__state
-        with ui.dialog() as dialog, ui.card().classes("w-96"):
-            ui.label(state.translate("account.create_title")).classes(
-                "text-lg font-medium"
-            )
-            username = ui.input(label=state.translate("account.username")).classes(
-                "w-full"
-            )
-            password = ui.input(
-                label=state.translate("account.password"), password=True
-            ).classes("w-full")
-            confirmation = ui.input(
-                label=state.translate("account.password_confirmation"), password=True
-            ).classes("w-full")
-            email = ui.input(
-                label=(
-                    f"{state.translate('account.email')} "
-                    f"({state.translate('common.optional')})"
-                )
-            ).classes("w-full")
-            ui.label(state.translate("account.language")).classes(
-                "text-sm text-gray-600"
-            )
-            language = LanguageSelect(state)
-            avatar = ImagePicker(
-                state,
-                state.translate("account.choose_avatar"),
-                state.assets.avatars,
-                state.avatar,
-                avatars=True,
-            )
-
-            async def create() -> None:
-                """Creates the account with the values of the window."""
-                if (password.value or "") != (confirmation.value or ""):
-                    ui.notify(
-                        state.translate("account.password_mismatch"), type="warning"
-                    )
-                    return
-                name = (username.value or "").strip()
-                if not name or not password.value:
-                    ui.notify(
-                        state.translate("account.missing_credentials"), type="warning"
-                    )
-                    return
-                succeeded, created = await guarded(
-                    state,
-                    lambda: state.create_account(
-                        name,
-                        password.value or "",
-                        email=(email.value or "").strip() or None,
-                        language=language.value,
-                        avatar=avatar.value,
-                    ),
-                    failure_key="account.creation_failed",
-                )
-                if succeeded:
-                    ui.notify(
-                        state.translate("account.created", username=created),
-                        type="positive",
-                    )
-                    dialog.close()
-                    self.__on_change()
-
-            with ui.row().classes("justify-end w-full"):
-                ui.button(
-                    state.translate("common.cancel"), on_click=dialog.close
-                ).props("flat")
-                ui.button(
-                    state.translate("common.create"), on_click=create
-                ).props("color=primary")
-        dialog.open()
+        open_account_dialog(self.__state, self.__on_change)
 
     # ------------------------------------------------------------------ #
     # Profile edition
@@ -304,3 +240,106 @@ class ConnectionArea:
                     state.translate("profile.save_changes"), on_click=save
                 ).props("color=primary")
         dialog.open()
+
+
+def open_account_dialog(
+    state: ApplicationState,
+    on_created: Callable[[], Any],
+    *,
+    choose_role: bool = False,
+) -> None:
+    """Opens the window used to create a user account.
+
+    The window is used both by a visitor creating their own account and by a
+    server administrator creating an account for someone else; only the
+    latter may choose the role of the account.
+
+    Args:
+        state (ApplicationState): The state of the application.
+        on_created (Callable[[], Any]): The callable redrawing the window
+            once the account is created.
+        choose_role (bool): Whether the window offers the choice of the role
+            of the account. Defaults to `False`.
+    """
+    with ui.dialog() as dialog, ui.card().classes("w-96"):
+        ui.label(state.translate("account.create_title")).classes(
+            "text-lg font-medium"
+        )
+        username = ui.input(label=state.translate("account.username")).classes(
+            "w-full"
+        )
+        password = ui.input(
+            label=state.translate("account.password"), password=True
+        ).classes("w-full")
+        confirmation = ui.input(
+            label=state.translate("account.password_confirmation"), password=True
+        ).classes("w-full")
+        email = ui.input(
+            label=(
+                f"{state.translate('account.email')} "
+                f"({state.translate('common.optional')})"
+            )
+        ).classes("w-full")
+        role = (
+            ui.select(
+                options={
+                    choice.value: state.translate(role_label_key(choice))
+                    for choice in CREATABLE_ROLES
+                },
+                value=UserRole.PLAYER.value,
+                label=state.translate("account.role"),
+            ).classes("w-full")
+            if choose_role
+            else None
+        )
+        ui.label(state.translate("account.language")).classes("text-sm text-gray-600")
+        language = LanguageSelect(state)
+        avatar = ImagePicker(
+            state,
+            state.translate("account.choose_avatar"),
+            state.assets.avatars,
+            # An administrator creates the account of someone else: their
+            # own avatar is not a sensible default.
+            state.assets.default_avatar if choose_role else state.avatar,
+            avatars=True,
+        )
+
+        async def create() -> None:
+            """Creates the account with the values of the window."""
+            if (password.value or "") != (confirmation.value or ""):
+                ui.notify(state.translate("account.password_mismatch"), type="warning")
+                return
+            name = (username.value or "").strip()
+            if not name or not password.value:
+                ui.notify(
+                    state.translate("account.missing_credentials"), type="warning"
+                )
+                return
+            succeeded, created = await guarded(
+                state,
+                lambda: state.create_account(
+                    name,
+                    password.value or "",
+                    email=(email.value or "").strip() or None,
+                    language=language.value,
+                    avatar=avatar.value,
+                    role=UserRole(role.value) if role is not None else None,
+                ),
+                failure_key="account.creation_failed",
+            )
+            if succeeded:
+                ui.notify(
+                    state.translate("account.created", username=created),
+                    type="positive",
+                )
+                dialog.close()
+                on_created()
+
+        with ui.row().classes("justify-end w-full"):
+            ui.button(state.translate("common.cancel"), on_click=dialog.close).props(
+                "flat"
+            )
+            ui.button(state.translate("common.create"), on_click=create).props(
+                "color=primary"
+            )
+    dialog.open()
