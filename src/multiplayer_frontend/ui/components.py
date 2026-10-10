@@ -651,6 +651,8 @@ def group_square(
     state: ApplicationState,
     group: GroupSummary,
     on_click: Callable[[GroupSummary], Any],
+    *,
+    illustration_size: int = 64,
 ) -> None:
     """Draws the square representing a group.
 
@@ -663,6 +665,8 @@ def group_square(
         group (GroupSummary): The group to draw.
         on_click (Callable[[GroupSummary], Any]): The handler called when the
             square is clicked.
+        illustration_size (int): Dimension of the illustration in pixels.
+            Defaults to 64.
     """
     square = ui.element("div").classes("mf-square mf-group")
     with square:
@@ -675,7 +679,9 @@ def group_square(
         )
         if illustration:
             with ui.element("div").classes("mf-square-illustration"):
-                ui.image(illustration)
+                ui.image(illustration).style(
+                    f"width: {illustration_size}px; height: {illustration_size}px;"
+                )
         with ui.element("div").classes("mf-square-footer"):
             ui.label(state.translate("group.games_count", count=group.games_count))
     square.on("click", lambda _=None: on_click(group))
@@ -687,6 +693,7 @@ def game_square(
     on_click: Callable[[GameSummary], Any],
     *,
     marker: str | None = None,
+    illustration_size: int = 64,
 ) -> None:
     """Draws the square representing a game.
 
@@ -703,6 +710,8 @@ def game_square(
         marker (str | None): A one-letter marker drawn at the top right, used
             to tell whether the user takes part as a player or as a
             spectator. Defaults to `None`.
+        illustration_size (int): Dimension of the illustration in pixels.
+            Defaults to 64.
     """
     square = ui.element("div").classes(
         f"mf-square {GAME_COLOR_CLASSES[game.color]}"
@@ -720,7 +729,9 @@ def game_square(
         )
         if illustration:
             with ui.element("div").classes("mf-square-illustration"):
-                ui.image(illustration)
+                ui.image(illustration).style(
+                    f"width: {illustration_size}px; height: {illustration_size}px;"
+                )
         with ui.element("div").classes("mf-square-footer"):
             ui.label(
                 state.translate(

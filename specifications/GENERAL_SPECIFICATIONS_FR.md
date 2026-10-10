@@ -334,7 +334,7 @@ Les groupes sont représentés sous forme d'un carré de couleur bleue, avec:
 - En haut du carré au centre, le nom du groupe.
 - En haut du carré à gauche, un cadenas si le groupe est protégé par un mot de passe.
 - En bas du carré, le nombre de parties dans le groupe.
-- Au centre du carré, une illustration représentant le groupe.
+- Au centre du carré, une illustration représentant le groupe (image de 64 pixels par défaut).
 
 Un clic sur un groupe a un comportement différent selon le niveau d'accès du client:
 - Niveau d'accès `BASE`, `PLAYER` ou `GROUP_ADMIN` sans être administrateur du groupe en question:
@@ -357,7 +357,7 @@ Les parties sont représentées sous forme d'un carré de couleur variable, avec
 - En haut du carré à gauche, un cadenas si la partie est protégée par un mot de passe.
 - En bas du carré à gauche, le nombre de joueurs dans la partie, sur le nombre de joueurs maximum ("Joueurs: 3/5" par exemple).
 - En bas du carré à droite, le nombre d'observateurs de la partie, sur le nombre d'observateurs maximum ("Obs: 2/7" par exemple).
-- Au centre du carré, une illustration représentant la partie. Par défaut, celle-ci reprend celle du groupe.
+- Au centre du carré, une illustration représentant la partie (image de 64 pixels par défaut). Par défaut, celle-ci reprend celle du groupe.
 
 La couleur du carré dépend de l'état de la partie:
 - Vert: la partie est en attente de joueurs

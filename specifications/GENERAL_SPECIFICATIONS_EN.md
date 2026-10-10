@@ -334,7 +334,7 @@ Groups are represented as blue squares with:
 - The group name at the top center of the square.
 - A padlock at the top left of the square if the group is password-protected.
 - The number of games in the group at the bottom of the square.
-- An illustration representing the group in the center of the square.
+- An illustration representing the group in the center of the square (64-pixel image by default).
 
 Clicking a group behaves differently depending on the client's access level:
 - Access level `BASE`, `PLAYER`, or `GROUP_ADMIN` without being an administrator of the group in question:
@@ -357,7 +357,7 @@ Games are represented as squares whose color varies, with:
 - A padlock at the top left of the square if the game is password-protected.
 - The number of players in the game out of the maximum number of players at the bottom left of the square (for example, "Players: 3/5").
 - The number of spectators in the game out of the maximum number of spectators at the bottom right of the square (for example, "Spectators: 2/7").
-- An illustration representing the game in the center of the square. By default, this is the group's illustration.
+- An illustration representing the game in the center of the square (64-pixel image by default). By default, this is the group's illustration.
 
 The square's color depends on the game's state:
 - Green: the game is waiting for players

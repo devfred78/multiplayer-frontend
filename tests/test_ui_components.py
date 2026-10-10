@@ -424,6 +424,31 @@ async def test_a_group_square_shows_the_group(ui_state: ApplicationState) -> Non
         await click_on(user, "Tournament")
         await eventually(lambda: clicked == [group])
 
+        with user:
+            images = list(user.find(kind=ui.image).elements)
+            if images:
+                assert images[0]._style.get("width") == "64px"
+                assert images[0]._style.get("height") == "64px"
+
+
+async def test_a_group_square_custom_illustration_size(
+    ui_state: ApplicationState,
+) -> None:
+    """A group square allows custom illustration dimension."""
+    group = GroupSummary(
+        group_id="group-1", name="Tournament", games_count=3, requires_password=True
+    )
+
+    async with user_simulation(
+        root=lambda: group_square(ui_state, group, lambda _: None, illustration_size=48)
+    ) as user:
+        await user.open("/")
+        with user:
+            images = list(user.find(kind=ui.image).elements)
+            if images:
+                assert images[0]._style.get("width") == "48px"
+                assert images[0]._style.get("height") == "48px"
+
 
 async def test_a_game_square_shows_the_game(ui_state: ApplicationState) -> None:
     """A game square shows its participants, its marker and its state."""
@@ -460,7 +485,37 @@ async def test_a_game_square_shows_the_game(ui_state: ApplicationState) -> None:
                 for element in user.find(kind=ui.element).elements
                 if "mf-square" in element.classes
             )
+            images = list(user.find(kind=ui.image).elements)
+            if images:
+                assert images[0]._style.get("width") == "64px"
+                assert images[0]._style.get("height") == "64px"
         assert GAME_COLOR_CLASSES[game.color] in square.classes
+
+
+async def test_a_game_square_custom_illustration_size(
+    ui_state: ApplicationState,
+) -> None:
+    """A game square allows custom illustration dimension."""
+    game = GameSummary(
+        game_id="game-1",
+        name="Chess",
+        state=GameState.IN_PROGRESS,
+        players_count=1,
+        max_players=2,
+        observers_count=0,
+    )
+
+    async with user_simulation(
+        root=lambda: game_square(
+            ui_state, game, lambda _: None, illustration_size=32
+        )
+    ) as user:
+        await user.open("/")
+        with user:
+            images = list(user.find(kind=ui.image).elements)
+            if images:
+                assert images[0]._style.get("width") == "32px"
+                assert images[0]._style.get("height") == "32px"
 
 
 async def test_a_section_has_a_title(ui_state: ApplicationState) -> None:
