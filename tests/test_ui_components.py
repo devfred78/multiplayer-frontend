@@ -20,6 +20,7 @@ from multiplayer_frontend.state import ApplicationState
 from multiplayer_frontend.ui.components import (
     GAME_COLOR_CLASSES,
     STYLE_SHEET,
+    AvatarPicker,
     ImagePicker,
     LanguageSelect,
     ask_password,
@@ -30,6 +31,7 @@ from multiplayer_frontend.ui.components import (
     guarded,
     language_options,
     message_dialog,
+    render_avatar,
     section,
 )
 
@@ -288,6 +290,52 @@ async def test_the_message_window_is_closed_by_its_button(
 # ---------------------------------------------------------------------- #
 # Pickers
 # ---------------------------------------------------------------------- #
+async def test_the_avatar_picker_selects_background_and_character(
+    ui_state: ApplicationState,
+) -> None:
+    """Choosing background and character updates value, preview and triggers callback."""
+    bgs = ui_state.assets.backgrounds
+    chars = ui_state.assets.characters
+    assert len(bgs) >= 2 and len(chars) >= 2
+    chosen: list[str] = []
+    pickers: list[AvatarPicker] = []
+
+    def root() -> None:
+        """Draws the avatar picker under test."""
+        pickers.append(
+            AvatarPicker(ui_state, "Pick Avatar", on_change=chosen.append)
+        )
+
+    async with user_simulation(root=root) as user:
+        await user.open("/")
+        await press(user, "Pick Avatar")
+        await user.should_see(ui_state.translate("account.preview"))
+        await user.should_see(ui_state.translate("account.background"))
+        await user.should_see(ui_state.translate("account.character"))
+
+        # Select second background
+        await click_image(user, ui_state.assets.background_url(bgs[1], size=64) or "")
+        # Select second character
+        await click_image(user, ui_state.assets.character_url(chars[1], size=64) or "")
+
+        expected = f"{bgs[1]}:{chars[1]}"
+        await eventually(lambda: pickers[-1].value == expected)
+        assert pickers[-1].selected_background == bgs[1]
+        assert pickers[-1].selected_character == chars[1]
+
+
+async def test_render_avatar_draws_layered_images(ui_state: ApplicationState) -> None:
+    """Renders avatar component with background and character."""
+    def root() -> None:
+        render_avatar(ui_state.assets, ui_state.assets.default_avatar, size=48)
+
+    async with user_simulation(root=root) as user:
+        await user.open("/")
+        with user:
+            images = user.find(kind=ui.image).elements
+            assert len(images) == 2
+
+
 async def test_the_image_picker_selects_an_image(ui_state: ApplicationState) -> None:
     """Choosing a picture updates the value and calls the handler."""
     names = ui_state.assets.illustrations

@@ -32,9 +32,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "src"
 sys.path.insert(0, str(SOURCES))
 
-from multiplayer.server import DEFAULT_PORT  # noqa: E402
+from multiplayer.server import DEFAULT_PORT
 
-from multiplayer_frontend.constants import (  # noqa: E402
+from multiplayer_frontend.constants import (
     CONFIG_FILE_NAME,
     DEFAULT_UI_HOST,
     DEFAULT_UI_PORT,

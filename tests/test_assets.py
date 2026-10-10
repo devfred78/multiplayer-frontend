@@ -30,9 +30,42 @@ def test_the_images_of_the_project_are_found() -> None:
     """The images shipped with the project are listed."""
     library = AssetLibrary(images_directory())
 
+    assert library.manifest is not None
+    assert library.characters
+    assert library.backgrounds
+    assert library.characters_archetypes
+    assert library.backgrounds_archetypes
     assert library.avatars
     assert library.illustrations
-    assert all(name.endswith(".png") for name in library.avatars)
+    assert library.default_background is not None
+    assert library.default_character is not None
+    assert library.default_avatar is not None
+
+
+def test_avatar_urls_resolution() -> None:
+    """Resolves background, character and composite avatar URLs."""
+    library = AssetLibrary(images_directory())
+    bg_key = library.default_background
+    char_key = library.default_character
+
+    assert bg_key is not None
+    assert char_key is not None
+
+    bg_url = library.background_url(bg_key, size=64)
+    assert bg_url is not None
+    assert f"/backgrounds/{bg_key}/64.webp" in bg_url
+
+    char_url = library.character_url(char_key, size=128)
+    assert char_url is not None
+    assert f"/characters/{char_key}/128.webp" in char_url
+
+    avatar_bg, avatar_char = library.avatar_urls(f"{bg_key}:{char_key}", size=32)
+    assert avatar_bg == library.background_url(bg_key, size=32)
+    assert avatar_char == library.character_url(char_key, size=32)
+
+    # Split avatar
+    assert library.split_avatar(f"{bg_key}:{char_key}") == (bg_key, char_key)
+    assert library.split_avatar(None) == (bg_key, char_key)
 
 
 def test_the_images_are_sorted(tmp_path: Path) -> None:

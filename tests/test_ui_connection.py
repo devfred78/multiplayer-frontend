@@ -247,14 +247,16 @@ async def test_the_profile_window_selects_an_avatar(
     """The avatar chosen in the profile window is stored by the frontend."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
-    avatars = ui_state.assets.avatars
-    assert avatars, "The project ships at least one avatar."
+    backgrounds = ui_state.assets.backgrounds
+    characters = ui_state.assets.characters
+    assert backgrounds and characters, "The project ships backgrounds and characters."
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("connection.edit_profile"))
     await press(ui_user, ui_state.translate("account.choose_avatar"))
-    await click_image(ui_user, ui_state.assets.avatar_url(avatars[-1]) or "")
+    await click_image(ui_user, ui_state.assets.character_url(characters[-1], size=64) or "")
     await press(ui_user, ui_state.translate("profile.save_changes"))
 
     await notified(ui_user, ui_state.translate("profile.saved"))
-    await eventually(lambda: ui_state.avatar == avatars[-1])
+    expected_avatar = f"{ui_state.assets.default_background}:{characters[-1]}"
+    await eventually(lambda: ui_state.avatar == expected_avatar)

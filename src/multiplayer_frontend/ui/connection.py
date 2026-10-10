@@ -25,7 +25,7 @@ from ..viewmodel import (
     can_create_account,
     role_label_key,
 )
-from .components import ImagePicker, LanguageSelect, guarded
+from .components import AvatarPicker, LanguageSelect, guarded, render_avatar
 
 logger = logging.getLogger(__name__)
 
@@ -75,9 +75,7 @@ class ConnectionArea:
         """Draws the single line shown while a user is connected."""
         state = self.__state
         with ui.row().classes("items-center gap-2 no-wrap"):
-            avatar = state.assets.avatar_url(state.avatar)
-            if avatar:
-                ui.image(avatar).classes("w-8 h-8 rounded")
+            render_avatar(state.assets, state.avatar, size=32)
             ui.label(state.username or "")
 
     # ------------------------------------------------------------------ #
@@ -112,9 +110,7 @@ class ConnectionArea:
         state = self.__state
         role = state.role
         with ui.row().classes("items-center gap-2 no-wrap"):
-            avatar = state.assets.avatar_url(state.avatar)
-            if avatar:
-                ui.image(avatar).classes("w-12 h-12 rounded")
+            render_avatar(state.assets, state.avatar, size=48)
             with ui.column().classes("gap-0"):
                 ui.label(state.username or "").classes("font-medium")
                 if role is not None:
@@ -202,12 +198,10 @@ class ConnectionArea:
                 "text-sm text-gray-600"
             )
             language = LanguageSelect(state)
-            avatar = ImagePicker(
+            avatar = AvatarPicker(
                 state,
                 state.translate("account.choose_avatar"),
-                state.assets.avatars,
-                state.avatar,
-                avatars=True,
+                value=state.avatar,
             )
 
             async def save() -> None:
@@ -294,14 +288,10 @@ def open_account_dialog(
         )
         ui.label(state.translate("account.language")).classes("text-sm text-gray-600")
         language = LanguageSelect(state)
-        avatar = ImagePicker(
+        avatar = AvatarPicker(
             state,
             state.translate("account.choose_avatar"),
-            state.assets.avatars,
-            # An administrator creates the account of someone else: their
-            # own avatar is not a sensible default.
-            state.assets.default_avatar if choose_role else state.avatar,
-            avatars=True,
+            value=state.assets.default_avatar if choose_role else state.avatar,
         )
 
         async def create() -> None:

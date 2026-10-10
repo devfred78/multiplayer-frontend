@@ -24,7 +24,7 @@ from ..constants import AccessLevel, UserRole
 from ..models import UserAccount
 from ..state import ApplicationState
 from ..viewmodel import CREATABLE_ROLES, role_label_key
-from .components import ImagePicker, LanguageSelect, confirm, guarded
+from .components import AvatarPicker, LanguageSelect, confirm, guarded, render_avatar
 from .connection import open_account_dialog
 
 logger = logging.getLogger(__name__)
@@ -89,12 +89,11 @@ class UsersArea:
         state = self.__state
         is_self = account.username == state.username
         with ui.row().classes("w-full items-center gap-2 no-wrap"):
-            avatar = state.assets.avatar_url(
-                state.config.account_avatar(account.username)
-                or state.assets.default_avatar
+            render_avatar(
+                state.assets,
+                state.config.account_avatar(account.username) or state.assets.default_avatar,
+                size=32,
             )
-            if avatar:
-                ui.image(avatar).classes("w-8 h-8 rounded")
             ui.label(account.username).classes("grow")
             ui.label(state.translate(role_label_key(account.role))).classes(
                 "text-sm text-gray-600"
@@ -165,13 +164,11 @@ class UsersArea:
             language = LanguageSelect(
                 state, state.config.account_language(account.username)
             )
-            avatar = ImagePicker(
+            avatar = AvatarPicker(
                 state,
                 state.translate("account.choose_avatar"),
-                state.assets.avatars,
-                state.config.account_avatar(account.username)
+                value=state.config.account_avatar(account.username)
                 or state.assets.default_avatar,
-                avatars=True,
             )
 
             async def save() -> None:

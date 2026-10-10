@@ -12,6 +12,7 @@ from typing import Any
 
 from nicegui import run, ui
 
+from ..assets import AssetLibrary
 from ..constants import GameColor
 from ..exceptions import FrontendError
 from ..models import GameSummary, GroupSummary
@@ -112,6 +113,16 @@ STYLE_SHEET = """
     background: #ffffff;
 }
 .mf-picker-image.mf-selected { border-color: #1d4ed8; }
+.mf-avatar-thumb {
+    width: 2.75rem;
+    height: 2.75rem;
+    object-fit: cover;
+    border: 2px solid transparent;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    background: #ffffff;
+}
+.mf-avatar-thumb.mf-selected { border-color: #1d4ed8; box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.4); }
 .mf-flag { width: 1.6rem; height: 1rem; object-fit: cover; border-radius: 2px; }
 .mf-panel { border: 1px solid #d4d4d4; border-radius: 0.5rem; padding: 0.75rem; }
 </style>
@@ -244,6 +255,206 @@ def message_dialog(state: ApplicationState, title: str, body: str) -> None:
                 state.translate("common.close"), on_click=dialog.close
             ).props("color=primary")
     dialog.open()
+
+
+def render_avatar(
+    assets: AssetLibrary,
+    avatar: str | None,
+    *,
+    size: int = 32,
+    classes: str = "rounded",
+) -> ui.element:
+    """Renders a user avatar by layering background and character images.
+
+    Args:
+        assets (AssetLibrary): The image asset library.
+        avatar (str | None): The encoded avatar key (background:character) or legacy name.
+        size (int): Dimension in pixels (width and height). Defaults to 32.
+        classes (str): Additional CSS classes for the container. Defaults to "rounded".
+
+    Returns:
+        ui.element: The avatar container element.
+    """
+    bg_url, char_url = assets.avatar_urls(avatar, size=size)
+    with ui.element("div").classes(
+        f"relative overflow-hidden inline-block shrink-0 {classes}"
+    ).style(
+        f"width: {size}px; height: {size}px; min-width: {size}px; min-height: {size}px;"
+    ) as container:
+        if bg_url:
+            ui.image(bg_url).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
+        if char_url:
+            ui.image(char_url).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
+        elif not bg_url:
+            fallback = assets.avatar_url(avatar, size=size)
+            if fallback:
+                ui.image(fallback).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
+            else:
+                ui.icon("account_circle").classes("w-full h-full text-gray-400")
+    return container
+
+
+class AvatarPicker:
+    """Button opening a highlighted area to choose an avatar (background + character).
+
+    The button displays the current choice with a small preview, and pressing
+    it reveals two sub-zones with thumbnails for the background and character,
+    along with a larger preview area showing the composite result.
+
+    Attributes:
+        value (str | None): The encoded selected avatar (e.g. 'blue/001:alchemist/001').
+        selected_background (str | None): The selected background identifier.
+        selected_character (str | None): The selected character identifier.
+    """
+
+    def __init__(
+        self,
+        state: ApplicationState,
+        label: str,
+        value: str | None = None,
+        *,
+        on_change: Callable[[str], None] | None = None,
+    ):
+        """Builds the avatar picker.
+
+        Args:
+            state (ApplicationState): The state providing the images and the
+                localised texts.
+            label (str): The text of the button opening the picker.
+            value (str | None): The avatar selected initially. Defaults to `None`.
+            on_change (Callable[[str], None] | None): A callable invoked with
+                the encoded key of the newly selected avatar. Defaults to `None`.
+        """
+        self.__state: ApplicationState = state
+        self.__on_change: Callable[[str], None] | None = on_change
+        assets = state.assets
+
+        bg_init, char_init = assets.split_avatar(value)
+        self.selected_background: str | None = bg_init or assets.default_background
+        self.selected_character: str | None = char_init or assets.default_character
+        if self.selected_background and self.selected_character:
+            self.value: str | None = f"{self.selected_background}:{self.selected_character}"
+        elif self.selected_character or self.selected_background:
+            self.value = self.selected_character or self.selected_background
+        else:
+            self.value = value or assets.default_avatar
+
+        with ui.column().classes("gap-1 w-full"):
+            with ui.row().classes("items-center gap-2"):
+                ui.button(label, on_click=self._toggle).props("outline dense")
+                self.__button_preview = ui.element("div").classes(
+                    "relative overflow-hidden inline-block shrink-0 rounded border border-gray-300"
+                ).style("width: 36px; height: 36px; min-width: 36px; min-height: 36px;")
+                with self.__button_preview:
+                    self.__btn_bg = ui.image(
+                        assets.background_url(self.selected_background, size=64) or ""
+                    ).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
+                    self.__btn_char = ui.image(
+                        assets.character_url(self.selected_character, size=64) or ""
+                    ).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
+            self.__panel = ui.column().classes("mf-picker-panel gap-3 w-full")
+            self.__panel.set_visibility(False)
+        self._fill_panel()
+
+    def _toggle(self) -> None:
+        """Shows or hides the area holding the selectable backgrounds and characters."""
+        self.__panel.set_visibility(not self.__panel.visible)
+
+    def _fill_panel(self) -> None:
+        """Draws the preview area and the background and character sub-zones."""
+        self.__panel.clear()
+        state = self.__state
+        assets = state.assets
+        if not assets.backgrounds and not assets.characters and not assets.avatars:
+            with self.__panel:
+                ui.label(state.translate("common.none"))
+            return
+
+        with self.__panel:
+            # Preview area
+            with ui.card().classes("w-full p-2 bg-gray-50 items-center justify-center"):
+                ui.label(state.translate("account.preview")).classes(
+                    "text-xs font-semibold uppercase text-gray-500 mb-1"
+                )
+                with ui.element("div").classes(
+                    "relative overflow-hidden rounded-lg shadow border border-gray-300"
+                ).style("width: 128px; height: 128px; min-width: 128px; min-height: 128px;"):
+                    self.__large_bg = ui.image(
+                        assets.background_url(self.selected_background, size=128) or ""
+                    ).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
+                    self.__large_char = ui.image(
+                        assets.character_url(self.selected_character, size=128) or ""
+                    ).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
+
+            # Background sub-zone
+            with ui.column().classes("w-full gap-1"):
+                ui.label(state.translate("account.background")).classes(
+                    "text-sm font-medium text-gray-700"
+                )
+                with ui.row().classes("gap-2 flex-wrap max-h-36 overflow-y-auto p-1"):
+                    for bg in assets.backgrounds:
+                        bg_url = assets.background_url(bg, size=64) or ""
+                        img = ui.image(bg_url).classes("mf-avatar-thumb")
+                        if bg == self.selected_background:
+                            img.classes(add="mf-selected")
+                        img.on(
+                            "click",
+                            lambda _=None, chosen=bg: self._select_background(chosen),
+                        )
+
+            # Character sub-zone
+            with ui.column().classes("w-full gap-1"):
+                ui.label(state.translate("account.character")).classes(
+                    "text-sm font-medium text-gray-700"
+                )
+                with ui.row().classes("gap-2 flex-wrap max-h-36 overflow-y-auto p-1"):
+                    for char in assets.characters:
+                        char_url = assets.character_url(char, size=64) or ""
+                        img = ui.image(char_url).classes("mf-avatar-thumb")
+                        if char == self.selected_character:
+                            img.classes(add="mf-selected")
+                        img.on(
+                            "click",
+                            lambda _=None, chosen=char: self._select_character(chosen),
+                        )
+
+    def _select_background(self, bg_key: str) -> None:
+        """Selects a background.
+
+        Args:
+            bg_key (str): The identifier of the selected background.
+        """
+        self.selected_background = bg_key
+        self._update_selection()
+
+    def _select_character(self, char_key: str) -> None:
+        """Selects a character.
+
+        Args:
+            char_key (str): The identifier of the selected character.
+        """
+        self.selected_character = char_key
+        self._update_selection()
+
+    def _update_selection(self) -> None:
+        """Updates the selection, preview elements and invokes on_change."""
+        assets = self.__state.assets
+        if self.selected_background and self.selected_character:
+            self.value = f"{self.selected_background}:{self.selected_character}"
+        elif self.selected_character or self.selected_background:
+            self.value = self.selected_character or self.selected_background
+
+        # Update button preview images
+        bg_url_64 = assets.background_url(self.selected_background, size=64) or ""
+        char_url_64 = assets.character_url(self.selected_character, size=64) or ""
+        self.__btn_bg.set_source(bg_url_64)
+        self.__btn_char.set_source(char_url_64)
+
+        # Redraw panel to update selected thumbnails and large preview
+        self._fill_panel()
+
+        if self.__on_change is not None and self.value is not None:
+            self.__on_change(self.value)
 
 
 class ImagePicker:
