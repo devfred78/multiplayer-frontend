@@ -75,7 +75,12 @@ class ConnectionArea:
         """Draws the single line shown while a user is connected."""
         state = self.__state
         with ui.row().classes("items-center gap-2 no-wrap"):
-            render_avatar(state.assets, state.avatar, size=32)
+            render_avatar(
+                state.assets,
+                state.avatar,
+                size=32,
+                is_admin=state.role == UserRole.SERVER_ADMIN,
+            )
             ui.label(state.username or "")
 
     # ------------------------------------------------------------------ #
@@ -110,7 +115,12 @@ class ConnectionArea:
         state = self.__state
         role = state.role
         with ui.row().classes("items-center gap-2 no-wrap"):
-            render_avatar(state.assets, state.avatar, size=64)
+            render_avatar(
+                state.assets,
+                state.avatar,
+                size=64,
+                is_admin=role == UserRole.SERVER_ADMIN,
+            )
             with ui.column().classes("gap-0"):
                 ui.label(state.username or "").classes("font-medium")
                 if role is not None:

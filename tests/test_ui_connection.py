@@ -55,6 +55,7 @@ async def test_a_user_logs_in_from_the_area(
     assert ui_state.access_level is AccessLevel.ADMIN
     await ui_user.should_see(ui_state.translate("connection.logout"))
     await ui_user.should_see(ui_state.translate("role.server_admin"))
+    await ui_user.should_see("ADMIN")
 
 
 async def test_logging_in_needs_both_credentials(

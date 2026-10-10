@@ -84,6 +84,10 @@ This vector SVG file represents a neutral avatar illustration depicting a dark g
 2. **Default avatar:** Be used as the default avatar if the user has not chosen an avatar.
 3. **Fallback mechanism:** Act as a fallback illustration if the frontend encounters an issue loading the avatar (unavailable catalog, missing asset, or loading error).
 
+#### Avatar rendering and administrator badge
+
+When rendering the avatar image of a user, if that user is a server administrator, the text "ADMIN" is overlaid at the bottom of the image in white on a red background, in such a way that it is clearly recognizable even on the 32-pixel variant.
+
 #### `masters` directory
 
 This directory contains all the master files for avatars and backgrounds, which will be provided in various resolutions across the other directories. Each file is a square PNG file with dimensions of 1024x1024 pixels or larger.

@@ -72,6 +72,7 @@ async def test_the_menu_opens_the_user_management(
     await ui_user.should_see(ui_state.translate("users.accounts"))
     await ui_user.should_see(ADMIN_USERNAME)
     await ui_user.should_see(ui_state.translate("role.server_admin"))
+    await ui_user.should_see("ADMIN")
 
 
 async def test_the_user_management_is_refused_below_the_administration_level(

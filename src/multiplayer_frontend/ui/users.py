@@ -93,6 +93,7 @@ class UsersArea:
                 state.assets,
                 state.config.account_avatar(account.username) or state.assets.default_avatar,
                 size=32,
+                is_admin=account.role == UserRole.SERVER_ADMIN,
             )
             ui.label(account.username).classes("grow")
             ui.label(state.translate(role_label_key(account.role))).classes(

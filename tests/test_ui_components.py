@@ -372,6 +372,30 @@ async def test_render_avatar_fallback_to_default_svg(ui_state: ApplicationState)
             assert len(images) == 1
 
 
+async def test_render_avatar_admin_badge(ui_state: ApplicationState) -> None:
+    """Renders avatar component with ADMIN overlay badge for server administrators."""
+    def root() -> None:
+        render_avatar(ui_state.assets, ui_state.assets.default_composite_avatar, is_admin=True, size=32)
+
+    async with user_simulation(root=root) as user:
+        await user.open("/")
+        await user.should_see("ADMIN")
+        with user:
+            labels = user.find(kind=ui.label).elements
+            admin_labels = [l for l in labels if l.text == "ADMIN"]
+            assert len(admin_labels) == 1
+
+
+async def test_render_avatar_non_admin_has_no_badge(ui_state: ApplicationState) -> None:
+    """Renders avatar component without ADMIN badge for standard users."""
+    def root() -> None:
+        render_avatar(ui_state.assets, ui_state.assets.default_composite_avatar, is_admin=False, size=32)
+
+    async with user_simulation(root=root) as user:
+        await user.open("/")
+        await user.should_not_see("ADMIN")
+
+
 async def test_the_image_picker_selects_an_image(ui_state: ApplicationState) -> None:
     """Choosing a picture updates the value and calls the handler."""
     names = ui_state.assets.illustrations

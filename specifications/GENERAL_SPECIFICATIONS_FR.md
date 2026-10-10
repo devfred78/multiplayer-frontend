@@ -83,6 +83,10 @@ Ce fichier vectoriel SVG représente une illustration d'avatar neutre composée 
 2. **Avatar par défaut :** Être utilisé par défaut si l'utilisateur n'a pas choisi d'avatar.
 3. **Mécanisme de secours (*fallback*) :** Servir d'illustration de secours si le frontend rencontre un problème au chargement de l'avatar (catalogue indisponible, ressource manquante ou échec de chargement).
 
+#### Rendu de l'avatar et distinction administrateur
+
+Lors du rendu de l'image de l'avatar d'un utilisateur, si celui-ci est administrateur du serveur, le texte "ADMIN" apparaît en surimpression au bas de l'image en blanc sur fond rouge, de telle sorte qu'il puisse être reconnu même sur la variante à 32 pixels.
+
 #### Répertoire `masters`
 
 Ce répertoire contient l'ensemble des fichiers de référence des avatars et arrière-plans qui seront déclinés en différentes résolutions dans les autres répertoires. Chacun des fichiers est un fichier PNG au format carré, avec une taille supérieure ou égale à 1024 pixels de côté.

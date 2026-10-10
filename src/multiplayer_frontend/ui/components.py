@@ -261,6 +261,7 @@ def render_avatar(
     assets: AssetLibrary,
     avatar: str | None,
     *,
+    is_admin: bool = False,
     size: int = 32,
     classes: str = "rounded",
 ) -> ui.element:
@@ -269,6 +270,8 @@ def render_avatar(
     Args:
         assets (AssetLibrary): The image asset library.
         avatar (str | None): The encoded avatar key (background:character), SVG file name, or legacy name.
+        is_admin (bool): Whether the user is a server administrator. If true, an "ADMIN" badge
+            is overlaid at the bottom of the avatar. Defaults to False.
         size (int): Dimension in pixels (width and height). Defaults to 32.
         classes (str): Additional CSS classes for the container. Defaults to "rounded".
 
@@ -291,6 +294,14 @@ def render_avatar(
                 ui.image(fallback).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
             else:
                 ui.icon("account_circle").classes("w-full h-full text-gray-400")
+        if is_admin:
+            badge_height = max(8, int(size * 0.28))
+            font_size = max(7, int(size * 0.22))
+            ui.label("ADMIN").classes(
+                "absolute bottom-0 left-0 right-0 font-bold text-center leading-none tracking-tighter select-none pointer-events-none"
+            ).style(
+                f"font-size: {font_size}px; height: {badge_height}px; line-height: {badge_height}px; background-color: #dc2626; color: #ffffff;"
+            )
     return container
 
 
