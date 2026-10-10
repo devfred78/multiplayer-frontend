@@ -1,0 +1,1661 @@
+{
+  "version": 1,
+  "characters_archetypes": [
+    {
+      "id_name": "alchemist",
+      "default_display_name": "Alchemist"
+    },
+    {
+      "id_name": "captain",
+      "default_display_name": "Captain"
+    },
+    {
+      "id_name": "diplomat",
+      "default_display_name": "Diplomat"
+    },
+    {
+      "id_name": "druid",
+      "default_display_name": "Druid"
+    },
+    {
+      "id_name": "explorer",
+      "default_display_name": "Explorer"
+    },
+    {
+      "id_name": "merchant",
+      "default_display_name": "Merchant"
+    },
+    {
+      "id_name": "naturalist",
+      "default_display_name": "Naturalist"
+    },
+    {
+      "id_name": "navigator",
+      "default_display_name": "Navigator"
+    },
+    {
+      "id_name": "noble",
+      "default_display_name": "Noble"
+    },
+    {
+      "id_name": "sage",
+      "default_display_name": "Sage"
+    },
+    {
+      "id_name": "scholar",
+      "default_display_name": "Scholar"
+    },
+    {
+      "id_name": "scout",
+      "default_display_name": "Scout"
+    },
+    {
+      "id_name": "sorceress",
+      "default_display_name": "Sorceress"
+    },
+    {
+      "id_name": "strategist",
+      "default_display_name": "Strategist"
+    },
+    {
+      "id_name": "veteran",
+      "default_display_name": "Veteran"
+    }
+  ],
+  "backgrounds_archetypes": [
+    {
+      "id_name": "blue",
+      "default_display_name": "Blue"
+    },
+    {
+      "id_name": "golden",
+      "default_display_name": "Golden"
+    },
+    {
+      "id_name": "green",
+      "default_display_name": "Green"
+    },
+    {
+      "id_name": "purple",
+      "default_display_name": "Purple"
+    },
+    {
+      "id_name": "red",
+      "default_display_name": "Red"
+    }
+  ],
+  "characters": [
+    {
+      "archetype_id": "alchemist",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Alchemist_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "alchemist",
+      "reference": "002",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Alchemist_002_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "captain",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Captain_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "captain",
+      "reference": "002",
+      "gender": "F",
+      "race": "human",
+      "specificities": "black",
+      "master_file": "avatar_Captain_002_F_human_black.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "captain",
+      "reference": "003",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Captain_003_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "captain",
+      "reference": "004",
+      "gender": "M",
+      "race": "human",
+      "specificities": "black",
+      "master_file": "avatar_Captain_004_M_human_black.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "captain",
+      "reference": "005",
+      "gender": "M",
+      "race": "human",
+      "specificities": "asian",
+      "master_file": "avatar_Captain_005_M_human_asian.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "diplomat",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Diplomat_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "diplomat",
+      "reference": "002",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Diplomat_002_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "druid",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Druid_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "druid",
+      "reference": "002",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Druid_002_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "explorer",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Explorer_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "explorer",
+      "reference": "002",
+      "gender": "F",
+      "race": "human",
+      "specificities": "asian",
+      "master_file": "avatar_Explorer_002_F_human_asian.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "explorer",
+      "reference": "003",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Explorer_003_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "explorer",
+      "reference": "004",
+      "gender": "M",
+      "race": "human",
+      "specificities": "asian",
+      "master_file": "avatar_Explorer_004_M_human_asian.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "merchant",
+      "reference": "001",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Merchant_001_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "naturalist",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Naturalist_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "navigator",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Navigator_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "noble",
+      "reference": "001",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Noble_001_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "sage",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Sage_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "scholar",
+      "reference": "001",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Scholar_001_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "scout",
+      "reference": "001",
+      "gender": "F",
+      "race": "elfe",
+      "specificities": "white",
+      "master_file": "avatar_Scout_001_F_elfe_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "sorceress",
+      "reference": "001",
+      "gender": "F",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Sorceress_001_F_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "strategist",
+      "reference": "001",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Strategist_001_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "veteran",
+      "reference": "001",
+      "gender": "M",
+      "race": "human",
+      "specificities": "white",
+      "master_file": "avatar_Veteran_001_M_human_white.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    }
+  ],
+  "backgrounds": [
+    {
+      "archetype_id": "blue",
+      "reference": "001",
+      "specificities": "",
+      "master_file": "background_blue_001.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "blue",
+      "reference": "002",
+      "specificities": "",
+      "master_file": "background_blue_002.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "blue",
+      "reference": "003",
+      "specificities": "",
+      "master_file": "background_blue_003.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "golden",
+      "reference": "001",
+      "specificities": "",
+      "master_file": "background_golden_001.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "golden",
+      "reference": "002",
+      "specificities": "",
+      "master_file": "background_golden_002.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "golden",
+      "reference": "003",
+      "specificities": "",
+      "master_file": "background_golden_003.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "green",
+      "reference": "001",
+      "specificities": "",
+      "master_file": "background_green_001.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "green",
+      "reference": "002",
+      "specificities": "",
+      "master_file": "background_green_002.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "green",
+      "reference": "003",
+      "specificities": "",
+      "master_file": "background_green_003.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "purple",
+      "reference": "001",
+      "specificities": "",
+      "master_file": "background_purple_001.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "purple",
+      "reference": "002",
+      "specificities": "",
+      "master_file": "background_purple_002.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "purple",
+      "reference": "003",
+      "specificities": "",
+      "master_file": "background_purple_003.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "red",
+      "reference": "001",
+      "specificities": "",
+      "master_file": "background_red_001.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "red",
+      "reference": "002",
+      "specificities": "",
+      "master_file": "background_red_002.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "archetype_id": "red",
+      "reference": "003",
+      "specificities": "",
+      "master_file": "background_red_003.png",
+      "variants": {
+        "32": {
+          "file": "32.webp",
+          "width": 32,
+          "height": 32
+        },
+        "64": {
+          "file": "64.webp",
+          "width": 64,
+          "height": 64
+        },
+        "128": {
+          "file": "128.webp",
+          "width": 128,
+          "height": 128
+        },
+        "256": {
+          "file": "256.webp",
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "512.webp",
+          "width": 512,
+          "height": 512
+        },
+        "1024": {
+          "file": "1024.webp",
+          "width": 1024,
+          "height": 1024
+        }
+      }
+    }
+  ]
+}

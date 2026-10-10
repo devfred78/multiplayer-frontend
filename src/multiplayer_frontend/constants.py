@@ -258,6 +258,16 @@ WATCHED_NOTIFICATIONS = (
 # Subdirectories of the images directory.
 AVATARS_DIR_NAME = "avatars"
 ILLUSTRATIONS_DIR_NAME = "illustrations"
+MASTERS_DIR_NAME = "masters"
+BACKGROUNDS_DIR_NAME = "backgrounds"
+CHARACTERS_DIR_NAME = "characters"
+MANIFEST_FILE_NAME = "manifest.json"
+
+# Resolutions of the generated avatar variants (square, in pixels).
+AVATAR_VARIANT_SIZES = (32, 64, 128, 256, 512, 1024)
+
+# Minimum side size, in pixels, for a master image.
+MIN_MASTER_IMAGE_SIZE = 1024
 
 # URL prefix under which the images directory is published by the web server.
 IMAGES_URL_PREFIX = "/images"

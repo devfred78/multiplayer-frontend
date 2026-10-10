@@ -20,6 +20,10 @@ class ConfigurationError(FrontendError):
     """
 
 
+class AvatarGenerationError(FrontendError):
+    """Raised when avatar generation, validation or manifest building fails."""
+
+
 class ServerCommunicationError(FrontendError):
     """Raised when an exchange with the multiplayer server fails.
 
