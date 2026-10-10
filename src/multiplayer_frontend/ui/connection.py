@@ -110,7 +110,7 @@ class ConnectionArea:
         state = self.__state
         role = state.role
         with ui.row().classes("items-center gap-2 no-wrap"):
-            render_avatar(state.assets, state.avatar, size=48)
+            render_avatar(state.assets, state.avatar, size=64)
             with ui.column().classes("gap-0"):
                 ui.label(state.username or "").classes("font-medium")
                 if role is not None:

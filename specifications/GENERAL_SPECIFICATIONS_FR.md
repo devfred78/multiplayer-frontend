@@ -304,7 +304,7 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
 
 - Si l'utilisateur est connecté:
      - Le nom de l'utilisateur
-     - L'avatar de l'utilisateur
+     - L'avatar de l'utilisateur (image de 64 pixels par défaut)
      - Le rôle de l'utilisateur
      - Sa langue actuellement définie
      - Un bouton de modification de profil
@@ -500,7 +500,7 @@ Un clic sur le bouton `Nouveau groupe` ouvre une zone où sont affichées les op
 
 Ce mode, accessible uniquement par l'administrateur du serveur, permet de gérer les comptes utilisateurs. Il est accessible en cliquant sur le bouton `Gestion des utilisateurs` dans la zone de menu. Il affiche:
 - Un bouton `Créer un utilisateur`, qui ouvre la même fenêtre que la création de compte depuis la zone de connexion, avec en plus le choix du rôle du compte: joueur (par défaut) ou administrateur du serveur. Cette création reste possible lorsque la création de compte est interdite dans les réglages du serveur.
-- La liste des comptes enregistrés sur le serveur, avec l'avatar et le rôle de chacun. Chaque compte de la liste propose:
+- La liste des comptes enregistrés sur le serveur, avec l'avatar (image de 32 pixels par défaut) et le rôle de chacun. Chaque compte de la liste propose:
   - Un bouton `Modifier`, qui ouvre une fenêtre permettant de changer le mot de passe (laisser vide pour le conserver), le rôle, la langue et l'avatar du compte. Le nom du compte y est affiché sans pouvoir être modifié, le protocole du serveur multiplayer ne permettant pas de renommer un compte.
   - Un bouton `Supprimer`, qui supprime le compte après confirmation. Les personnalisations du compte stockées par le frontend (langue, avatar...) sont supprimées avec lui.
 - L'administrateur ne peut ni modifier son propre rôle ni supprimer son propre compte, afin que le serveur ne se retrouve pas sans administrateur.

@@ -327,6 +327,18 @@ async def test_the_avatar_picker_selects_background_and_character(
 async def test_render_avatar_draws_layered_images(ui_state: ApplicationState) -> None:
     """Renders avatar component with background and character."""
     def root() -> None:
+        render_avatar(ui_state.assets, ui_state.assets.default_avatar)
+
+    async with user_simulation(root=root) as user:
+        await user.open("/")
+        with user:
+            images = user.find(kind=ui.image).elements
+            assert len(images) == 2
+
+
+async def test_render_avatar_custom_size(ui_state: ApplicationState) -> None:
+    """Renders avatar component with explicit size."""
+    def root() -> None:
         render_avatar(ui_state.assets, ui_state.assets.default_avatar, size=48)
 
     async with user_simulation(root=root) as user:
