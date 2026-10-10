@@ -3,7 +3,11 @@
 from pathlib import Path
 
 from multiplayer_frontend.assets import AssetLibrary
-from multiplayer_frontend.constants import IMAGES_URL_PREFIX, images_directory
+from multiplayer_frontend.constants import (
+    DEFAULT_ILLUSTRATION_FILE_NAME,
+    IMAGES_URL_PREFIX,
+    images_directory,
+)
 
 
 def build_library(root: Path, avatars: tuple[str, ...], illustrations: tuple[str, ...]) -> AssetLibrary:
@@ -43,6 +47,12 @@ def test_the_images_of_the_project_are_found() -> None:
     assert library.default_avatar_file == "avatar_default.svg"
     assert library.default_avatar_url == f"{IMAGES_URL_PREFIX}/avatars/avatar_default.svg"
     assert library.default_composite_avatar is not None
+    assert library.default_illustration == DEFAULT_ILLUSTRATION_FILE_NAME
+    assert library.default_illustration_file == DEFAULT_ILLUSTRATION_FILE_NAME
+    assert (
+        library.default_illustration_url
+        == f"{IMAGES_URL_PREFIX}/illustrations/{DEFAULT_ILLUSTRATION_FILE_NAME}"
+    )
 
 
 def test_avatar_urls_resolution() -> None:
@@ -133,11 +143,27 @@ def test_a_missing_directory_gives_an_empty_list(tmp_path: Path) -> None:
 
 
 def test_the_default_image_is_the_first_one(tmp_path: Path) -> None:
-    """The default image is the first one in alphabetical order."""
-    library = build_library(tmp_path, ("b.png", "a.png"), ("chess.png",))
+    """The default image is the first one in alphabetical order when no designated default exists."""
+    library = build_library(tmp_path, ("b.png", "a.png"), ("chess.png", "checkers.png"))
 
     assert library.default_avatar == "a.png"
-    assert library.default_illustration == "chess.png"
+    assert library.default_illustration == "checkers.png"
+
+
+def test_the_designated_default_illustration_is_used(tmp_path: Path) -> None:
+    """The default illustration is game_group_default.png when present."""
+    library = build_library(
+        tmp_path,
+        (),
+        ("chess.png", "game_group_default.png", "a_illustration.png"),
+    )
+
+    assert library.default_illustration == "game_group_default.png"
+    assert library.default_illustration_file == "game_group_default.png"
+    assert (
+        library.default_illustration_url
+        == f"{IMAGES_URL_PREFIX}/illustrations/game_group_default.png"
+    )
 
 
 def test_the_url_of_an_image_is_built(tmp_path: Path) -> None:

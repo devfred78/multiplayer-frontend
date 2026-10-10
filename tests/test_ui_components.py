@@ -474,9 +474,13 @@ async def test_a_group_square_shows_the_group(ui_state: ApplicationState) -> Non
 
         with user:
             images = list(user.find(kind=ui.image).elements)
-            if images:
-                assert images[0]._style.get("width") == "64px"
-                assert images[0]._style.get("height") == "64px"
+            assert len(images) == 1
+            assert (
+                images[0]._props.get("src")
+                == f"{IMAGES_URL_PREFIX}/illustrations/game_group_default.png"
+            )
+            assert images[0]._style.get("width") == "64px"
+            assert images[0]._style.get("height") == "64px"
 
 
 async def test_a_group_square_custom_illustration_size(
@@ -551,9 +555,13 @@ async def test_a_game_square_shows_the_game(ui_state: ApplicationState) -> None:
                 if "mf-square" in element.classes
             )
             images = list(user.find(kind=ui.image).elements)
-            if images:
-                assert images[0]._style.get("width") == "64px"
-                assert images[0]._style.get("height") == "64px"
+            assert len(images) == 1
+            assert (
+                images[0]._props.get("src")
+                == f"{IMAGES_URL_PREFIX}/illustrations/game_group_default.png"
+            )
+            assert images[0]._style.get("width") == "64px"
+            assert images[0]._style.get("height") == "64px"
         assert GAME_COLOR_CLASSES[game.color] in square.classes
 
 

@@ -25,6 +25,7 @@ from .constants import (
     BACKGROUNDS_DIR_NAME,
     CHARACTERS_DIR_NAME,
     DEFAULT_AVATAR_FILE_NAME,
+    DEFAULT_ILLUSTRATION_FILE_NAME,
     ILLUSTRATIONS_DIR_NAME,
     IMAGES_URL_PREFIX,
     MANIFEST_FILE_NAME,
@@ -260,15 +261,43 @@ class AssetLibrary:
         return avatars[0] if avatars else None
 
     @property
+    def default_illustration_file(self) -> str | None:
+        """The default illustration file name if present on disk.
+
+        Returns:
+            str | None: `game_group_default.png` when present in the
+            illustrations directory, or `None`.
+        """
+        if DEFAULT_ILLUSTRATION_FILE_NAME in self.illustrations:
+            return DEFAULT_ILLUSTRATION_FILE_NAME
+        return None
+
+    @property
     def default_illustration(self) -> str | None:
         """The illustration used when no illustration was chosen.
 
         Returns:
-            str | None: The first available illustration file name, or `None`
+            str | None: The default illustration file name (`game_group_default.png`
+            if available, or the first available illustration file name), or `None`
             when no illustration is available.
         """
+        if DEFAULT_ILLUSTRATION_FILE_NAME in self.illustrations:
+            return DEFAULT_ILLUSTRATION_FILE_NAME
         illustrations = self.illustrations
         return illustrations[0] if illustrations else None
+
+    @property
+    def default_illustration_url(self) -> str | None:
+        """The URL of the default illustration.
+
+        Returns:
+            str | None: The URL to the default illustration, or `None` when
+            no illustration is available.
+        """
+        default = self.default_illustration
+        if default is None:
+            return None
+        return f"{IMAGES_URL_PREFIX}/{ILLUSTRATIONS_DIR_NAME}/{default}"
 
     # ------------------------------------------------------------------ #
     # URL resolution
