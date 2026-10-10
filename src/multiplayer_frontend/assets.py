@@ -24,6 +24,7 @@ from .constants import (
     AVATARS_DIR_NAME,
     BACKGROUNDS_DIR_NAME,
     CHARACTERS_DIR_NAME,
+    DEFAULT_AVATAR_FILE_NAME,
     ILLUSTRATIONS_DIR_NAME,
     IMAGES_URL_PREFIX,
     MANIFEST_FILE_NAME,
@@ -190,6 +191,29 @@ class AssetLibrary:
         return chars[0] if chars else None
 
     @property
+    def default_avatar_file(self) -> str | None:
+        """The default avatar SVG file name if present on disk, or `None`."""
+        if (self.root / AVATARS_DIR_NAME / DEFAULT_AVATAR_FILE_NAME).is_file():
+            return DEFAULT_AVATAR_FILE_NAME
+        return None
+
+    @property
+    def default_avatar_url(self) -> str | None:
+        """The URL of the default neutral avatar SVG image, or `None`."""
+        if self.default_avatar_file:
+            return f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{DEFAULT_AVATAR_FILE_NAME}"
+        return None
+
+    @property
+    def default_composite_avatar(self) -> str | None:
+        """The default composite avatar (background:character), or `None`."""
+        default_bg = self.default_background
+        default_char = self.default_character
+        if default_bg and default_char:
+            return f"{default_bg}:{default_char}"
+        return default_char
+
+    @property
     def avatars(self) -> tuple[str, ...]:
         """The available player avatar identifiers or legacy file names.
 
@@ -218,11 +242,14 @@ class AssetLibrary:
 
     @property
     def default_avatar(self) -> str | None:
-        """The avatar used when the user did not choose one.
+        """The avatar used when the user did not choose one, or for temporary players.
 
         Returns:
-            str | None: The default avatar composite string, or `None`.
+            str | None: The default avatar file name (such as `avatar_default.svg`),
+            or the default composite avatar key, or `None`.
         """
+        if self.default_avatar_file:
+            return DEFAULT_AVATAR_FILE_NAME
         default_bg = self.default_background
         default_char = self.default_character
         if default_bg and default_char:
@@ -300,24 +327,25 @@ class AssetLibrary:
             avatar (str | None): Composite avatar string (e.g. 'blue/001:alchemist/001').
 
         Returns:
-            tuple[str | None, str | None]: (background_key, character_key).
+            tuple[str | None, str | None]: (background_key, character_key), or
+            (None, None) when the avatar is not composite or recognized.
         """
-        if not avatar:
-            return self.default_background, self.default_character
+        if not avatar or avatar == DEFAULT_AVATAR_FILE_NAME or avatar == "avatar_default":
+            return None, None
 
         if ":" in avatar:
             bg_key, char_key = avatar.split(":", 1)
-            bg = bg_key if bg_key in self.backgrounds else self.default_background
-            char = char_key if char_key in self.characters else self.default_character
+            bg = bg_key if bg_key in self.backgrounds else None
+            char = char_key if char_key in self.characters else None
             return bg, char
 
-        # If not composite, check if it matches a background or character or legacy
+        # If not composite, check if it matches a background or character
         if avatar in self.characters:
             return self.default_background, avatar
         if avatar in self.backgrounds:
             return avatar, self.default_character
 
-        return self.default_background, self.default_character
+        return None, None
 
     def avatar_urls(
         self, avatar: str | None, size: int = 32
@@ -325,24 +353,30 @@ class AssetLibrary:
         """Returns the background and character URLs for a composite avatar.
 
         Args:
-            avatar (str | None): Composite avatar string or legacy avatar name.
+            avatar (str | None): Composite avatar string, SVG name, or legacy avatar name.
             size (int): Image size in pixels. Defaults to 32.
 
         Returns:
             tuple[str | None, str | None]: (background_url, character_url).
         """
+        if avatar == DEFAULT_AVATAR_FILE_NAME or avatar == "avatar_default":
+            if self.default_avatar_url:
+                return None, self.default_avatar_url
+
         # If legacy flat image file exists, return (None, avatar_url)
         legacy_names = self._names(AVATARS_DIR_NAME)
         if avatar and avatar in legacy_names:
             return None, f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{avatar}"
 
         bg_key, char_key = self.split_avatar(avatar)
-        bg_url = self.background_url(bg_key, size=size)
-        char_url = self.character_url(char_key, size=size)
+        bg_url = self.background_url(bg_key, size=size) if bg_key else None
+        char_url = self.character_url(char_key, size=size) if char_key else None
+        if bg_url is None and char_url is None and self.default_avatar_url:
+            return None, self.default_avatar_url
         return bg_url, char_url
 
     def avatar_url(self, name: str | None, size: int = 32) -> str | None:
-        """Returns the URL of an avatar (character or legacy image).
+        """Returns the URL of an avatar (character, default SVG, or legacy image).
 
         Args:
             name (str | None): The file name or composite key of the avatar.
@@ -351,12 +385,16 @@ class AssetLibrary:
         Returns:
             str | None: The URL to use in the interface, or `None`.
         """
+        if name == DEFAULT_AVATAR_FILE_NAME or name == "avatar_default":
+            if self.default_avatar_url:
+                return self.default_avatar_url
+
         legacy_names = self._names(AVATARS_DIR_NAME)
         if legacy_names and (name in legacy_names or not self.characters):
-            return self._url(AVATARS_DIR_NAME, name, legacy_names, legacy_names[0] if legacy_names else None)
+            return self._url(AVATARS_DIR_NAME, name, legacy_names, self.default_avatar)
 
         _, char_url = self.avatar_urls(name, size=size)
-        return char_url or self.background_url(name, size=size)
+        return char_url or self.background_url(name, size=size) or self.default_avatar_url
 
     def illustration_url(self, name: str | None) -> str | None:
         """Returns the URL of an illustration.

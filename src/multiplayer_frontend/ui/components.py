@@ -264,11 +264,11 @@ def render_avatar(
     size: int = 32,
     classes: str = "rounded",
 ) -> ui.element:
-    """Renders a user avatar by layering background and character images.
+    """Renders a user avatar by layering background and character images, or using default SVG.
 
     Args:
         assets (AssetLibrary): The image asset library.
-        avatar (str | None): The encoded avatar key (background:character) or legacy name.
+        avatar (str | None): The encoded avatar key (background:character), SVG file name, or legacy name.
         size (int): Dimension in pixels (width and height). Defaults to 32.
         classes (str): Additional CSS classes for the container. Defaults to "rounded".
 
@@ -286,7 +286,7 @@ def render_avatar(
         if char_url:
             ui.image(char_url).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
         elif not bg_url:
-            fallback = assets.avatar_url(avatar, size=size)
+            fallback = assets.avatar_url(avatar, size=size) or assets.default_avatar_url
             if fallback:
                 ui.image(fallback).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
             else:

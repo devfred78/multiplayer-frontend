@@ -263,6 +263,9 @@ BACKGROUNDS_DIR_NAME = "backgrounds"
 CHARACTERS_DIR_NAME = "characters"
 MANIFEST_FILE_NAME = "manifest.json"
 
+# Name of the default neutral avatar SVG file.
+DEFAULT_AVATAR_FILE_NAME = "avatar_default.svg"
+
 # Resolutions of the generated avatar variants (square, in pixels).
 AVATAR_VARIANT_SIZES = (32, 64, 128, 256, 512, 1024)
 

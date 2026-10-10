@@ -75,7 +75,14 @@ Images are located in the `images/` directory. Player avatars are in the `avatar
 
 ### Avatar organization
 
-The `avatars` directory contains the `manifest.json` file, and the `masters`, `backgrounds`, and `characters` directories.
+The `avatars` directory contains the `manifest.json` file, the `avatar_default.svg` file, and the `masters`, `backgrounds`, and `characters` directories.
+
+#### `avatar_default.svg` file
+
+This vector SVG file represents a neutral avatar illustration depicting a dark gray character silhouette against a clean misty urban skyline background. It serves three essential purposes in the frontend:
+1. **Temporary / additional player:** Represent an additional player created temporarily by a client (for example when a single client hosts multiple players).
+2. **Default avatar:** Be used as the default avatar if the user has not chosen an avatar.
+3. **Fallback mechanism:** Act as a fallback illustration if the frontend encounters an issue loading the avatar (unavailable catalog, missing asset, or loading error).
 
 #### `masters` directory
 

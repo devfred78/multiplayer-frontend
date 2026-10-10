@@ -74,7 +74,14 @@ Les images se situent dans le répertoire `images/`. Les avatars des joueurs son
 
 ### Organisation des avatars
 
-Le répertoire `avatars` contient le fichier `manifest.json`, les répertoires `masters`, `backgrounds`, et `characters`.
+Le répertoire `avatars` contient le fichier `manifest.json`, le fichier `avatar_default.svg`, ainsi que les répertoires `masters`, `backgrounds`, et `characters`.
+
+#### Fichier `avatar_default.svg`
+
+Ce fichier vectoriel SVG représente une illustration d'avatar neutre composée d'une silhouette de personnage gris foncé sur un fond épuré de brume et de skyline urbaine. Il remplit trois rôles essentiels dans le frontend :
+1. **Joueur temporaire / supplémentaire :** Représenter un joueur supplémentaire créé temporairement par un client (par exemple lorsqu'un même client héberge plusieurs joueurs).
+2. **Avatar par défaut :** Être utilisé par défaut si l'utilisateur n'a pas choisi d'avatar.
+3. **Mécanisme de secours (*fallback*) :** Servir d'illustration de secours si le frontend rencontre un problème au chargement de l'avatar (catalogue indisponible, ressource manquante ou échec de chargement).
 
 #### Répertoire `masters`
 

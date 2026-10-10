@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="100%" height="100%">
+  <!-- Definitions: Gradients for mist, sky, and silhouette rendering -->
+  <defs>
+    <!-- Background atmospheric gradient: clean sky transitioning to horizon mist -->
+    <linearGradient id="skyMistGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#F2F4F7"/>
+      <stop offset="100%" stop-color="#DFE4EA"/>
+    </linearGradient>
+
+    <!-- Midground haze gradient -->
+    <linearGradient id="fogHaze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="40%" stop-color="#EDF1F5" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#D6DCE4" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <!-- Foreground silhouette gradient: deep neutral charcoal gray -->
+    <linearGradient id="silhouetteGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4B515D"/>
+      <stop offset="100%" stop-color="#2D323B"/>
+    </linearGradient>
+
+    <!-- Subtle lighting glow for depth -->
+    <radialGradient id="ambientGlow" cx="50%" cy="30%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 1. Background sky and ambient atmospheric glow -->
+  <rect width="32" height="32" fill="url(#skyMistGrad)"/>
+  <circle cx="16" cy="10" r="10" fill="url(#ambientGlow)"/>
+
+  <!-- 2. Distant skyline layer in soft pale gray haze -->
+  <g fill="#CAD1DC" opacity="0.75">
+    <!-- Far left spire and tower -->
+    <rect x="2" y="10" width="2" height="12" rx="0.3"/>
+    <line x1="3" y1="7" x2="3" y2="10" stroke="#CAD1DC" stroke-width="0.5"/>
+
+    <!-- Left background high-rises -->
+    <rect x="5" y="8" width="3" height="14" rx="0.3"/>
+    <rect x="9" y="11" width="2.5" height="11" rx="0.3"/>
+
+    <!-- Central background towers -->
+    <rect x="13" y="6" width="2.5" height="16" rx="0.3"/>
+    <line x1="14.25" y1="4" x2="14.25" y2="6" stroke="#CAD1DC" stroke-width="0.5"/>
+    <rect x="16.5" y="7.5" width="2.5" height="15" rx="0.3"/>
+
+    <!-- Right background high-rises and antenna -->
+    <rect x="20.5" y="10" width="3" height="12" rx="0.3"/>
+    <rect x="24.5" y="7" width="2.5" height="15" rx="0.3"/>
+    <line x1="25.75" y1="4.5" x2="25.75" y2="7" stroke="#CAD1DC" stroke-width="0.5"/>
+    <rect x="28" y="11" width="2" height="11" rx="0.3"/>
+  </g>
+
+  <!-- 3. Intermediate mist dispersion layer -->
+  <rect x="0" y="10" width="32" height="12" fill="url(#fogHaze)" opacity="0.6"/>
+
+  <!-- 4. Midground skyline layer: structured urban silhouettes -->
+  <g fill="#A4B0C0">
+    <!-- Left foreground buildings with geometric setbacks -->
+    <path d="M 1 22 L 1 13.5 L 4 13.5 L 4 22 Z"/>
+    <path d="M 4.5 22 L 4.5 11 L 8 11 L 8 22 Z"/>
+    <path d="M 8.5 22 L 8.5 14 L 11.5 14 L 11.5 22 Z"/>
+
+    <!-- Right foreground buildings with stepped geometry -->
+    <path d="M 20.5 22 L 20.5 13.5 L 23.5 13.5 L 23.5 22 Z"/>
+    <path d="M 24 22 L 24 10 L 27.5 10 L 27.5 22 Z"/>
+    <path d="M 28 22 L 28 14.5 L 31 14.5 L 31 22 Z"/>
+  </g>
+
+  <!-- 5. Minimalist architectural grid accents (windows / facade highlights) -->
+  <g fill="#FFFFFF" opacity="0.55">
+    <rect x="5.2" y="12.5" width="0.7" height="1"/>
+    <rect x="6.6" y="12.5" width="0.7" height="1"/>
+    <rect x="5.2" y="14.5" width="0.7" height="1"/>
+    <rect x="6.6" y="14.5" width="0.7" height="1"/>
+    <rect x="5.2" y="16.5" width="0.7" height="1"/>
+    <rect x="6.6" y="16.5" width="0.7" height="1"/>
+
+    <rect x="24.8" y="11.5" width="0.7" height="1"/>
+    <rect x="26.1" y="11.5" width="0.7" height="1"/>
+    <rect x="24.8" y="13.5" width="0.7" height="1"/>
+    <rect x="26.1" y="13.5" width="0.7" height="1"/>
+    <rect x="24.8" y="15.5" width="0.7" height="1"/>
+    <rect x="26.1" y="15.5" width="0.7" height="1"/>
+  </g>
+
+  <!-- 6. Dense lower urban mist layer -->
+  <rect x="0" y="14" width="32" height="18" fill="url(#fogHaze)"/>
+
+  <!-- 7. Foreground neutral character silhouette -->
+  <g fill="url(#silhouetteGrad)">
+    <!-- Head -->
+    <circle cx="16" cy="11.2" r="4.3"/>
+
+    <!-- Neck and shoulders with ergonomic contours -->
+    <path d="
+      M 16 16.5
+      C 13.8 16.5 13.2 18 11.5 19.3
+      C 8.5 21.6 5 24.2 5 32
+      L 27 32
+      C 27 24.2 23.5 21.6 20.5 19.3
+      C 18.8 18 18.2 16.5 16 16.5
+      Z"/>
+  </g>
+
+  <!-- 8. Subtle silhouette inner edge contour for definition -->
+  <path d="
+    M 12.8 20.2
+    C 10.2 22.3 7 24.8 6.5 32
+    M 19.2 20.2
+    C 21.8 22.3 25 24.8 25.5 32"
+    stroke="#616875"
+    stroke-width="0.4"
+    stroke-linecap="round"
+    fill="none"
+    opacity="0.45"/>
+</svg>

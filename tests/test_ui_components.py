@@ -327,7 +327,7 @@ async def test_the_avatar_picker_selects_background_and_character(
 async def test_render_avatar_draws_layered_images(ui_state: ApplicationState) -> None:
     """Renders avatar component with background and character."""
     def root() -> None:
-        render_avatar(ui_state.assets, ui_state.assets.default_avatar)
+        render_avatar(ui_state.assets, ui_state.assets.default_composite_avatar)
 
     async with user_simulation(root=root) as user:
         await user.open("/")
@@ -339,13 +339,37 @@ async def test_render_avatar_draws_layered_images(ui_state: ApplicationState) ->
 async def test_render_avatar_custom_size(ui_state: ApplicationState) -> None:
     """Renders avatar component with explicit size."""
     def root() -> None:
-        render_avatar(ui_state.assets, ui_state.assets.default_avatar, size=48)
+        render_avatar(ui_state.assets, ui_state.assets.default_composite_avatar, size=48)
 
     async with user_simulation(root=root) as user:
         await user.open("/")
         with user:
             images = user.find(kind=ui.image).elements
             assert len(images) == 2
+
+
+async def test_render_avatar_default_svg(ui_state: ApplicationState) -> None:
+    """Renders avatar component with default SVG image."""
+    def root() -> None:
+        render_avatar(ui_state.assets, "avatar_default.svg")
+
+    async with user_simulation(root=root) as user:
+        await user.open("/")
+        with user:
+            images = user.find(kind=ui.image).elements
+            assert len(images) == 1
+
+
+async def test_render_avatar_fallback_to_default_svg(ui_state: ApplicationState) -> None:
+    """Renders avatar component with fallback to default SVG on unresolvable avatar."""
+    def root() -> None:
+        render_avatar(ui_state.assets, "invalid_non_existent_avatar")
+
+    async with user_simulation(root=root) as user:
+        await user.open("/")
+        with user:
+            images = user.find(kind=ui.image).elements
+            assert len(images) == 1
 
 
 async def test_the_image_picker_selects_an_image(ui_state: ApplicationState) -> None:
