@@ -13,7 +13,7 @@ from nicegui.testing.user import User
 from nicegui.testing.user_interaction import UserInteraction
 from nicegui.testing.user_simulation import user_simulation
 
-from multiplayer_frontend.constants import GameColor, GameState
+from multiplayer_frontend.constants import IMAGES_URL_PREFIX, GameColor, GameState
 from multiplayer_frontend.exceptions import ServerCommunicationError
 from multiplayer_frontend.models import GameSummary, GroupSummary
 from multiplayer_frontend.state import ApplicationState
@@ -498,6 +498,23 @@ async def test_a_group_square_custom_illustration_size(
                 assert images[0]._style.get("height") == "48px"
 
 
+async def test_a_group_square_displays_svg_illustration(
+    ui_state: ApplicationState,
+) -> None:
+    """A group square correctly displays an SVG illustration configured for the group."""
+    group = GroupSummary(group_id="group-svg", name="Chess Club", games_count=1)
+    ui_state.config.set_group_illustration("group-svg", "chess_green.svg")
+
+    async with user_simulation(
+        root=lambda: group_square(ui_state, group, lambda _: None)
+    ) as user:
+        await user.open("/")
+        with user:
+            images = list(user.find(kind=ui.image).elements)
+            assert len(images) == 1
+            assert images[0]._props.get("src") == f"{IMAGES_URL_PREFIX}/illustrations/chess_green.svg"
+
+
 async def test_a_game_square_shows_the_game(ui_state: ApplicationState) -> None:
     """A game square shows its participants, its marker and its state."""
     game = GameSummary(
@@ -564,6 +581,30 @@ async def test_a_game_square_custom_illustration_size(
             if images:
                 assert images[0]._style.get("width") == "32px"
                 assert images[0]._style.get("height") == "32px"
+
+
+async def test_a_game_square_displays_svg_illustration(
+    ui_state: ApplicationState,
+) -> None:
+    """A game square correctly displays an SVG illustration configured for the game."""
+    game = GameSummary(
+        game_id="game-svg-1",
+        name="Backgammon",
+        state=GameState.PENDING,
+        players_count=1,
+        max_players=2,
+        observers_count=0,
+    )
+    ui_state.config.set_game_illustration("game-svg-1", "backgammon_yellow.svg")
+
+    async with user_simulation(
+        root=lambda: game_square(ui_state, game, lambda _: None)
+    ) as user:
+        await user.open("/")
+        with user:
+            images = list(user.find(kind=ui.image).elements)
+            assert len(images) == 1
+            assert images[0]._props.get("src") == f"{IMAGES_URL_PREFIX}/illustrations/backgammon_yellow.svg"
 
 
 async def test_a_section_has_a_title(ui_state: ApplicationState) -> None:

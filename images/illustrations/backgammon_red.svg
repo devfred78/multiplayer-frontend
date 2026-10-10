@@ -1,0 +1,467 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="800"
+     height="800"
+     viewBox="0 0 800 800">
+
+  <defs>
+    <style>
+      /* Board theme colors - Crimson / Bordeaux and Rose palette */
+      .board-bg      { fill: #F5DCDA; }
+      .board-frame   { fill: #501515; stroke: #2F0B0B; stroke-width: 4; }
+      .board-rail    { fill: #6E2020; stroke: #2F0B0B; stroke-width: 3; }
+      .board-groove  { stroke: #2F0B0B; stroke-width: 2.5; fill: none; }
+
+      /* Retain backwards-compatible class names */
+      .light-square  { fill: #F5DCDA; }
+      .dark-square   { fill: #9E3333; }
+      .light         { fill: #F5DCDA; }
+      .dark          { fill: #9E3333; }
+
+      /* Backgammon Points (Pips / Fleches) */
+      .point-dark {
+        fill: #9E3333;
+        stroke: #5E1B1B;
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+
+      .point-light {
+        fill: #E29B9B;
+        stroke: #B04F4F;
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+
+      .point-highlight {
+        fill: none;
+        stroke: #FFFFFF;
+        stroke-width: 2;
+        stroke-linecap: round;
+        opacity: 0.35;
+      }
+
+      /* Light checker piece styling */
+      .checker-light {
+        fill: #FAF0EE;
+        stroke: #521616;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .checker-light-groove {
+        fill: none;
+        stroke: #521616;
+        stroke-width: 3.5;
+        stroke-linecap: round;
+      }
+
+      .checker-light-ridge {
+        fill: none;
+        stroke: #521616;
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+
+      .checker-light-highlight {
+        fill: none;
+        stroke: #FFFFFF;
+        stroke-width: 3.5;
+        stroke-linecap: round;
+        opacity: 0.75;
+      }
+
+      /* Dark checker piece styling */
+      .checker-dark {
+        fill: #421010;
+        stroke: #EBB6B3;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .checker-dark-groove {
+        fill: none;
+        stroke: #EBB6B3;
+        stroke-width: 3.5;
+        stroke-linecap: round;
+      }
+
+      .checker-dark-ridge {
+        fill: none;
+        stroke: #EBB6B3;
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+
+      .checker-dark-highlight {
+        fill: none;
+        stroke: #EBB6B3;
+        stroke-width: 3;
+        stroke-linecap: round;
+        opacity: 0.8;
+      }
+
+      /* 3D Precision Dice Styling */
+      .die-face-top {
+        fill: #FAF0EE;
+        stroke: #521616;
+        stroke-width: 4;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      .die-face-left {
+        fill: #EED0CD;
+        stroke: #521616;
+        stroke-width: 4;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      .die-face-right {
+        fill: #D8AEAA;
+        stroke: #521616;
+        stroke-width: 4;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      /* Doubling Cube Styling (Rich Burgundy theme) */
+      .cube-face-top {
+        fill: #9E3333;
+        stroke: #421010;
+        stroke-width: 4;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      .cube-face-left {
+        fill: #782222;
+        stroke: #421010;
+        stroke-width: 4;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      .cube-face-right {
+        fill: #581717;
+        stroke: #421010;
+        stroke-width: 4;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      .cube-text {
+        font-family: Arial, Helvetica, sans-serif;
+        font-weight: 900;
+        fill: #FAF0EE;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+
+      .die-pip {
+        fill: #421010;
+      }
+
+      .die-highlight {
+        fill: none;
+        stroke: #FFFFFF;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        opacity: 0.8;
+      }
+
+      /* Ground drop shadows */
+      .shadow {
+        fill: #000000;
+        opacity: 0.28;
+      }
+    </style>
+  </defs>
+
+  <!-- BACKGAMMON BOARD BACKGROUND -->
+  <g id="backgammon-board">
+    <!-- Playing Field Surface (Yellow / Warm Sand) -->
+    <rect x="0" y="0" width="800" height="800" class="board-bg"/>
+
+    <!-- Left and Right Wooden Frame Rails -->
+    <rect x="0" y="0" width="45" height="800" class="board-frame"/>
+    <rect x="755" y="0" width="45" height="800" class="board-frame"/>
+
+    <!-- Top and Bottom Frame Rails -->
+    <rect x="0" y="0" width="800" height="40" class="board-frame"/>
+    <rect x="0" y="760" width="800" height="40" class="board-frame"/>
+
+    <!-- Inner Inlay Grooves along Rails -->
+    <line x1="45" y1="40" x2="45" y2="760" class="board-groove"/>
+    <line x1="755" y1="40" x2="755" y2="760" class="board-groove"/>
+    <line x1="45" y1="40" x2="755" y2="40" class="board-groove"/>
+    <line x1="45" y1="760" x2="755" y2="760" class="board-groove"/>
+
+    <!-- Central Bar Separator (Right side of inner court / board) -->
+    <rect x="375" y="40" width="50" height="720" class="board-rail"/>
+    <line x1="375" y1="40" x2="375" y2="760" class="board-groove"/>
+    <line x1="425" y1="40" x2="425" y2="760" class="board-groove"/>
+
+    <!-- TOP TRIANGULAR POINTS (Pointing Downwards) -->
+    <!-- Left Quadrant (Points 1 to 3) -->
+    <polygon points="50,40 155,40 102.5,330" class="point-dark"/>
+    <polygon points="155,40 260,40 207.5,330" class="point-light"/>
+    <polygon points="260,40 365,40 312.5,330" class="point-dark"/>
+
+    <!-- Right Quadrant (Points 4 to 6) -->
+    <polygon points="435,40 540,40 487.5,330" class="point-light"/>
+    <polygon points="540,40 645,40 592.5,330" class="point-dark"/>
+    <polygon points="645,40 750,40 697.5,330" class="point-light"/>
+
+    <!-- Point Specular Highlights for Inlay Realism -->
+    <line x1="56" y1="45" x2="102.5" y2="320" class="point-highlight"/>
+    <line x1="161" y1="45" x2="207.5" y2="320" class="point-highlight"/>
+    <line x1="266" y1="45" x2="312.5" y2="320" class="point-highlight"/>
+    <line x1="441" y1="45" x2="487.5" y2="320" class="point-highlight"/>
+    <line x1="546" y1="45" x2="592.5" y2="320" class="point-highlight"/>
+    <line x1="651" y1="45" x2="697.5" y2="320" class="point-highlight"/>
+
+    <!-- BOTTOM TRIANGULAR POINTS (Pointing Upwards) -->
+    <!-- Left Quadrant (Points 7 to 9) -->
+    <polygon points="50,760 155,760 102.5,470" class="point-light"/>
+    <polygon points="155,760 260,760 207.5,470" class="point-dark"/>
+    <polygon points="260,760 365,760 312.5,470" class="point-light"/>
+
+    <!-- Right Quadrant (Points 10 to 12) -->
+    <polygon points="435,760 540,760 487.5,470" class="point-dark"/>
+    <polygon points="540,760 645,760 592.5,470" class="point-light"/>
+    <polygon points="645,760 750,760 697.5,470" class="point-dark"/>
+
+    <!-- Bottom Point Highlights -->
+    <line x1="56" y1="755" x2="102.5" y2="480" class="point-highlight"/>
+    <line x1="161" y1="755" x2="207.5" y2="480" class="point-highlight"/>
+    <line x1="266" y1="755" x2="312.5" y2="480" class="point-highlight"/>
+    <line x1="441" y1="755" x2="487.5" y2="480" class="point-highlight"/>
+    <line x1="546" y1="755" x2="592.5" y2="480" class="point-highlight"/>
+    <line x1="651" y1="755" x2="697.5" y2="480" class="point-highlight"/>
+  </g>
+
+  <!-- CHECKERS (MEN) ON THE BOARD -->
+
+  <!-- Top-Left Stack: 2 Dark Checkers on Point 1 -->
+  <g id="top-left-dark-checkers" transform="translate(102.5, 95)">
+    <!-- Piece 1 (Top against rail) -->
+    <ellipse cx="0" cy="0" rx="46" ry="16" class="checker-dark"/>
+    <ellipse cx="0" cy="0" rx="36" ry="12" class="checker-dark-groove"/>
+    <ellipse cx="0" cy="0" rx="20" ry="7" class="checker-dark-groove"/>
+    <path d="M -36 -5 C -20 -13, 20 -13, 36 -5" class="checker-dark-highlight"/>
+
+    <!-- Piece 2 (Second in column) -->
+    <g transform="translate(0, 48)">
+      <ellipse cx="0" cy="22" rx="48" ry="14" class="shadow"/>
+      <path class="checker-dark"
+            d="M -46 0 L -46 16 C -46 25, 46 25, 46 16 L 46 0 Z"/>
+      <ellipse cx="0" cy="0" rx="46" ry="16" class="checker-dark"/>
+      <ellipse cx="0" cy="0" rx="36" ry="12" class="checker-dark-groove"/>
+      <ellipse cx="0" cy="0" rx="20" ry="7" class="checker-dark-groove"/>
+      <path d="M -36 -5 C -20 -13, 20 -13, 36 -5" class="checker-dark-highlight"/>
+    </g>
+  </g>
+
+  <!-- Bottom-Left Stack: 3 Light Checkers on Point 7 (Ivory/Gold) -->
+  <g id="bottom-left-light-checkers" transform="translate(102.5, 705)">
+    <!-- Base Checker Piece (Lowest) -->
+    <g transform="translate(0, 0)">
+      <ellipse cx="0" cy="18" rx="50" ry="15" class="shadow"/>
+      <path class="checker-light"
+            d="M -48 -6 L -48 10 C -48 22, 48 22, 48 10 L 48 -6 Z"/>
+      <!-- Vertical ribs -->
+      <path class="checker-light-ridge" d="M -38 -2 L -38 13"/>
+      <path class="checker-light-ridge" d="M -18 2 L -18 16"/>
+      <path class="checker-light-ridge" d="M 18 2 L 18 16"/>
+      <path class="checker-light-ridge" d="M 38 -2 L 38 13"/>
+      <ellipse cx="0" cy="-6" rx="48" ry="16" class="checker-light"/>
+      <ellipse cx="0" cy="-6" rx="38" ry="12.5" class="checker-light-groove"/>
+      <ellipse cx="0" cy="-6" rx="22" ry="7.5" class="checker-light-groove"/>
+      <path d="M -38 -11 C -20 -19, 20 -19, 38 -11" class="checker-light-highlight"/>
+    </g>
+
+    <!-- Middle Checker Piece -->
+    <g transform="translate(0, -48)">
+      <ellipse cx="0" cy="18" rx="50" ry="15" class="shadow"/>
+      <path class="checker-light"
+            d="M -48 -6 L -48 10 C -48 22, 48 22, 48 10 L 48 -6 Z"/>
+      <path class="checker-light-ridge" d="M -38 -2 L -38 13"/>
+      <path class="checker-light-ridge" d="M -18 2 L -18 16"/>
+      <path class="checker-light-ridge" d="M 18 2 L 18 16"/>
+      <path class="checker-light-ridge" d="M 38 -2 L 38 13"/>
+      <ellipse cx="0" cy="-6" rx="48" ry="16" class="checker-light"/>
+      <ellipse cx="0" cy="-6" rx="38" ry="12.5" class="checker-light-groove"/>
+      <ellipse cx="0" cy="-6" rx="22" ry="7.5" class="checker-light-groove"/>
+      <path d="M -38 -11 C -20 -19, 20 -19, 38 -11" class="checker-light-highlight"/>
+    </g>
+
+    <!-- Topmost Checker Piece -->
+    <g transform="translate(0, -96)">
+      <ellipse cx="0" cy="18" rx="50" ry="15" class="shadow"/>
+      <path class="checker-light"
+            d="M -48 -6 L -48 10 C -48 22, 48 22, 48 10 L 48 -6 Z"/>
+      <path class="checker-light-ridge" d="M -38 -2 L -38 13"/>
+      <path class="checker-light-ridge" d="M -18 2 L -18 16"/>
+      <path class="checker-light-ridge" d="M 18 2 L 18 16"/>
+      <path class="checker-light-ridge" d="M 38 -2 L 38 13"/>
+      <ellipse cx="0" cy="-6" rx="48" ry="16" class="checker-light"/>
+      <ellipse cx="0" cy="-6" rx="38" ry="12.5" class="checker-light-groove"/>
+      <ellipse cx="0" cy="-6" rx="22" ry="7.5" class="checker-light-groove"/>
+      <path d="M -38 -11 C -20 -19, 20 -19, 38 -11" class="checker-light-highlight"/>
+    </g>
+  </g>
+
+  <!-- Bottom-Right Stack: 2 Dark Checkers on Point 12 -->
+  <g id="bottom-right-dark-checkers" transform="translate(697.5, 705)">
+    <!-- Base Dark Checker -->
+    <g transform="translate(0, 0)">
+      <ellipse cx="0" cy="18" rx="50" ry="15" class="shadow"/>
+      <path class="checker-dark"
+            d="M -48 -6 L -48 10 C -48 22, 48 22, 48 10 L 48 -6 Z"/>
+      <path class="checker-dark-ridge" d="M -38 -2 L -38 13"/>
+      <path class="checker-dark-ridge" d="M -18 2 L -18 16"/>
+      <path class="checker-dark-ridge" d="M 18 2 L 18 16"/>
+      <path class="checker-dark-ridge" d="M 38 -2 L 38 13"/>
+      <ellipse cx="0" cy="-6" rx="48" ry="16" class="checker-dark"/>
+      <ellipse cx="0" cy="-6" rx="38" ry="12.5" class="checker-dark-groove"/>
+      <ellipse cx="0" cy="-6" rx="22" ry="7.5" class="checker-dark-groove"/>
+      <path d="M -38 -11 C -20 -19, 20 -19, 38 -11" class="checker-dark-highlight"/>
+    </g>
+
+    <!-- Upper Dark Checker -->
+    <g transform="translate(0, -48)">
+      <ellipse cx="0" cy="18" rx="50" ry="15" class="shadow"/>
+      <path class="checker-dark"
+            d="M -48 -6 L -48 10 C -48 22, 48 22, 48 10 L 48 -6 Z"/>
+      <path class="checker-dark-ridge" d="M -38 -2 L -38 13"/>
+      <path class="checker-dark-ridge" d="M -18 2 L -18 16"/>
+      <path class="checker-dark-ridge" d="M 18 2 L 18 16"/>
+      <path class="checker-dark-ridge" d="M 38 -2 L 38 13"/>
+      <ellipse cx="0" cy="-6" rx="48" ry="16" class="checker-dark"/>
+      <ellipse cx="0" cy="-6" rx="38" ry="12.5" class="checker-dark-groove"/>
+      <ellipse cx="0" cy="-6" rx="22" ry="7.5" class="checker-dark-groove"/>
+      <path d="M -38 -11 C -20 -19, 20 -19, 38 -11" class="checker-dark-highlight"/>
+    </g>
+  </g>
+
+  <!-- DOUBLING CUBE (LE VIDEAU) - 3D ISOMETRIC -->
+  <!-- Located in Upper Right Field -->
+  <g id="doubling-cube" transform="translate(560, 220)">
+    <!-- Drop Shadow -->
+    <path d="M -60 70 L 40 100 L 95 65 L 0 35 Z" class="shadow"/>
+
+    <!-- Left Face -->
+    <polygon points="-50,0 0,30 0,95 -50,65" class="cube-face-left"/>
+
+    <!-- Right Face -->
+    <polygon points="0,30 50,0 50,65 0,95" class="cube-face-right"/>
+
+    <!-- Top Face (Showing 64) -->
+    <polygon points="0,-30 50,0 0,30 -50,0" class="cube-face-top"/>
+
+    <!-- Top Face Bevel Highlight -->
+    <line x1="-48" y1="0" x2="0" y2="-28" class="die-highlight"/>
+    <line x1="0" y1="-28" x2="48" y2="0" class="die-highlight"/>
+
+    <!-- Number 64 on Top Face -->
+    <g transform="translate(0, 0) scale(1, 0.58) rotate(-25)">
+      <text x="0" y="0" font-size="28" class="cube-text">64</text>
+    </g>
+
+    <!-- Number 32 on Left Face -->
+    <g transform="translate(-25, 48) skewY(30) scale(0.9, 0.9)">
+      <text x="0" y="0" font-size="22" class="cube-text">32</text>
+    </g>
+
+    <!-- Number 16 on Right Face -->
+    <g transform="translate(25, 48) skewY(-30) scale(0.9, 0.9)">
+      <text x="0" y="0" font-size="22" class="cube-text">16</text>
+    </g>
+  </g>
+
+  <!-- PAIR OF 3D PRECISION DICE -->
+  <!-- Located Dynamically in Center-Right Board -->
+
+  <!-- DIE 1 (Left / Foreground Die - Showing 5 on top, 3 on left, 1 on right) -->
+  <g id="die-1" transform="translate(270, 470)">
+    <!-- Drop Shadow -->
+    <path d="M -75 80 L 35 118 L 105 75 L 0 40 Z" class="shadow"/>
+
+    <!-- Left Face (3 Pips) -->
+    <polygon points="-60,-5 0,30 0,105 -60,70" class="die-face-left"/>
+
+    <!-- Left Face Pips (3 in diagonal line) -->
+    <!-- Pip 1: Top-Left -->
+    <ellipse cx="-42" cy="22" rx="5.5" ry="7" transform="rotate(-15 -42 22)" class="die-pip"/>
+    <!-- Pip 2: Center -->
+    <ellipse cx="-30" cy="50" rx="5.5" ry="7" transform="rotate(-15 -30 50)" class="die-pip"/>
+    <!-- Pip 3: Bottom-Right -->
+    <ellipse cx="-18" cy="78" rx="5.5" ry="7" transform="rotate(-15 -18 78)" class="die-pip"/>
+
+    <!-- Right Face (1 Center Pip) -->
+    <polygon points="0,30 60,-5 60,70 0,105" class="die-face-right"/>
+    <ellipse cx="30" cy="50" rx="6.5" ry="8.5" transform="rotate(15 30 50)" class="die-pip"/>
+
+    <!-- Top Face (5 Pips) -->
+    <polygon points="0,-40 60,-5 0,30 -60,-5" class="die-face-top"/>
+
+    <!-- Top Face Pips (5 Pips arranged in quincunx) -->
+    <!-- Center Pip -->
+    <ellipse cx="0" cy="-5" rx="7" ry="4" class="die-pip"/>
+    <!-- Top-Left Pip -->
+    <ellipse cx="-30" cy="-22" rx="6" ry="3.5" class="die-pip"/>
+    <!-- Top-Right Pip -->
+    <ellipse cx="30" cy="-22" rx="6" ry="3.5" class="die-pip"/>
+    <!-- Bottom-Left Pip -->
+    <ellipse cx="-30" cy="12" rx="6" ry="3.5" class="die-pip"/>
+    <!-- Bottom-Right Pip -->
+    <ellipse cx="30" cy="12" rx="6" ry="3.5" class="die-pip"/>
+
+    <!-- Specular Edges on Top Face -->
+    <line x1="-58" y1="-5" x2="0" y2="-38" class="die-highlight"/>
+    <line x1="0" y1="-38" x2="58" y2="-5" class="die-highlight"/>
+    <line x1="-58" y1="-5" x2="-2" y2="28" class="die-highlight"/>
+  </g>
+
+  <!-- DIE 2 (Right / Tilted Die - Showing 4 on top, 6 on left, 2 on right) -->
+  <g id="die-2" transform="translate(450, 480) rotate(12)">
+    <!-- Drop Shadow -->
+    <path d="M -70 75 L 35 110 L 98 70 L 0 35 Z" class="shadow"/>
+
+    <!-- Left Face (6 Pips) -->
+    <polygon points="-55,-5 0,28 0,95 -55,62" class="die-face-left"/>
+
+    <!-- 6 Pips on Left Face (2 columns of 3) -->
+    <!-- Column 1 (Left) -->
+    <ellipse cx="-40" cy="18" rx="5" ry="6.5" transform="rotate(-15 -40 18)" class="die-pip"/>
+    <ellipse cx="-40" cy="42" rx="5" ry="6.5" transform="rotate(-15 -40 42)" class="die-pip"/>
+    <ellipse cx="-40" cy="66" rx="5" ry="6.5" transform="rotate(-15 -40 66)" class="die-pip"/>
+    <!-- Column 2 (Right) -->
+    <ellipse cx="-16" cy="32" rx="5" ry="6.5" transform="rotate(-15 -16 32)" class="die-pip"/>
+    <ellipse cx="-16" cy="56" rx="5" ry="6.5" transform="rotate(-15 -16 56)" class="die-pip"/>
+    <ellipse cx="-16" cy="80" rx="5" ry="6.5" transform="rotate(-15 -16 80)" class="die-pip"/>
+
+    <!-- Right Face (2 Pips) -->
+    <polygon points="0,28 55,-5 55,62 0,95" class="die-face-right"/>
+    <ellipse cx="18" cy="35" rx="5" ry="6.5" transform="rotate(15 18 35)" class="die-pip"/>
+    <ellipse cx="38" cy="60" rx="5" ry="6.5" transform="rotate(15 38 60)" class="die-pip"/>
+
+    <!-- Top Face (4 Pips) -->
+    <polygon points="0,-38 55,-5 0,28 -55,-5" class="die-face-top"/>
+
+    <!-- 4 Pips on Top Face -->
+    <ellipse cx="-26" cy="-20" rx="5.5" ry="3.2" class="die-pip"/>
+    <ellipse cx="26" cy="-20" rx="5.5" ry="3.2" class="die-pip"/>
+    <ellipse cx="-26" cy="10" rx="5.5" ry="3.2" class="die-pip"/>
+    <ellipse cx="26" cy="10" rx="5.5" ry="3.2" class="die-pip"/>
+
+    <!-- Specular Edges on Top Face -->
+    <line x1="-53" y1="-5" x2="0" y2="-36" class="die-highlight"/>
+    <line x1="0" y1="-36" x2="53" y2="-5" class="die-highlight"/>
+  </g>
+
+</svg>

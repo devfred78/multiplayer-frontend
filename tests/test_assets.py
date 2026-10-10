@@ -89,9 +89,37 @@ def test_the_images_are_sorted(tmp_path: Path) -> None:
 
 def test_files_that_are_not_images_are_ignored(tmp_path: Path) -> None:
     """Only the recognized image extensions are listed."""
-    library = build_library(tmp_path, ("avatar.png", "notes.txt"), ())
+    library = build_library(
+        tmp_path,
+        ("avatar.png", "notes.txt"),
+        ("chess.svg", "rules.pdf", "poker.png"),
+    )
 
     assert library.avatars == ("avatar.png",)
+    assert library.illustrations == ("chess.svg", "poker.png")
+
+
+def test_svg_and_png_illustrations_are_supported(tmp_path: Path) -> None:
+    """Both SVG and PNG illustrations are listed and resolved."""
+    library = build_library(
+        tmp_path,
+        (),
+        ("chess_yellow.svg", "belote.png", "checkers_blue.svg"),
+    )
+
+    assert library.illustrations == (
+        "belote.png",
+        "checkers_blue.svg",
+        "chess_yellow.svg",
+    )
+    assert (
+        library.illustration_url("chess_yellow.svg")
+        == f"{IMAGES_URL_PREFIX}/illustrations/chess_yellow.svg"
+    )
+    assert (
+        library.illustration_url("belote.png")
+        == f"{IMAGES_URL_PREFIX}/illustrations/belote.png"
+    )
 
 
 def test_a_missing_directory_gives_an_empty_list(tmp_path: Path) -> None:

@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="800"
+     height="800"
+     viewBox="0 0 800 800">
+
+  <defs>
+    <style>
+      .light-square { fill: #E8D89A; }
+      .dark-square  { fill: #7A4A21; }
+
+      /* Retain backwards-compatible class names */
+      .light { fill: #E8D89A; }
+      .dark  { fill: #7A4A21; }
+
+      /* White piece (Bishop) styling */
+      .bishop {
+        fill: #F5EBD0;
+        stroke: #5C3718;
+        stroke-width: 7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .bishop-cut {
+        fill: #5C3718;
+        stroke: #5C3718;
+        stroke-width: 2;
+        stroke-linejoin: round;
+      }
+
+      .bishop-highlight {
+        fill: none;
+        stroke: #FFFFFF;
+        stroke-width: 5;
+        stroke-linecap: round;
+        opacity: 0.65;
+      }
+
+      /* Black piece (Queen) styling */
+      .queen {
+        fill: #4A2A11;
+        stroke: #E8D89A;
+        stroke-width: 7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .queen-highlight {
+        fill: none;
+        stroke: #E8D89A;
+        stroke-width: 4;
+        stroke-linecap: round;
+        opacity: 0.7;
+      }
+
+      .piece-shadow {
+        fill: #000000;
+        opacity: 0.28;
+      }
+    </style>
+  </defs>
+
+  <!-- Chessboard Background (2x2 grid) -->
+  <g id="chessboard">
+    <!-- Top-left square (light) -->
+    <rect x="0" y="0" width="400" height="400" class="light light-square"/>
+    <!-- Top-right square (dark) -->
+    <rect x="400" y="0" width="400" height="400" class="dark dark-square"/>
+    <!-- Bottom-left square (dark) -->
+    <rect x="0" y="400" width="400" height="400" class="dark dark-square"/>
+    <!-- Bottom-right square (light) -->
+    <rect x="400" y="400" width="400" height="400" class="light light-square"/>
+  </g>
+
+  <!-- White Bishop on the left (on dark square) -->
+  <g id="white-bishop" transform="translate(225, 450)">
+
+    <!-- Ground shadow -->
+    <ellipse cx="0" cy="180" rx="130" ry="16" class="piece-shadow"/>
+
+    <!-- Tiered Base -->
+    <!-- Bottom plinth -->
+    <path class="bishop"
+          d="M -120 180
+             C -120 162, -108 156, -96 156
+             L 96 156
+             C 108 156, 120 162, 120 180
+             Z"/>
+
+    <!-- Middle base step -->
+    <path class="bishop"
+          d="M -92 156
+             C -92 142, -84 136, -72 136
+             L 72 136
+             C 84 136, 92 142, 92 156
+             Z"/>
+
+    <!-- Upper base torus ring -->
+    <path class="bishop"
+          d="M -70 136
+             C -70 122, -62 118, -52 118
+             L 52 118
+             C 62 118, 70 122, 70 136
+             Z"/>
+
+    <!-- Stem / Body -->
+    <path class="bishop"
+          d="M -52 118
+             C -42 60, -22 -10, -24 -52
+             L 24 -52
+             C 22 -10, 42 60, 52 118
+             Z"/>
+
+    <!-- Neck Collar -->
+    <ellipse class="bishop" cx="0" cy="-52" rx="34" ry="9"/>
+    <path class="bishop"
+          d="M -34 -52
+             C -34 -60, -26 -64, -18 -64
+             L 18 -64
+             C 26 -64, 34 -60, 34 -52
+             Z"/>
+
+    <!-- Mitre (Head) -->
+    <path class="bishop"
+          d="M 0 -225
+             C -30 -190, -52 -160, -50 -120
+             C -48 -80, -30 -64, -18 -64
+             L 18 -64
+             C 30 -64, 48 -80, 50 -120
+             C 52 -160, 30 -190, 0 -225
+             Z"/>
+
+    <!-- Iconic Mitre Notch / Cutout -->
+    <path class="bishop-cut"
+          d="M -4 -182
+             L 42 -142
+             L 36 -128
+             L -8 -170
+             Z"/>
+
+    <!-- Top Finial Ball -->
+    <circle class="bishop" cx="0" cy="-238" r="14"/>
+
+    <!-- Highlights for 3D Volume -->
+    <path class="bishop-highlight"
+          d="M -36 -125
+             C -36 -168, -18 -198, -8 -208"/>
+    <path class="bishop-highlight"
+          d="M -16 -40
+             C -15 20, -28 75, -38 108"/>
+    <path class="bishop-highlight"
+          d="M -60 148
+             L 60 148"
+          stroke-width="3"/>
+  </g>
+
+  <!-- Black Queen on the right (on light square) -->
+  <g id="black-queen" transform="translate(575, 450)">
+
+    <!-- Ground shadow -->
+    <ellipse cx="0" cy="180" rx="135" ry="16" class="piece-shadow"/>
+
+    <!-- Tiered Base -->
+    <!-- Bottom plinth -->
+    <path class="queen"
+          d="M -125 180
+             C -125 162, -112 156, -98 156
+             L 98 156
+             C 112 156, 125 162, 125 180
+             Z"/>
+
+    <!-- Middle base step -->
+    <path class="queen"
+          d="M -95 156
+             C -95 142, -86 136, -74 136
+             L 74 136
+             C 86 136, 95 142, 95 156
+             Z"/>
+
+    <!-- Upper base torus ring -->
+    <path class="queen"
+          d="M -72 136
+             C -72 122, -64 118, -54 118
+             L 54 118
+             C 64 118, 72 122, 72 136
+             Z"/>
+
+    <!-- Stem / Body -->
+    <path class="queen"
+          d="M -54 118
+             C -42 55, -22 -15, -25 -65
+             L 25 -65
+             C 22 -15, 42 55, 54 118
+             Z"/>
+
+    <!-- Lower Neck Collar -->
+    <ellipse class="queen" cx="0" cy="-65" rx="36" ry="9"/>
+    <path class="queen"
+          d="M -36 -65
+             C -36 -74, -28 -78, -20 -78
+             L 20 -78
+             C 28 -78, 36 -74, 36 -65
+             Z"/>
+
+    <!-- Neck Pillar -->
+    <path class="queen"
+          d="M -20 -78
+             C -24 -105, -34 -130, -45 -148
+             L 45 -148
+             C 34 -130, 24 -105, 20 -78
+             Z"/>
+
+    <!-- Crown Circlet / Headband -->
+    <path class="queen"
+          d="M -50 -148
+             C -50 -158, -40 -162, -30 -162
+             L 30 -162
+             C 40 -162, 50 -158, 50 -148
+             Z"/>
+
+    <!-- Inner Head Dome (Cap) -->
+    <path class="queen"
+          d="M -34 -162
+             C -34 -232, 34 -232, 34 -162
+             Z"/>
+
+    <!-- Top Dome Finial Pearl -->
+    <circle class="queen" cx="0" cy="-242" r="7"/>
+
+    <!-- Royal Coronet (5-Point Flared Crown) -->
+    <path class="queen"
+          d="M -48 -148
+             L -78 -198
+             Q -60 -174, -38 -220
+             Q -24 -178, 0 -234
+             Q 24 -178, 38 -220
+             Q 60 -174, 78 -198
+             L 48 -148
+             Z"/>
+
+    <!-- Coronet Pearls (5 tips) -->
+    <circle class="queen" cx="0"   cy="-235" r="9"/>
+    <circle class="queen" cx="-38" cy="-222" r="8"/>
+    <circle class="queen" cx="38"  cy="-222" r="8"/>
+    <circle class="queen" cx="-78" cy="-200" r="7.5"/>
+    <circle class="queen" cx="78"  cy="-200" r="7.5"/>
+
+    <!-- Highlights for 3D Volume -->
+    <path class="queen-highlight"
+          d="M -20 -205
+             C -20 -220, -10 -228, -4 -230"/>
+    <path class="queen-highlight"
+          d="M -16 -45
+             C -15 20, -26 75, -36 108"/>
+    <path class="queen-highlight"
+          d="M -40 -154
+             L 40 -154"
+          stroke-width="3"/>
+    <path class="queen-highlight"
+          d="M -60 148
+             L 60 148"
+          stroke-width="3"/>
+  </g>
+
+</svg>

@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="800"
+     height="800"
+     viewBox="0 0 800 800">
+
+  <defs>
+    <style>
+      .light-square { fill: #DCEAF7; }
+      .dark-square  { fill: #2E619E; }
+
+      /* Retain backwards-compatible class names */
+      .light { fill: #DCEAF7; }
+      .dark  { fill: #2E619E; }
+
+      /* White / Light checker piece styling - Blue theme */
+      .checker-light {
+        fill: #EEF5FA;
+        stroke: #16324D;
+        stroke-width: 6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .checker-light-groove {
+        fill: none;
+        stroke: #16324D;
+        stroke-width: 4.5;
+        stroke-linecap: round;
+      }
+
+      .checker-light-ridge {
+        fill: none;
+        stroke: #16324D;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+      }
+
+      .checker-light-highlight {
+        fill: none;
+        stroke: #FFFFFF;
+        stroke-width: 4.5;
+        stroke-linecap: round;
+        opacity: 0.75;
+      }
+
+      /* Black / Dark checker piece styling - Deep blue theme */
+      .checker-dark {
+        fill: #0F2134;
+        stroke: #BED8F0;
+        stroke-width: 6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .checker-dark-groove {
+        fill: none;
+        stroke: #BED8F0;
+        stroke-width: 4.5;
+        stroke-linecap: round;
+      }
+
+      .checker-dark-ridge {
+        fill: none;
+        stroke: #BED8F0;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+      }
+
+      .checker-dark-highlight {
+        fill: none;
+        stroke: #BED8F0;
+        stroke-width: 4;
+        stroke-linecap: round;
+        opacity: 0.8;
+      }
+
+      .crown-dark {
+        fill: #BED8F0;
+        stroke: #BED8F0;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .piece-shadow {
+        fill: #000000;
+        opacity: 0.28;
+      }
+    </style>
+  </defs>
+
+  <!-- Checkerboard Background (2x2 grid) -->
+  <g id="checkerboard">
+    <!-- Top-left square (light) -->
+    <rect x="0" y="0" width="400" height="400" class="light light-square"/>
+    <!-- Top-right square (dark) -->
+    <rect x="400" y="0" width="400" height="400" class="dark dark-square"/>
+    <!-- Bottom-left square (dark) -->
+    <rect x="0" y="400" width="400" height="400" class="dark dark-square"/>
+    <!-- Bottom-right square (light) -->
+    <rect x="400" y="400" width="400" height="400" class="light light-square"/>
+  </g>
+
+  <!-- Light Checker Piece (Single Man) on bottom-left dark square -->
+  <g id="light-checker-man" transform="translate(225, 520)">
+
+    <!-- Ground shadow -->
+    <ellipse cx="0" cy="110" rx="140" ry="22" class="piece-shadow"/>
+
+    <!-- Cylindrical Base Body -->
+    <path class="checker-light"
+          d="M -125 40
+             L -125 105
+             C -125 128, -69 146, 0 146
+             C 69 146, 125 128, 125 105
+             L 125 40
+             C 125 63, 69 81, 0 81
+             C -69 81, -125 63, -125 40
+             Z"/>
+
+    <!-- Vertical grip ridges on cylindrical edge -->
+    <path class="checker-light-ridge" d="M -100 56 L -100 120"/>
+    <path class="checker-light-ridge" d="M -65 68 L -65 133"/>
+    <path class="checker-light-ridge" d="M -25 74 L -25 139"/>
+    <path class="checker-light-ridge" d="M 25 74 L 25 139"/>
+    <path class="checker-light-ridge" d="M 65 68 L 65 133"/>
+    <path class="checker-light-ridge" d="M 100 56 L 100 120"/>
+
+    <!-- Lower rim base highlight -->
+    <path class="checker-light-highlight"
+          d="M -105 122 C -65 142, 65 142, 105 122"
+          stroke-width="3.5"/>
+
+    <!-- Top Surface Disc -->
+    <ellipse class="checker-light" cx="0" cy="40" rx="125" ry="41"/>
+
+    <!-- Concentric Decorative & Tactical Rings on Top Face -->
+    <!-- Outer stepped ring -->
+    <ellipse class="checker-light-groove" cx="0" cy="40" rx="102" ry="33"/>
+
+    <!-- Middle concentric ridge ring -->
+    <ellipse class="checker-light-groove" cx="0" cy="40" rx="74" ry="24"/>
+
+    <!-- Inner central boss / recessed dimple -->
+    <ellipse class="checker-light" cx="0" cy="40" rx="44" ry="14.5"/>
+    <ellipse class="checker-light-groove" cx="0" cy="40" rx="22" ry="7.2"/>
+
+    <!-- 3D Specular Highlights for Polished Material Volume -->
+    <!-- Top rim curved highlight -->
+    <path class="checker-light-highlight"
+          d="M -105 28
+             C -65 10, 20 12, 85 24"/>
+
+    <!-- Concentric inner ring highlight -->
+    <path class="checker-light-highlight"
+          d="M -60 32
+             C -35 20, 10 20, 50 28"
+          stroke-width="3"/>
+
+    <!-- Left side cylinder edge highlight -->
+    <path class="checker-light-highlight"
+          d="M -121 48 L -121 98"
+          stroke-width="3.5"/>
+  </g>
+
+  <!-- Dark Checker Piece (Crowned King / Stacked Double Draught) on bottom-right light square -->
+  <g id="dark-checker-king" transform="translate(575, 520)">
+
+    <!-- Ground shadow -->
+    <ellipse cx="0" cy="110" rx="145" ry="24" class="piece-shadow"/>
+
+    <!-- ===== LOWER CHECKER PIECE ===== -->
+    <!-- Lower piece cylindrical body -->
+    <path class="checker-dark"
+          d="M -125 40
+             L -125 105
+             C -125 128, -69 146, 0 146
+             C 69 146, 125 128, 125 105
+             L 125 40
+             C 125 63, 69 81, 0 81
+             C -69 81, -125 63, -125 40
+             Z"/>
+
+    <!-- Lower piece vertical grip ridges -->
+    <path class="checker-dark-ridge" d="M -100 56 L -100 120"/>
+    <path class="checker-dark-ridge" d="M -65 68 L -65 133"/>
+    <path class="checker-dark-ridge" d="M -25 74 L -25 139"/>
+    <path class="checker-dark-ridge" d="M 25 74 L 25 139"/>
+    <path class="checker-dark-ridge" d="M 65 68 L 65 133"/>
+    <path class="checker-dark-ridge" d="M 100 56 L 100 120"/>
+
+    <!-- Lower piece top rim / ledge -->
+    <ellipse class="checker-dark" cx="0" cy="40" rx="125" ry="41"/>
+
+    <!-- Lower piece bevel highlight -->
+    <path class="checker-dark-highlight"
+          d="M -105 122 C -65 142, 65 142, 105 122"
+          stroke-width="3"/>
+
+    <!-- ===== UPPER CHECKER PIECE (STACKED KING) ===== -->
+    <!-- Upper piece cylindrical body -->
+    <path class="checker-dark"
+          d="M -125 -30
+             L -125 35
+             C -125 58, -69 76, 0 76
+             C 69 76, 125 58, 125 35
+             L 125 -30
+             C 125 -7, 69 11, 0 11
+             C -69 11, -125 -7, -125 -30
+             Z"/>
+
+    <!-- Upper piece vertical grip ridges -->
+    <path class="checker-dark-ridge" d="M -100 -14 L -100 50"/>
+    <path class="checker-dark-ridge" d="M -65 -2 L -65 63"/>
+    <path class="checker-dark-ridge" d="M -25 4 L -25 69"/>
+    <path class="checker-dark-ridge" d="M 25 4 L 25 69"/>
+    <path class="checker-dark-ridge" d="M 65 -2 L 65 63"/>
+    <path class="checker-dark-ridge" d="M 100 -14 L 100 50"/>
+
+    <!-- Upper piece top face disc -->
+    <ellipse class="checker-dark" cx="0" cy="-30" rx="125" ry="41"/>
+
+    <!-- Concentric Decorative Rings on King's Top Face -->
+    <ellipse class="checker-dark-groove" cx="0" cy="-30" rx="102" ry="33"/>
+    <ellipse class="checker-dark-groove" cx="0" cy="-30" rx="74" ry="24"/>
+
+    <!-- Center plateau -->
+    <ellipse class="checker-dark" cx="0" cy="-30" rx="50" ry="16.5"/>
+
+    <!-- Royal Crown Emblem (King / Dame Insignia) -->
+    <!-- Crown base band -->
+    <path class="crown-dark"
+          d="M -28 -24
+             C -15 -21, 15 -21, 28 -24
+             L 24 -19
+             C 12 -17, -12 -17, -24 -19
+             Z"/>
+
+    <!-- Crown 3-pointed coronet with pearls -->
+    <path class="crown-dark"
+          d="M -24 -24
+             L -28 -38
+             L -12 -28
+             L 0 -44
+             L 12 -28
+             L 28 -38
+             L 24 -24
+             Z"/>
+
+    <!-- Crown pearls -->
+    <circle class="crown-dark" cx="-28" cy="-39" r="3.5"/>
+    <circle class="crown-dark" cx="0"   cy="-45" r="4.5"/>
+    <circle class="crown-dark" cx="28"  cy="-39" r="3.5"/>
+
+    <!-- 3D Specular Highlights for King -->
+    <!-- Top face arc highlight -->
+    <path class="checker-dark-highlight"
+          d="M -105 -42
+             C -65 -60, 20 -58, 85 -46"/>
+
+    <!-- Middle ring highlight -->
+    <path class="checker-dark-highlight"
+          d="M -60 -38
+             C -35 -50, 10 -50, 50 -42"
+          stroke-width="3"/>
+
+    <!-- Upper cylinder left highlight -->
+    <path class="checker-dark-highlight"
+          d="M -121 -22 L -121 28"
+          stroke-width="3"/>
+
+    <!-- Lower cylinder left highlight -->
+    <path class="checker-dark-highlight"
+          d="M -121 48 L -121 98"
+          stroke-width="3"/>
+  </g>
+
+</svg>
