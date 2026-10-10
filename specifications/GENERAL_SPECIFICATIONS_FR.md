@@ -72,6 +72,121 @@ Ainsi, les fichiers sources sont dans le répertoire `src/multiplayer_frontend`,
 
 Les images se situent dans le répertoire `images/`. Les avatars des joueurs sont dans le sous-répertoire `avatars/`, tandis que les illustrations des groupes se trouvent dans le sous-répertoire `illustrations/`.
 
+### Organisation des avatars
+
+Le répertoire `avatars` contient le fichier `manifest.json`, les répertoires `masters`, `backgrounds`, et `characters`.
+
+#### Répertoire `masters`
+
+Ce répertoire contient l'ensemble des fichiers de référence des avatars et arrière-plans qui seront déclinés en différentes résolutions dans les autres répertoires. Chacun des fichiers est un fichier PNG au format carré, avec une taille supérieure ou égale à 1024 pixels de côté.
+
+Le nom des fichiers des avatars obéit à la convention suivante : `avatar_<nom_de_l_archetype>_<référence>_<genre>_<race>_<spécificité_optionnelle>.png`. Par exemple, `avatar_warrior_001_M_elfe.png`.
+
+- Nom de l'archétype: il s'agit du type de l'avatar (par exemple son métier ou sa fonction). Le format est libre, sachant qu'il est tout-à-fait possible, et même conseillé, d'avoir plusieurs avatars avec le même archétype. Obligatoire.
+- Référence: il s'agit d'un numéro qui permet d'identifier un avatar dans un archétype donné. Il est composé de trois chiffres. Obligatoire.
+- Genre: il s'agit du genre de l'avatar. Les valeurs possibles sont: `M` pour masculin, `F` pour féminin, `NA` pour non applicable ou non précisé. Obligatoire.
+- Race: il s'agit de la race de l'avatar au sens large, c'est-à-dire incluant possiblement l'origine éthnique (par exemple humain, elfe, nain, etc., mais également occidental, asiatique, africain, etc.). Le format est libre, avec la possibilité de mettre `NA` pour non applicable ou non précisé. Obligatoire.
+- Spécificité optionnelle: il s'agit d'une précision relative à une caractéristique spécifique de l'avatar au sein de l'archétype. Le format est libre. Elle est facultative.
+
+Le nom des fichiers des arrière-plans obéit à la convention suivante : `background_<nom_de_l_archetype>_<référence>_<spécificité_optionnelle>.png`. Par exemple, `background_blue_002_sea.png`.
+
+- Nom de l'archétype: il s'agit du type de l'arrière-plan (par exemple sa couleur principale). Le format est libre, sachant qu'il est tout-à-fait possible, et même conseillé, d'avoir plusieurs arrière-plans avec le même archétype. Obligatoire.
+- Référence: il s'agit d'un numéro qui permet d'identifier un arrière-plan dans un archétype donné. Il est composé de trois chiffres. Obligatoire.
+- Spécificité optionnelle: il s'agit d'une précision relative à une caractéristique spécifique de l'arrière-plan au sein de l'archétype. Le format est libre. Elle est facultative.
+
+#### Répertoire `characters`
+
+Ce repertoire contient un ensemble de sous-répertoires dont les noms correspondent aux archétypes des personnages qu'ils contiennent (par exemple: `warrior`, `mage`, `archer`, etc.).
+Dans chacun de ces sous-répertoires d'archétypes, se trouvent des sous-répertoires dont les noms correspondent au numéro de référence de l'avatar (par exemple: `001`, `002`, `003`, etc.).
+Dans chacun de ces sous-répertoires de références, se trouvent les fichiers au format WEBP: `32.webp`, `64.webp`, `128.webp`, `256.webp`, `512.webp`, `1024.webp`. Chaque nom représente la taille de l'image (carrée) en pixels. Il s'agit des déclinaisons de l'avatar avec différentes résolutions, toutes issues du master au format PNG stocké dans le répertoire `masters` décrit dans le chapitre précédent. Ces déclinaisons servent à afficher l'avatar dans la résolution optimale selon le contexte et l'application web cliente.
+
+#### Répertoire `backgrounds`
+
+Ce repertoire contient un ensemble de sous-répertoires dont les noms correspondent aux archétypes des fonds d'écran qu'ils contiennent (par exemple: `forest`, `desert`, `city`, etc.).
+Dans chacun de ces sous-répertoires d'archétypes, se trouvent des sous-répertoires dont les noms correspondent au numéro de référence du fond d'écran (par exemple: `001`, `002`, `003`, etc.).
+Dans chacun de ces sous-répertoires de références, se trouvent les fichiers au format WEBP: `32.webp`, `64.webp`, `128.webp`, `256.webp`, `512.webp`, `1024.webp`. Chaque nom représente la taille de l'image (carrée) en pixels. Il s'agit des déclinaisons du fond d'écran avec différentes résolutions, toutes issues du master au format PNG stocké dans le répertoire `masters` décrit dans le chapitre précédent. Ces déclinaisons servent à afficher le fond d'écran dans la résolution optimale selon le contexte et l'application web cliente.
+
+#### Fichier `manifest.json`
+
+Ce fichier contient une liste de tous les fichiers et répertoires présents dans les répertoires `characters` et `backgrounds`. Il est utilisé pour permettre à l'application web cliente de charger les fichiers nécessaires en fonction des besoins. Il obéit au format suivant:
+
+````json
+{
+  "version": 1,
+  "characters_archetypes": [
+    {
+      "id_name": "<nom unique de l'archétype qui est affecté aux personnages concernés>",
+      "default_display_name": "<nom de l'archétype qui est affiché à l'écran, dans la langue par défaut>"
+    },
+    {
+      ... (mêmes éléments pour les archétypes de personnage suivants)
+    },
+    ... (pour chaque archétype de personnage)
+  ],
+  "backgrounds_archetypes": [
+    {
+      "id_name": "<nom unique de l'archétype qui est affecté aux arrière-plans concernés>",
+      "default_display_name": "<nom de l'archétype qui est affiché à l'écran, dans la langue par défaut>"
+    },
+    {
+      ... mêmes éléments pour les archétypes d'arrière-plan suivants)
+    },
+    ... (pour chaque archétype d'arrière-plan)
+  ],
+  "characters": [
+    {
+      "archetype_id": "<ID de l'archétype affecté au personnage>",
+      "reference": "<référence du personnage en 3 chiffres>",
+      "gender": "<genre du personnage (M, F, ou NA)>",
+      "race": "<race du personnage, dans la langue par défaut>",
+      "specificities": "<spécificités du personnage, dans la langue par défaut (la chaine de caractères peut être vide)>",
+      "master_file": "<fichier master du personnage>",
+      "variants": [
+        "32": {
+          "file": "<nom du fichier correspondant à cette variante (par exemple: 32.webp)>",
+          "width": <largeur en pixels de cette variante (par exemple: 32)>,
+          "height": <hauteur en pixels de cette variante (par exemple: 32)>
+        },
+        "64": {
+          ... (mêmes éléments pour les variantes suivantes)
+        },
+        ... (lorsque les variantes existent: "128", "256", ...)
+      ]
+    },
+    {
+      ... (mêmes éléments pour les personnages suivants)
+    },
+    ... (pour chaque personnage)
+  ],
+  "backgrounds": [
+    {
+      "archetype_id": "<ID de l'archétype affecté à l'arrière-plan>",
+      "reference": "<référence de l'arrière-plan en 3 chiffres>",
+      "specificities": "<spécificités de l'arrière-plan, dans la langue par défaut (la chaine de caractères peut être vide)>",
+      "master_file": "<fichier master de l'arrière-plan>",
+      "variants": [
+        "32": {
+          "file": "<nom du fichier correspondant à cette variante (par exemple: 32.webp)>",
+          "width": <largeur en pixels de cette variante (par exemple: 32)>,
+          "height": <hauteur en pixels de cette variante (par exemple: 32)>
+        },
+        "64": {
+          ... (mêmes éléments pour les variantes suivantes)
+        },
+        ... (lorsque les variantes existent: "128", "256", ...)
+      ]
+    },
+    {
+      ... (mêmes éléments pour les arrière-plans suivants)
+    },
+    ... (pour chaque arrière-plan)
+  ]
+}
+````
+
+Le fichier `manifest.json` regroupe l'ensemble des informations permettant de produire et d'affecter un avatar à un utilisateur. Les noms dans la langue par défaut sont en anglais, et sont utilisés s'il n'existe pas de traduction dans les fichiers de langue du frontend.
+
+
 ## Spécifications d'implémentation
 
 La communication entre multiplayer-frontend et le serveur multiplayer utilise le [protocole défini dans la documentation de la bibliothèque multiplayer](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). Ce protocole est implémenté dans les objets du module `client` de la bibliothèque multiplayer, notamment dans la classe `GameClient`. L'usage de ce module est donc requis pour la réalisation de multiplayer-frontend.
@@ -185,7 +300,7 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
 > - Confirmation du mot de passe
 > - e-mail (optionnel)
 > - Une liste déroulante permettant de choisir la langue de l'utilisateur. Chaque élément de cette liste est présenté par un petit drapeau, suivi du nom de la langue dans la langue actuelle de l'utilisateur. Par exemple, pour l'anglais, le drapeau sera celui de l'Angleterre, et le nom de la langue sera "English" si l'utilisateur est actuellement configuré en anglais, ou "Anglais" s'il est en français.
-> - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur. À l'appui sur ce bouton, une zone rectangulaire s'affiche en surbrillance, avec une ensemble de plusieurs images au format carré. Chaque image représente un avatar possible, et l'utilisateur peut choisir l'un d'entre eux en cliquant dessus. Ce choix est sauvegardé dans le fichier `frontend.json`
+> - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur. À l'appui sur ce bouton, une zone rectangulaire s'affiche en surbrillance, avec 2 sous-zones, permettant à l'utilisateur de choisir l'arrière-plan d'une part, et le personnage d'autre part, au travers d'un ensemble de miniatures. Il y a également une zone d'aperçu permettant de visualiser le résultat arrière-plan + personnage, dans un format plus grand que les miniatures des 2 zones de choix, chaque fois que l'utilisateur choisi, par un clic sur la miniature, un arrière-plan ou un personnage. Ce choix est sauvegardé dans le fichier `frontend.json`
 
 - Si l'utilisateur est connecté:
      - Le nom de l'utilisateur

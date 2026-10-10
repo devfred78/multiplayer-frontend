@@ -73,6 +73,120 @@ Thus, source files are in the `src/multiplayer_frontend` directory, unit tests a
 
 Images are located in the `images/` directory. Player avatars are in the `avatars/` subdirectory, while group illustrations are in the `illustrations/` subdirectory.
 
+### Avatar organization
+
+The `avatars` directory contains the `manifest.json` file, and the `masters`, `backgrounds`, and `characters` directories.
+
+#### `masters` directory
+
+This directory contains all the master files for avatars and backgrounds, which will be provided in various resolutions across the other directories. Each file is a square PNG file with dimensions of 1024x1024 pixels or larger.
+
+Avatar file names follow this convention: `avatar_<archetype_name>_<reference>_<gender>_<race>_<optional_specificity>.png`. For example, `avatar_warrior_001_M_elfe.png`.
+
+- Archetype name: the avatar type (for example, its profession or function). The format is open, and having multiple avatars with the same archetype is entirely possible and even recommended. Required.
+- Reference: a 3-digit number used to identify an avatar within a given archetype. Required.
+- Gender: the avatar's gender. Possible values are: `M` for male, `F` for female, `NA` for not applicable or unspecified. Required.
+- Race: the avatar's race in a broad sense, meaning it can possibly include ethnic origin (for example human, elf, dwarf, etc., but also Western, Asian, African, etc.). The format is open, with the option to use `NA` for not applicable or unspecified. Required.
+- Optional specificity: a clarification regarding a specific characteristic of the avatar within the archetype. The format is open. Optional.
+
+Background file names follow this convention: `background_<archetype_name>_<reference>_<optional_specificity>.png`. For example, `background_blue_002_sea.png`.
+
+- Archetype name: the background type (for example, its main color). The format is open, and having multiple backgrounds with the same archetype is entirely possible and even recommended. Required.
+- Reference: a 3-digit number used to identify a background within a given archetype. Required.
+- Optional specificity: a clarification regarding a specific characteristic of the background within the archetype. The format is open. Optional.
+
+#### `characters` directory
+
+This directory contains a set of subdirectories whose names correspond to the archetypes of the characters they contain (for example: `warrior`, `mage`, `archer`, etc.).
+Inside each of these archetype subdirectories are subdirectories whose names correspond to the avatar's reference number (for example: `001`, `002`, `003`, etc.).
+Inside each of these reference subdirectories are WEBP format files: `32.webp`, `64.webp`, `128.webp`, `256.webp`, `512.webp`, `1024.webp`. Each name represents the image size (square) in pixels. These are the variations of the avatar in different resolutions, all generated from the PNG master stored in the `masters` directory described in the previous section. These variations are used to display the avatar in the optimal resolution depending on the context and the client web application.
+
+#### `backgrounds` directory
+
+This directory contains a set of subdirectories whose names correspond to the archetypes of the backgrounds they contain (for example: `forest`, `desert`, `city`, etc.).
+Inside each of these archetype subdirectories are subdirectories whose names correspond to the background's reference number (for example: `001`, `002`, `003`, etc.).
+Inside each of these reference subdirectories are WEBP format files: `32.webp`, `64.webp`, `128.webp`, `256.webp`, `512.webp`, `1024.webp`. Each name represents the image size (square) in pixels. These are the variations of the background in different resolutions, all generated from the PNG master stored in the `masters` directory described in the previous section. These variations are used to display the background in the optimal resolution depending on the context and the client web application.
+
+#### `manifest.json` file
+
+This file contains a list of all files and directories present in the `characters` and `backgrounds` directories. It is used to allow the client web application to load the required files according to its needs. It follows the following format:
+
+````json
+{
+  "version": 1,
+  "characters_archetypes": [
+    {
+      "id_name": "<unique archetype name assigned to the relevant characters>",
+      "default_display_name": "<archetype name displayed on screen, in the default language>"
+    },
+    {
+      ... (same elements for subsequent character archetypes)
+    },
+    ... (for each character archetype)
+  ],
+  "backgrounds_archetypes": [
+    {
+      "id_name": "<unique archetype name assigned to the relevant backgrounds>",
+      "default_display_name": "<archetype name displayed on screen, in the default language>"
+    },
+    {
+      ... (same elements for subsequent background archetypes)
+    },
+    ... (for each background archetype)
+  ],
+  "characters": [
+    {
+      "archetype_id": "<archetype ID assigned to the character>",
+      "reference": "<3-digit character reference>",
+      "gender": "<character gender (M, F, or NA)>",
+      "race": "<character race, in the default language>",
+      "specificities": "<character specificities, in the default language (can be an empty string)>",
+      "master_file": "<character master file>",
+      "variants": [
+        "32": {
+          "file": "<file name corresponding to this variant (for example: 32.webp)>",
+          "width": <width in pixels for this variant (for example: 32)>,
+          "height": <height in pixels for this variant (for example: 32)>
+        },
+        "64": {
+          ... (same elements for subsequent variants)
+        },
+        ... (when variants exist: "128", "256", ...)
+      ]
+    },
+    {
+      ... (same elements for subsequent characters)
+    },
+    ... (for each character)
+  ],
+  "backgrounds": [
+    {
+      "archetype_id": "<archetype ID assigned to the background>",
+      "reference": "<3-digit background reference>",
+      "specificities": "<background specificities, in the default language (can be an empty string)>",
+      "master_file": "<background master file>",
+      "variants": [
+        "32": {
+          "file": "<file name corresponding to this variant (for example: 32.webp)>",
+          "width": <width in pixels for this variant (for example: 32)>,
+          "height": <height in pixels for this variant (for example: 32)>
+        },
+        "64": {
+          ... (same elements for subsequent variants)
+        },
+        ... (when variants exist: "128", "256", ...)
+      ]
+    },
+    {
+      ... (same elements for subsequent backgrounds)
+    },
+    ... (for each background)
+  ]
+}
+````
+
+The `manifest.json` file aggregates all information needed to produce and assign an avatar to a user. Names in the default language are in English, and are used if no translation exists in the frontend language files.
+
 ## Implementation specifications
 
 Communication between multiplayer-frontend and the multiplayer server uses the [protocol defined in the multiplayer library documentation](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). This protocol is implemented in the objects of the `client` module of the multiplayer library, particularly in the `GameClient` class. Using this module is therefore required to develop multiplayer-frontend.
@@ -186,7 +300,7 @@ When the user moves the mouse over this area, it expands downward to display the
 > - Password confirmation
 > - Email (optional)
 > - A drop-down list for choosing the user's language. Each item in this list is displayed with a small flag followed by the language name in the user's current language. For example, for English, the flag is the English flag and the language name is "English" if the user is currently configured in English, or "Anglais" if the user is currently configured in French.
-> - An "Avatar" button for choosing the user's avatar. When this button is pressed, a highlighted rectangular area is displayed with several square images. Each image represents a possible avatar, and the user may choose one by clicking it. This choice is saved in the `frontend.json` file.
+> - An "Avatar" button allowing the user to choose their avatar. When this button is pressed, a highlighted rectangular area is displayed with 2 sub-areas, allowing the user to choose the background on the one hand, and the character on the other hand, through a set of thumbnails. There is also a preview area allowing visualization of the background + character result, in a larger format than the thumbnails of the 2 selection areas, each time the user selects, by clicking on a thumbnail, a background or a character. This choice is saved in the `frontend.json` file.
 
 - If the user is connected:
      - The user's name
