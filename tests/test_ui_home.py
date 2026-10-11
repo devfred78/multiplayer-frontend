@@ -432,6 +432,28 @@ async def test_clicking_a_group_opens_its_games(
     )
 
 
+async def test_clicking_a_group_displays_games_in_a_wrapping_row(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """An opened group lays out multiple games in a horizontal wrapping row."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    game1_name = unique_name("game1")
+    game2_name = unique_name("game2")
+    group_id = ui_state.create_group(group_name)
+    ui_state.create_game(game1_name, group_id=group_id)
+    ui_state.create_game(game2_name, group_id=group_id)
+    ui_state.logout()
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+
+    await ui_user.should_see(ui_state.translate("group.opened", name=group_name))
+    await ui_user.should_see(game1_name)
+    await ui_user.should_see(game2_name)
+
+
 async def test_a_protected_group_asks_for_its_password(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
@@ -650,7 +672,9 @@ async def test_a_game_is_joined_and_left(
     assert ui_state.participation(game_id) is ParticipationRole.PLAYER
     await press(ui_user, ui_state.translate("common.close"))
     await ui_user.should_see(ui_state.translate("game.you_play"))
-    await ui_user.should_see(f"[{ui_state.translate('game.marker_player')}] {ADMIN_USERNAME}")
+    await ui_user.should_see(ADMIN_USERNAME)
+    await ui_user.should_see(ui_state.translate("game.role_player"))
+    assert not shows_button(ui_user, ui_state.translate("game.ban"))
 
     await press(ui_user, ui_state.translate("game.leave"))
     await notified(ui_user, ui_state.translate("game.left", name=name))
@@ -674,7 +698,49 @@ async def test_a_game_is_watched(
         ui_state.translate("game.simulated_spectator_title"), retries=50
     )
     assert ui_state.participation(game_id) is ParticipationRole.OBSERVER
-    await ui_user.should_see(ui_state.translate("game.marker_spectator"))
+    await press(ui_user, ui_state.translate("common.close"))
+    await ui_user.should_see(ADMIN_USERNAME)
+    await ui_user.should_see(ui_state.translate("game.role_observer"))
+
+
+async def test_a_participant_is_banned_from_the_game_details(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """An administrator can ban another participant directly from the game details list."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    other_username = unique_name("other")
+    ui_state.create_account(other_username, "password")
+
+    other_session = FrontendSession()
+    try:
+        other_session.connect(running_server.host, running_server.port)
+        other_session.login(other_username, "password")
+        name = unique_name("game")
+        game_id = ui_state.create_game(name, max_players=2)
+        ui_state.join_game(game_id, ParticipationRole.PLAYER)
+        other_session.join_game(game_id, ParticipationRole.OBSERVER)
+        await ui_user.open("/")
+
+        await click_on(ui_user, name)
+        await ui_user.should_see(ADMIN_USERNAME)
+        await ui_user.should_see(other_username)
+        assert shows_button(ui_user, ui_state.translate("game.ban"))
+
+        await press(ui_user, ui_state.translate("game.ban"))
+        await ui_user.should_see(
+            ui_state.translate("game.confirm_kick", name=other_username)
+        )
+        await press(ui_user, ui_state.translate("common.confirm"))
+        await notified(ui_user, ui_state.translate("game.kicked"))
+        await eventually(
+            lambda: (game := ui_state.game(game_id)) is not None
+            and game.observers_count == 0
+        )
+        assert len(ui_state.participants(game_id)) == 1
+        assert not shows_button(ui_user, ui_state.translate("game.ban"))
+    finally:
+        other_session.disconnect()
 
 
 async def test_a_protected_game_asks_for_its_password(

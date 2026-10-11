@@ -17,8 +17,8 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import AccessLevel, GameAction, ParticipationRole
-from ..models import DiscoveredServer, GameSummary, GroupSummary
+from ..constants import AccessLevel, GameAction, ParticipationRole, UserRole
+from ..models import DiscoveredServer, GameSummary, GroupSummary, PlayerRecord
 from ..state import ApplicationState
 from ..viewmodel import (
     GameActionKind,
@@ -32,6 +32,7 @@ from ..viewmodel import (
     home_sections,
     participating_games,
     participation_marker_key,
+    participation_role_label_key,
 )
 from .components import (
     ImagePicker,
@@ -42,6 +43,7 @@ from .components import (
     group_square,
     guarded,
     message_dialog,
+    render_avatar,
 )
 
 logger = logging.getLogger(__name__)
@@ -356,12 +358,12 @@ class HomeArea:
                     "text-sm text-gray-500"
                 )
                 return
-            for game in games:
-                with ui.column().classes("gap-2"):
-                    with ui.row().classes("gap-3 flex-wrap"):
+            with ui.row().classes("gap-3 flex-wrap"):
+                for game in games:
+                    with ui.column().classes("gap-2"):
                         game_square(state, game, self._click_game)
-                    if game.game_id in state.open_games:
-                        self._render_game_details(game)
+                        if game.game_id in state.open_games:
+                            self._render_game_details(game)
 
     async def _click_group(self, group: GroupSummary) -> None:
         """Handles a click on a group square.
@@ -728,14 +730,68 @@ class HomeArea:
                 "text-sm text-gray-500"
             )
             return
-        with ui.column().classes("gap-0"):
+        with ui.column().classes("gap-1 w-full max-w-xl"):
             for player, role in participants:
-                marker = state.translate(
-                    "game.marker_spectator"
-                    if role == ParticipationRole.OBSERVER.value
-                    else "game.marker_player"
-                )
-                ui.label(f"[{marker}] {player.name}").classes("text-sm")
+                self._render_participant(game, player, role)
+
+    def _render_participant(
+        self, game: GameSummary, player: PlayerRecord, role: str
+    ) -> None:
+        """Draws one participant of a game, with their avatar, role and ban button.
+
+        Args:
+            game (GameSummary): The game the participant belongs to.
+            player (PlayerRecord): The participant to draw.
+            role (str): The role held by the participant in the game.
+        """
+        state = self.__state
+        is_admin = any(
+            account.username == player.name and account.role == UserRole.SERVER_ADMIN
+            for account in state.users
+        )
+        is_self = player.name == state.username
+        with ui.row().classes("w-full items-center gap-2 no-wrap"):
+            render_avatar(
+                state.assets,
+                state.config.account_avatar(player.name) or state.assets.default_avatar,
+                size=32,
+                is_admin=is_admin,
+            )
+            ui.label(player.name).classes("grow")
+            ui.label(state.translate(participation_role_label_key(role))).classes(
+                "text-sm text-gray-600"
+            )
+            if not is_self:
+                ui.button(
+                    state.translate("game.ban"),
+                    icon="block",
+                    on_click=lambda _=None, target_player=player: self._kick_participant(
+                        game, target_player
+                    ),
+                ).props("flat dense color=negative")
+
+    async def _kick_participant(
+        self, game: GameSummary, player: PlayerRecord
+    ) -> None:
+        """Bans a participant from the game, after confirmation.
+
+        Args:
+            game (GameSummary): The game from which to ban the participant.
+            player (PlayerRecord): The participant to ban.
+        """
+        state = self.__state
+        if not await confirm(
+            state, state.translate("game.confirm_kick", name=player.name)
+        ):
+            return
+        succeeded, _ = await guarded(
+            state,
+            lambda: state.kick(game.game_id, player.player_id),
+            failure_key="game.kick_failed",
+        )
+        if succeeded:
+            ui.notify(state.translate("game.kicked"), type="positive")
+        self.__on_change()
 
     async def _perform(self, game: GameSummary, action: GameActionKind) -> None:
         """Performs the action chosen on a game.

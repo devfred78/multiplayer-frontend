@@ -129,6 +129,25 @@ def participation_marker_key(role: ParticipationRole) -> str:
     return "game.marker_player"
 
 
+def participation_role_label_key(role: ParticipationRole | str) -> str:
+    """Returns the translation key naming a participation role in a game.
+
+    Args:
+        role (ParticipationRole | str): The role held in the game.
+
+    Returns:
+        str: The translation key of the name of the role.
+    """
+    role_name = role.value if isinstance(role, ParticipationRole) else str(role)
+    if role_name.upper() in (
+        ParticipationRole.OBSERVER.value,
+        "OBSERVER",
+        "SPECTATOR",
+    ):
+        return "game.role_observer"
+    return "game.role_player"
+
+
 def format_capacity(count: int, maximum: int | None) -> str:
     """Formats a number of participants out of its maximum.
 

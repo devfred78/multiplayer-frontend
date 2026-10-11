@@ -27,6 +27,7 @@ from multiplayer_frontend.viewmodel import (
     orphan_games,
     participating_games,
     participation_marker_key,
+    participation_role_label_key,
     role_label_key,
     show_server_info_area,
     unfinished,
@@ -161,6 +162,20 @@ def test_the_marker_of_a_participation() -> None:
         participation_marker_key(ParticipationRole.OBSERVER)
         == "game.marker_spectator"
     )
+
+
+def test_the_label_of_a_participation() -> None:
+    """A player is named with "game.role_player" and an observer with "game.role_observer"."""
+    assert (
+        participation_role_label_key(ParticipationRole.PLAYER)
+        == "game.role_player"
+    )
+    assert (
+        participation_role_label_key(ParticipationRole.OBSERVER)
+        == "game.role_observer"
+    )
+    assert participation_role_label_key("PLAYER") == "game.role_player"
+    assert participation_role_label_key("OBSERVER") == "game.role_observer"
 
 
 def test_a_capacity_is_formatted() -> None:
