@@ -120,10 +120,10 @@ class ApplicationState:
         self.open_groups: set[str] = set()
         self.open_games: set[str] = set()
         self.__group_passwords: dict[str, str] = {}
-        # The guest player of an unauthenticated session only lives as long
-        # as the connection, so its games are not stored in the configuration.
-        self.__guest_player_id: str | None = None
-        self.__guest_participations: dict[str, ParticipationRole] = {}
+        # The server ends every participation when the connection closes, so
+        # the joined games are only remembered for a connection and a player.
+        self.__participations_owner: tuple[str | None, str | None] = (None, None)
+        self.__participations: dict[str, ParticipationRole] = {}
 
     # ------------------------------------------------------------------ #
     # Shorthands
@@ -1045,10 +1045,7 @@ class ApplicationState:
             group_password=self.__group_passwords.get(group_id or ""),
             player_name=self.username,
         )
-        if self.username is not None:
-            self.config.add_participation(self.username, game_id, role)
-        else:
-            self._guest_participations()[game_id] = role
+        self._current_participations()[game_id] = role
         self.refresh()
 
     def leave_game(self, game_id: str) -> None:
@@ -1063,47 +1060,39 @@ class ApplicationState:
             ServerCommunicationError: If the server refuses the request.
         """
         self.session.leave_game(game_id)
-        if self.username is not None:
-            self.config.remove_participation(self.username, game_id)
-        else:
-            self._guest_participations().pop(game_id, None)
+        self._current_participations().pop(game_id, None)
         self.refresh()
 
-    def _guest_participations(self) -> dict[str, ParticipationRole]:
-        """Returns the games joined by the guest player of the session.
+    def _current_participations(self) -> dict[str, ParticipationRole]:
+        """Returns the games joined by the player of the current connection.
 
-        An unauthenticated frontend joins games through a guest player that
-        the server forgets with the connection. The games joined by a former
-        guest player are therefore discarded as soon as the session owns
-        another player, or none.
+        The server removes the players of a session from every game when its
+        connection closes, whether the user is authenticated or not, and a
+        restarted server forgets every participation. The games joined
+        through a former connection, or by another player, are therefore
+        discarded.
 
         Returns:
             dict[str, ParticipationRole]: The role held in each game joined by
-            the current guest player, indexed by game identifier. The
-            dictionary is the one held by the state, so it may be modified.
+            the current player, indexed by game identifier. The dictionary is
+            the one held by the state, so it may be modified.
         """
-        player_id = self.session.player_id
-        if player_id != self.__guest_player_id:
-            self.__guest_player_id = player_id
-            self.__guest_participations = {}
-        return self.__guest_participations
+        owner = (self.session.connection_id, self.session.player_id)
+        if owner != self.__participations_owner:
+            self.__participations_owner = owner
+            self.__participations = {}
+        return self.__participations
 
     def participations(self) -> dict[str, ParticipationRole]:
         """Returns the games the current user takes part in.
 
-        The games of an authenticated user are stored in the configuration
-        file, as the player of an account outlives the connection. Those of an
-        unauthenticated user only last as long as its guest player.
-
         Returns:
-            dict[str, ParticipationRole]: The role held in each joined game,
-            indexed by game identifier.
+            dict[str, ParticipationRole]: The role held in each game joined
+            through the current connection, indexed by game identifier.
         """
-        if self.username is not None:
-            return self.config.participations(self.username)
-        if not self.session.player_id:
+        if not self.session.connection_id or not self.session.player_id:
             return {}
-        return dict(self._guest_participations())
+        return dict(self._current_participations())
 
     def control_game(self, game_id: str, action: GameAction) -> None:
         """Starts, pauses, resumes or stops a game.

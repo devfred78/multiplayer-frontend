@@ -14,7 +14,7 @@ from multiplayer_frontend.config import (
     REPLACE_ATTEMPTS,
     FrontendConfig,
 )
-from multiplayer_frontend.constants import CONFIG_VERSION, ParticipationRole
+from multiplayer_frontend.constants import CONFIG_VERSION
 from multiplayer_frontend.exceptions import ConfigurationError
 
 
@@ -291,17 +291,6 @@ def test_the_created_games_are_remembered(config: FrontendConfig) -> None:
     assert config.created_games("bob") == ()
 
 
-def test_the_participations_are_remembered(config: FrontendConfig) -> None:
-    """The role held in each joined game is remembered."""
-    config.add_participation("alice", "game-1", ParticipationRole.PLAYER)
-    config.add_participation("alice", "game-2", ParticipationRole.OBSERVER)
-
-    assert config.participations("alice") == {
-        "game-1": ParticipationRole.PLAYER,
-        "game-2": ParticipationRole.OBSERVER,
-    }
-
-
 def test_the_language_of_another_account_can_be_stored_alone(
     config: FrontendConfig,
 ) -> None:
@@ -328,26 +317,31 @@ def test_the_customisations_of_an_account_can_be_forgotten(
     assert "alice" not in stored
 
 
-def test_a_participation_can_be_forgotten(config: FrontendConfig) -> None:
-    """Leaving a game forgets its participation."""
-    config.add_participation("alice", "game-1", ParticipationRole.PLAYER)
-
-    config.remove_participation("alice", "game-1")
-    config.remove_participation("alice", "unknown-game")
-
-    assert config.participations("alice") == {}
-
-
-def test_an_unknown_participation_role_is_ignored(config_path: Path) -> None:
-    """A role that is not part of the protocol is dropped when loading."""
+def test_the_participations_of_former_versions_are_dropped(
+    config_path: Path,
+) -> None:
+    """The joined games stored by former versions are removed on loading."""
     config_path.write_text(
-        json.dumps({"accounts": {"alice": {"participations": {"game-1": "REFEREE"}}}}),
+        json.dumps(
+            {
+                "accounts": {
+                    "alice": {
+                        "language": "fr",
+                        "participations": {"game-1": "OBSERVER"},
+                    },
+                    "guest": {"participations": {"game-2": "PLAYER"}},
+                }
+            }
+        ),
         encoding="utf-8",
     )
 
     config = FrontendConfig(config_path)
+    config.set_account_avatar("alice", "wq.png")
 
-    assert config.participations("alice") == {}
+    stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
+    assert stored["alice"] == {"language": "fr", "avatar": "wq.png"}
+    assert stored["guest"] == {}
 
 
 def test_the_illustration_of_a_group_is_stored(config: FrontendConfig) -> None:
@@ -413,7 +407,6 @@ def test_the_configuration_survives_a_reload(config_path: Path) -> None:
     first.set_account_language("alice", "fr")
     first.set_account_avatar("alice", "wq.png")
     first.add_created_game("alice", "game-1")
-    first.add_participation("alice", "game-2", ParticipationRole.OBSERVER)
     first.set_group_illustration("group-1", "Chess.png")
     first.ban_user("group-1", "bob")
 
@@ -423,7 +416,6 @@ def test_the_configuration_survives_a_reload(config_path: Path) -> None:
     assert second.server["name"] == "Test server"
     assert second.account_avatar("alice") == "wq.png"
     assert second.created_games("alice") == ("game-1",)
-    assert second.participations("alice") == {"game-2": ParticipationRole.OBSERVER}
     assert second.group_illustration("group-1") == "Chess.png"
     assert second.banned_users("group-1") == ("bob",)
 

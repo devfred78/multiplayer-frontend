@@ -23,7 +23,6 @@ from .constants import (
     CONFIG_VERSION,
     DEFAULT_SERVER_HOST,
     DEFAULT_SERVER_PORT,
-    ParticipationRole,
     config_path,
 )
 from .exceptions import ConfigurationError
@@ -136,6 +135,21 @@ class FrontendConfig:
                     f"object, got {type(content).__name__}."
                 )
             self.__data = self._merged(self._default_data(), content)
+            self._drop_obsolete_entries()
+
+    def _drop_obsolete_entries(self) -> None:
+        """Removes the entries written by former versions of the frontend.
+
+        The games joined by each account used to be stored, although the
+        server ends every participation when the connection closes: those
+        entries are ignored, and removed from the file on its next save.
+        """
+        accounts = self.__data.get("accounts")
+        if not isinstance(accounts, dict):
+            return
+        for section in accounts.values():
+            if isinstance(section, dict):
+                section.pop("participations", None)
 
     @classmethod
     def _merged(
@@ -506,69 +520,6 @@ class FrontendConfig:
             section["created_games"] = games
         if game_id not in games:
             games.append(game_id)
-            self._touch()
-
-    def participations(self, username: str | None) -> dict[str, ParticipationRole]:
-        """Returns the games an account takes part in.
-
-        The protocol does not report the games of the current session, so the
-        frontend remembers the games it joined on behalf of each account.
-
-        Args:
-            username (str | None): The account name, or `None` for an
-                unauthenticated user.
-
-        Returns:
-            dict[str, ParticipationRole]: The role held in each joined game,
-            indexed by game identifier.
-        """
-        stored = self._account(username).get("participations")
-        if not isinstance(stored, dict):
-            return {}
-        result: dict[str, ParticipationRole] = {}
-        for game_id, role_name in stored.items():
-            if not isinstance(game_id, str) or not isinstance(role_name, str):
-                continue
-            try:
-                result[game_id] = ParticipationRole(role_name.upper())
-            except ValueError:
-                logger.warning(
-                    "Ignoring the unknown participation role '%s' of game '%s'.",
-                    role_name,
-                    game_id,
-                )
-        return result
-
-    def add_participation(
-        self, username: str | None, game_id: str, role: ParticipationRole
-    ) -> None:
-        """Remembers that an account joined a game.
-
-        Args:
-            username (str | None): The account name, or `None` for an
-                unauthenticated user.
-            game_id (str): The identifier of the joined game.
-            role (ParticipationRole): The role held in the game.
-        """
-        section = self._account(username)
-        participations = section.get("participations")
-        if not isinstance(participations, dict):
-            participations = {}
-            section["participations"] = participations
-        participations[game_id] = role.value
-        self._touch()
-
-    def remove_participation(self, username: str | None, game_id: str) -> None:
-        """Forgets that an account joined a game.
-
-        Args:
-            username (str | None): The account name, or `None` for an
-                unauthenticated user.
-            game_id (str): The identifier of the left game.
-        """
-        participations = self._account(username).get("participations")
-        if isinstance(participations, dict) and game_id in participations:
-            del participations[game_id]
             self._touch()
 
     # ------------------------------------------------------------------ #

@@ -96,6 +96,7 @@ class FrontendSession:
         self.__id: str = str(uuid.uuid4())
         self.__client_factory: Callable[..., GameClient] = client_factory
         self.__client: GameClient | None = None
+        self.__connection_id: str | None = None
         self.__lock: threading.RLock = threading.RLock()
         self.__notifications: queue.Queue[dict[str, Any]] = queue.Queue(
             maxsize=NOTIFICATION_QUEUE_SIZE
@@ -120,6 +121,20 @@ class FrontendSession:
             str: The identifier generated when the session was created.
         """
         return self.__id
+
+    @property
+    def connection_id(self) -> str | None:
+        """The unique identifier of the current connection to the server.
+
+        The server ends every participation of a session in the games when
+        its connection closes, so this identifier tells whether a game joined
+        earlier was joined through the current connection.
+
+        Returns:
+            str | None: The identifier generated when the connection was
+            opened, or `None` when the frontend is not connected.
+        """
+        return self.__connection_id
 
     @property
     def is_connected(self) -> bool:
@@ -363,6 +378,7 @@ class FrontendSession:
             ) from exc
 
         self.__client = client
+        self.__connection_id = str(uuid.uuid4())
         self.host = host
         self.port = port
         self.use_tls = use_tls
@@ -409,6 +425,7 @@ class FrontendSession:
         """
         client = self.__client
         self.__client = None
+        self.__connection_id = None
         self.__access_level = AccessLevel.OPEN
         self.__user = None
         self.__player_id = None

@@ -58,6 +58,24 @@ def test_two_sessions_have_different_identifiers() -> None:
     assert FrontendSession().ID != FrontendSession().ID
 
 
+def test_each_connection_has_its_own_identifier(
+    session: FrontendSession, running_server: ServerHandle
+) -> None:
+    """A connection is identified until it closes, then a new one is drawn."""
+    assert session.connection_id is None
+
+    session.connect(running_server.host, running_server.port)
+    first = session.connection_id
+    session.disconnect()
+
+    assert first
+    assert session.connection_id is None
+
+    session.connect(running_server.host, running_server.port)
+
+    assert session.connection_id not in (None, first)
+
+
 def test_disconnecting_forgets_the_access_level(
     connected_session: FrontendSession,
 ) -> None:

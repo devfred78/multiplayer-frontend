@@ -676,7 +676,6 @@ def test_a_visitor_leaves_a_game_watched_as_a_guest(
     assert connected_state.participations() == {
         game_id: ParticipationRole.OBSERVER
     }
-    assert connected_state.config.participations(None) == {}
 
     connected_state.leave_game(game_id)
 
@@ -698,6 +697,57 @@ def test_the_games_of_a_guest_are_forgotten_with_the_connection(
 
     assert connected_state.participation(game_id) is None
     assert connected_state.participations() == {}
+
+
+def test_the_games_of_a_user_are_forgotten_with_the_connection(
+    admin_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The server ends the participations of an account with its connection."""
+    game_id = admin_state.create_game(unique_name("game"))
+    admin_state.join_game(game_id, ParticipationRole.OBSERVER)
+
+    admin_state.disconnect()
+    admin_state.connect(running_server.host, running_server.port)
+    admin_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+
+    assert admin_state.participation(game_id) is None
+    game = admin_state.game(game_id)
+    assert game is not None
+    assert game.observers_count == 0
+
+
+def test_the_games_of_a_user_are_forgotten_after_a_full_restart(
+    state_factory: StateFactory, tmp_path: Path
+) -> None:
+    """Restarting the server and the frontend forgets the joined games.
+
+    The game itself is restored by the server, but without its spectator,
+    so the frontend must not offer to leave it.
+    """
+    persistence = {
+        "persistence_mode": SaveFormat.JSON,
+        "persistence_path": tmp_path / "multiplayer.json",
+    }
+    with contextlib.contextmanager(start_server)(**persistence) as first:
+        spectator = state_factory(None)
+        spectator.connect(first.host, first.port)
+        spectator.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+        game_id = spectator.create_game(unique_name("game"))
+        spectator.join_game(game_id, ParticipationRole.OBSERVER)
+        spectator.save_persistence()
+    spectator.disconnect()
+
+    with contextlib.contextmanager(start_server)(**persistence) as restored:
+        restarted = state_factory(None)
+        restarted.connect(restored.host, restored.port)
+        restarted.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+        try:
+            game = restarted.game(game_id)
+            assert game is not None
+            assert game.observers_count == 0
+            assert restarted.participation(game_id) is None
+        finally:
+            restarted.disconnect()
 
 
 def test_the_games_of_a_guest_are_forgotten_by_a_new_frontend(
