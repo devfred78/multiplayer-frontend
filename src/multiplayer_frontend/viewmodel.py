@@ -56,12 +56,6 @@ class HomeSections:
         new_game_button (bool): Whether the `New game` button is shown.
         new_group_button (bool): Whether the `New group` button is shown.
         groups (bool): Whether the groups of the server are shown.
-        administered_groups (bool): Whether the groups administered by the
-            user are shown separately.
-        created_games (bool): Whether the unfinished games created by the user
-            are shown.
-        participating_games (bool): Whether the unfinished games the user
-            takes part in are shown.
         orphan_games (bool): Whether the games without a group are shown.
     """
 
@@ -70,9 +64,6 @@ class HomeSections:
     new_game_button: bool = False
     new_group_button: bool = False
     groups: bool = False
-    administered_groups: bool = False
-    created_games: bool = False
-    participating_games: bool = False
     orphan_games: bool = False
 
 
@@ -221,9 +212,6 @@ def home_sections(
         new_game_button=can_create,
         new_group_button=level >= AccessLevel.ADMIN,
         groups=True,
-        administered_groups=level == AccessLevel.GROUP_ADMIN,
-        created_games=authenticated,
-        participating_games=authenticated,
         orphan_games=settings.orphan_games_allowed,
     )
 
@@ -343,61 +331,6 @@ def game_actions(
     return tuple(actions)
 
 
-def unfinished(games: list[GameSummary]) -> list[GameSummary]:
-    """Filters out the games that are over.
-
-    Args:
-        games (list[GameSummary]): The games to filter.
-
-    Returns:
-        list[GameSummary]: The games that are not over.
-    """
-    return [game for game in games if not game.is_finished]
-
-
-def created_games(
-    games: list[GameSummary], created_ids: tuple[str, ...] | set[str]
-) -> list[GameSummary]:
-    """Returns the unfinished games created by the user.
-
-    The protocol does not report the creator of a game, so the identifiers of
-    the created games are the ones remembered by the frontend. Intersecting
-    them with the games currently published by the server keeps the displayed
-    states authoritative and drops the games that no longer exist.
-
-    Args:
-        games (list[GameSummary]): The games published by the server.
-        created_ids (tuple[str, ...] | set[str]): The identifiers of the games
-            created by the user.
-
-    Returns:
-        list[GameSummary]: The matching unfinished games.
-    """
-    identifiers = set(created_ids)
-    return [game for game in unfinished(games) if game.game_id in identifiers]
-
-
-def participating_games(
-    games: list[GameSummary], participations: dict[str, ParticipationRole]
-) -> list[tuple[GameSummary, ParticipationRole]]:
-    """Returns the unfinished games the user takes part in.
-
-    Args:
-        games (list[GameSummary]): The games published by the server.
-        participations (dict[str, ParticipationRole]): The role held in each
-            joined game, indexed by game identifier.
-
-    Returns:
-        list[tuple[GameSummary, ParticipationRole]]: The matching unfinished
-        games, each with the role held by the user.
-    """
-    return [
-        (game, participations[game.game_id])
-        for game in unfinished(games)
-        if game.game_id in participations
-    ]
-
-
 def orphan_games(
     games: list[GameSummary], grouped_ids: tuple[str, ...] | set[str]
 ) -> list[GameSummary]:
@@ -445,20 +378,3 @@ def visible_groups(
         for group in groups
         if username not in bans.get(group.group_id, ())
     ]
-
-
-def administered_groups(
-    groups: list[GroupSummary], managed_groups: tuple[str, ...]
-) -> list[GroupSummary]:
-    """Returns the groups assigned to the authenticated user.
-
-    Args:
-        groups (list[GroupSummary]): The groups published by the server.
-        managed_groups (tuple[str, ...]): The identifiers of the groups
-            assigned to the authenticated user.
-
-    Returns:
-        list[GroupSummary]: The matching groups.
-    """
-    identifiers = set(managed_groups)
-    return [group for group in groups if group.group_id in identifiers]

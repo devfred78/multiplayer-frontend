@@ -369,6 +369,8 @@ Les parties sont représentées sous forme d'un carré de couleur variable, avec
 - En bas du carré à gauche, le nombre de joueurs dans la partie, sur le nombre de joueurs maximum ("Joueurs: 3/5" par exemple).
 - En bas du carré à droite, le nombre d'observateurs de la partie, sur le nombre d'observateurs maximum ("Obs: 2/7" par exemple).
 - Au centre du carré, une illustration représentant la partie (image de 64 pixels par défaut). Par défaut, celle-ci reprend celle du groupe.
+- En haut du carré à droite, un "P" si l'utilisateur participe à la partie en tant que joueur, ou un "O" s'il y participe en tant qu'observateur.
+- Un cadre doré autour du carré si la partie a été créée par l'utilisateur.
 
 La couleur du carré dépend de l'état de la partie:
 - Vert: la partie est en attente de joueurs
@@ -423,8 +425,8 @@ Toute connexion réussie passe le frontend au niveau `BASE`.
 Il s'agit du niveau d'accès au serveur sans authentification. Il permet aux utilisateurs de naviguer dans le serveur sans avoir besoin de s'authentifier. Il est accessible par défaut lorsqu'un utilisateur n'est pas connecté. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
 - Un bouton `Nouvelle partie` permettant de créer une nouvelle partie (si autorisé dans la configuration du serveur).
-- Une zone où sont affichés les groupes.
-- Une zone où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
+- Une zone "Groupes du serveur" où sont affichés les groupes du serveur.
+- Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
 Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
 - Choix du groupe
@@ -440,12 +442,8 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `PLAYER`. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
 - Un bouton `Nouvelle partie` permettant de créer une nouvelle partie.
-- Une zone où sont affichés les groupes.
-- Une zone où sont affichées les parties non terminées créées par l'utilisateur.
-- Une zone où sont affichées les parties non terminées auxquelles l'utilisateur participe:
-     - Marquée d'un "P" s'il y participe en tant que joueur
-     - Marquée d'un "O" s'il y participe en tant qu'observateur
-- Une zone où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
+- Une zone "Groupes du serveur" où sont affichés les groupes du serveur.
+- Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
 Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
 - Choix du groupe
@@ -461,13 +459,8 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisateur de rôle `GROUP_ADMIN`. À ce niveau, la zone principale du frontend est organisée comme suit:
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
 - Un bouton `Nouvelle partie` permettant de créer une nouvelle partie.
-- Une zone où sont affichés les groupes du serveur.
-- Une zone où sont affichés les groupes administrés par l'utilisateur.
-- Une zone où sont affichées les parties non terminées créées par l'utilisateur.
-- Une zone où sont affichées les parties non terminées auxquelles l'utilisateur participe:
-     - Marquée d'un "P" s'il y participe en tant que joueur
-     - Marquée d'un "O" s'il y participe en tant qu'observateur
-- Une zone où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
+- Une zone "Groupes du serveur" où sont affichés les groupes du serveur.
+- Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
 Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
 - Choix du groupe
@@ -484,12 +477,8 @@ Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisa
 - Le nom du serveur est affiché en haut de la page, en tant que titre.
 - Un bouton `Nouvelle partie` permettant de créer une nouvelle partie.
 - Un bouton `Nouveau groupe`permettant de créer un nouveau groupe.
-- Une zone où sont affichés les groupes du serveur.
-- Une zone où sont affichées les parties non terminées créées par l'utilisateur.
-- Une zone où sont affichées les parties non terminées auxquelles l'utilisateur participe:
-     - Marquée d'un "P" s'il y participe en tant que joueur
-     - Marquée d'un "O" s'il y participe en tant qu'observateur
-- Une zone où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
+- Une zone "Groupes du serveur" où sont affichés les groupes du serveur.
+- Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
 Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
 - Choix du groupe

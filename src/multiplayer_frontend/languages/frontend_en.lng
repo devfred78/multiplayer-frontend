@@ -124,9 +124,6 @@
 
   "home.groups": "Groups",
   "home.server_groups": "Server groups",
-  "home.administered_groups": "Groups I administer",
-  "home.my_games": "Unfinished games I created",
-  "home.participating_games": "Unfinished games I take part in",
   "home.orphan_games": "Games without a group",
   "home.orphan_games_approximate": "This list may also hold the games of a password-protected group that could not be read.",
   "home.new_game": "New game",

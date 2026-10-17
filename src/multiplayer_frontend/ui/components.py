@@ -97,6 +97,7 @@ STYLE_SHEET = """
 .mf-game-yellow { background: #b59000; }
 .mf-game-orange { background: #c2570c; }
 .mf-game-red { background: #b91c1c; }
+.mf-game-created { box-shadow: 0 0 0 4px #d4af37; }
 .mf-picker-panel {
     border: 2px solid #1d4ed8;
     border-radius: 0.375rem;
@@ -704,6 +705,7 @@ def game_square(
     on_click: Callable[[GameSummary], Any],
     *,
     marker: str | None = None,
+    created: bool = False,
     illustration_size: int = 64,
 ) -> None:
     """Draws the square representing a game.
@@ -711,7 +713,7 @@ def game_square(
     The square shows the name of the game at the top, a padlock when the game
     is password-protected, its illustration in the centre, and its numbers of
     players and spectators at the bottom. Its colour depends on the state of
-    the game.
+    the game, and it is framed in gold when the user created the game.
 
     Args:
         state (ApplicationState): The state providing the images and texts.
@@ -721,12 +723,16 @@ def game_square(
         marker (str | None): A one-letter marker drawn at the top right, used
             to tell whether the user takes part as a player or as a
             spectator. Defaults to `None`.
+        created (bool): Whether the user created the game, which frames the
+            square in gold. Defaults to `False`.
         illustration_size (int): Dimension of the illustration in pixels.
             Defaults to 64.
     """
     square = ui.element("div").classes(
         f"mf-square {GAME_COLOR_CLASSES[game.color]}"
     )
+    if created:
+        square.classes("mf-game-created")
     with square:
         ui.label(game.name).classes("mf-square-title")
         if game.requires_password:

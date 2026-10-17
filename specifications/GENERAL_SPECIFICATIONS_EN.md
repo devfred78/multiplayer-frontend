@@ -369,6 +369,8 @@ Games are represented as squares whose color varies, with:
 - The number of players in the game out of the maximum number of players at the bottom left of the square (for example, "Players: 3/5").
 - The number of spectators in the game out of the maximum number of spectators at the bottom right of the square (for example, "Spectators: 2/7").
 - An illustration representing the game in the center of the square (64-pixel image by default). By default, this is the group's illustration.
+- A "P" at the top right of the square if the user participates in the game as a player, or an "O" if the user participates as a spectator.
+- A gold frame around the square if the game was created by the user.
 
 The square's color depends on the game's state:
 - Green: the game is waiting for players
@@ -422,8 +424,8 @@ Every successful connection brings the frontend to the `BASE` level.
 This is the unauthenticated server access level. It allows users to browse the server without authenticating. It is available by default when no user is connected. At this level, the frontend's main area is organized as follows:
 - The server name is displayed at the top of the page as a title.
 - A `New game` button for creating a new game (if allowed by the server configuration).
-- An area displaying the groups.
-- An area displaying orphan games, if they are allowed by the server configuration.
+- A "Server groups" area displaying the server's groups.
+- A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
 Clicking the `New game` button opens an area displaying the options for creating a new game:
 - Group selection
@@ -439,12 +441,8 @@ Clicking the `New game` button opens an area displaying the options for creating
 This is the server access level authenticated as a user with the `PLAYER` role. At this level, the frontend's main area is organized as follows:
 - The server name is displayed at the top of the page as a title.
 - A `New game` button for creating a new game.
-- An area displaying the groups.
-- An area displaying unfinished games created by the user.
-- An area displaying unfinished games in which the user participates:
-     - Marked with a "P" if the user participates as a player
-     - Marked with an "O" if the user participates as a spectator
-- An area displaying orphan games, if they are allowed by the server configuration.
+- A "Server groups" area displaying the server's groups.
+- A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
 Clicking the `New game` button opens an area displaying the options for creating a new game:
 - Group selection
@@ -460,13 +458,8 @@ Clicking the `New game` button opens an area displaying the options for creating
 This is the server access level authenticated as a user with the `GROUP_ADMIN` role. At this level, the frontend's main area is organized as follows:
 - The server name is displayed at the top of the page as a title.
 - A `New game` button for creating a new game.
-- An area displaying the server's groups.
-- An area displaying the groups administered by the user.
-- An area displaying unfinished games created by the user.
-- An area displaying unfinished games in which the user participates:
-     - Marked with a "P" if the user participates as a player
-     - Marked with an "O" if the user participates as a spectator
-- An area displaying orphan games, if they are allowed by the server configuration.
+- A "Server groups" area displaying the server's groups.
+- A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
 Clicking the `New game` button opens an area displaying the options for creating a new game:
 - Group selection
@@ -483,12 +476,8 @@ This is the server access level authenticated as a user with the `ADMIN` role. A
 - The server name is displayed at the top of the page as a title.
 - A `New game` button for creating a new game.
 - A `New group` button for creating a new group.
-- An area displaying the server's groups.
-- An area displaying unfinished games created by the user.
-- An area displaying unfinished games in which the user participates:
-     - Marked with a "P" if the user participates as a player
-     - Marked with an "O" if the user participates as a spectator
-- An area displaying orphan games, if they are allowed by the server configuration.
+- A "Server groups" area displaying the server's groups.
+- A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
 Clicking the `New game` button opens an area displaying the options for creating a new game:
 - Group selection

@@ -4,7 +4,8 @@ The organisation of this area depends on the access level of the frontend.
 While the frontend is not connected to a multiplayer server, the area holds
 the connection form and the search for a server on the local network. Once
 connected, it shows the name of the server as a title, the buttons creating a
-game or a group, the groups, and the games the user created or takes part in.
+game or a group, the groups of the server and the games without a group. The
+games created by the user are framed in gold.
 
 Clicking a group opens an area below it holding its games, and clicking a
 game opens an area below it holding its participants and the actions offered
@@ -23,14 +24,11 @@ from ..state import ApplicationState
 from ..viewmodel import (
     GameActionKind,
     GroupClickBehaviour,
-    administered_groups,
     can_administer_group,
-    created_games,
     game_actions,
     game_state_label_key,
     group_click_behaviour,
     home_sections,
-    participating_games,
     participation_marker_key,
     participation_role_label_key,
 )
@@ -124,20 +122,8 @@ class HomeArea:
             if self.__show_new_group:
                 self._render_new_group_form()
 
-            if sections.administered_groups:
-                self._render_groups(
-                    "home.administered_groups",
-                    administered_groups(state.groups, state.managed_groups),
-                )
             if sections.groups:
                 self._render_groups("home.server_groups", state.groups)
-            if sections.created_games:
-                self._render_games(
-                    "home.my_games",
-                    created_games(state.games, state.created_game_ids()),
-                )
-            if sections.participating_games:
-                self._render_participations()
             if sections.orphan_games:
                 self._render_games(
                     "home.orphan_games",
@@ -361,7 +347,7 @@ class HomeArea:
             with ui.row().classes("gap-3 flex-wrap"):
                 for game in games:
                     with ui.column().classes("gap-2"):
-                        game_square(state, game, self._click_game)
+                        self._render_game_square(game)
                         if game.game_id in state.open_games:
                             self._render_game_details(game)
 
@@ -618,34 +604,29 @@ class HomeArea:
             for game in games:
                 with ui.column().classes("gap-2"):
                     with ui.row().classes("gap-3 flex-wrap"):
-                        game_square(state, game, self._click_game)
+                        self._render_game_square(game)
                     if game.game_id in state.open_games:
                         self._render_game_details(game)
 
-    def _render_participations(self) -> None:
-        """Draws the section holding the games the user takes part in."""
+    def _render_game_square(self, game: GameSummary) -> None:
+        """Draws the square of a game, framed in gold when the user created it.
+
+        Args:
+            game (GameSummary): The game to draw.
+        """
         state = self.__state
-        entries = participating_games(state.games, state.participations())
-        with ui.column().classes("w-full gap-2"):
-            ui.label(state.translate("home.participating_games")).classes(
-                "text-lg font-medium text-gray-700"
-            )
-            if not entries:
-                ui.label(state.translate("home.no_game")).classes(
-                    "text-sm text-gray-500"
-                )
-                return
-            for game, role in entries:
-                with ui.column().classes("gap-2"):
-                    with ui.row().classes("gap-3 flex-wrap"):
-                        game_square(
-                            state,
-                            game,
-                            self._click_game,
-                            marker=state.translate(participation_marker_key(role)),
-                        )
-                    if game.game_id in state.open_games:
-                        self._render_game_details(game)
+        role = state.participation(game.game_id)
+        game_square(
+            state,
+            game,
+            self._click_game,
+            marker=(
+                state.translate(participation_marker_key(role))
+                if role is not None
+                else None
+            ),
+            created=game.game_id in state.created_game_ids(),
+        )
 
     def _click_game(self, game: GameSummary) -> None:
         """Handles a click on a game square.

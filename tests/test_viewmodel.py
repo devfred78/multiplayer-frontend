@@ -14,10 +14,8 @@ from multiplayer_frontend.viewmodel import (
     GameActionKind,
     GroupClickBehaviour,
     access_level_label_key,
-    administered_groups,
     can_administer_group,
     can_create_account,
-    created_games,
     format_capacity,
     game_actions,
     game_state_label_key,
@@ -25,12 +23,10 @@ from multiplayer_frontend.viewmodel import (
     home_sections,
     menu_entries,
     orphan_games,
-    participating_games,
     participation_marker_key,
     participation_role_label_key,
     role_label_key,
     show_server_info_area,
-    unfinished,
     visible_groups,
 )
 
@@ -240,9 +236,6 @@ def test_the_sections_of_a_basic_connection() -> None:
     assert sections.groups is True
     assert sections.new_game_button is True
     assert sections.new_group_button is False
-    assert sections.administered_groups is False
-    assert sections.created_games is False
-    assert sections.participating_games is False
     assert sections.orphan_games is True
 
 
@@ -262,15 +255,13 @@ def test_an_authenticated_player_keeps_the_game_creation_button() -> None:
     sections = home_sections(AccessLevel.PLAYER, True, config)
 
     assert sections.new_game_button is True
-    assert sections.created_games is True
-    assert sections.participating_games is True
 
 
 def test_the_sections_of_a_group_administrator() -> None:
-    """A group administrator sees the groups they administer separately."""
+    """A group administrator sees the groups of the server, without creating any."""
     sections = home_sections(AccessLevel.GROUP_ADMIN, True, ServerConfig())
 
-    assert sections.administered_groups is True
+    assert sections.groups is True
     assert sections.new_group_button is False
 
 
@@ -279,7 +270,6 @@ def test_the_sections_of_a_server_administrator() -> None:
     sections = home_sections(AccessLevel.ADMIN, True, ServerConfig())
 
     assert sections.new_group_button is True
-    assert sections.administered_groups is False
     assert sections.groups is True
 
 
@@ -379,53 +369,9 @@ def test_a_banned_user_does_not_see_the_group() -> None:
     assert visible_groups(groups, None, bans) == groups
 
 
-def test_the_administered_groups_are_filtered() -> None:
-    """Only the groups assigned to the account are kept."""
-    groups = [group("group-1"), group("group-2"), group("group-3")]
-
-    assert administered_groups(groups, ("group-2", "group-9")) == [group("group-2")]
-
-
 # ---------------------------------------------------------------------- #
 # Games
 # ---------------------------------------------------------------------- #
-def test_the_finished_games_are_filtered_out() -> None:
-    """Only the unfinished games are kept."""
-    games = [game("game-1"), game("game-2", state=GameState.FINISHED)]
-
-    assert unfinished(games) == [game("game-1")]
-
-
-def test_the_created_games_are_the_unfinished_remembered_ones() -> None:
-    """A remembered game is only shown while the server still publishes it."""
-    games = [
-        game("game-1"),
-        game("game-2", state=GameState.FINISHED),
-        game("game-3"),
-    ]
-
-    assert created_games(games, ("game-1", "game-2", "deleted")) == [game("game-1")]
-
-
-def test_the_participations_are_the_unfinished_joined_games() -> None:
-    """Each joined game is returned with the role held in it."""
-    games = [
-        game("game-1"),
-        game("game-2", state=GameState.FINISHED),
-        game("game-3"),
-    ]
-    participations = {
-        "game-1": ParticipationRole.PLAYER,
-        "game-2": ParticipationRole.PLAYER,
-        "game-3": ParticipationRole.OBSERVER,
-    }
-
-    assert participating_games(games, participations) == [
-        (game("game-1"), ParticipationRole.PLAYER),
-        (game("game-3"), ParticipationRole.OBSERVER),
-    ]
-
-
 def test_the_orphan_games_are_the_ones_of_no_group() -> None:
     """A game found in no group listing is an orphan game."""
     games = [game("game-1"), game("game-2"), game("game-3")]

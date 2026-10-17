@@ -124,9 +124,6 @@
 
   "home.groups": "Groupes",
   "home.server_groups": "Groupes du serveur",
-  "home.administered_groups": "Groupes que j'administre",
-  "home.my_games": "Parties non terminées que j'ai créées",
-  "home.participating_games": "Parties non terminées auxquelles je participe",
   "home.orphan_games": "Parties sans groupe",
   "home.orphan_games_approximate": "Cette liste peut aussi contenir les parties d'un groupe protégé par mot de passe qui n'a pas pu être lu.",
   "home.new_game": "Nouvelle partie",

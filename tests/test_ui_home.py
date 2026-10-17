@@ -222,27 +222,25 @@ async def test_a_basic_connection_shows_the_public_sections(
     await ui_user.should_see(ui_state.translate("home.server_groups"))
     await ui_user.should_see(ui_state.translate("home.orphan_games"))
     await ui_user.should_not_see(ui_state.translate("home.new_group"))
-    await ui_user.should_not_see(ui_state.translate("home.my_games"))
-    await ui_user.should_not_see(ui_state.translate("home.participating_games"))
 
 
-async def test_an_administrator_sees_every_section(
+async def test_an_administrator_may_also_create_groups(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """A server administrator may also create groups and sees their games."""
+    """A server administrator sees the same two sections and may create groups."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     await ui_user.open("/")
 
     await ui_user.should_see(ui_state.translate("home.new_group"))
-    await ui_user.should_see(ui_state.translate("home.my_games"))
-    await ui_user.should_see(ui_state.translate("home.participating_games"))
+    await ui_user.should_see(ui_state.translate("home.server_groups"))
+    await ui_user.should_see(ui_state.translate("home.orphan_games"))
 
 
-async def test_a_group_administrator_sees_the_groups_assigned_to_them(
+async def test_a_group_administrator_sees_their_groups_among_the_server_ones(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """The groups of a group administrator are shown in their own section."""
+    """The groups of a group administrator are among the groups of the server."""
     username = unique_name("manager")
     group_name = unique_name("group")
     ui_state.connect(running_server.host, running_server.port)
@@ -254,7 +252,7 @@ async def test_a_group_administrator_sees_the_groups_assigned_to_them(
     ui_state.login(username, "secret")
     await ui_user.open("/")
 
-    await ui_user.should_see(ui_state.translate("home.administered_groups"))
+    await ui_user.should_see(ui_state.translate("home.server_groups"))
     await ui_user.should_see(group_name)
 
 

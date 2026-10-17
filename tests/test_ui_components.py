@@ -563,6 +563,26 @@ async def test_a_game_square_shows_the_game(ui_state: ApplicationState) -> None:
             assert images[0]._style.get("width") == "64px"
             assert images[0]._style.get("height") == "64px"
         assert GAME_COLOR_CLASSES[game.color] in square.classes
+        assert "mf-game-created" not in square.classes
+
+
+async def test_a_game_created_by_the_user_is_framed_in_gold(
+    ui_state: ApplicationState,
+) -> None:
+    """The square of a game created by the user carries the gold frame."""
+    game = GameSummary(game_id="game-1", name="Chess")
+
+    async with user_simulation(
+        root=lambda: game_square(ui_state, game, lambda _: None, created=True)
+    ) as user:
+        await user.open("/")
+        with user:
+            square = next(
+                element
+                for element in user.find(kind=ui.element).elements
+                if "mf-square" in element.classes
+            )
+        assert "mf-game-created" in square.classes
 
 
 async def test_a_game_square_custom_illustration_size(
