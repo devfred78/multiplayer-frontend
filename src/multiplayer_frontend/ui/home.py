@@ -625,9 +625,7 @@ class HomeArea:
     def _render_participations(self) -> None:
         """Draws the section holding the games the user takes part in."""
         state = self.__state
-        entries = participating_games(
-            state.games, state.config.participations(state.username)
-        )
+        entries = participating_games(state.games, state.participations())
         with ui.column().classes("w-full gap-2"):
             ui.label(state.translate("home.participating_games")).classes(
                 "text-lg font-medium text-gray-700"

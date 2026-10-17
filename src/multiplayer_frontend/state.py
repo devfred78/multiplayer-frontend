@@ -11,6 +11,7 @@ them touches the graphical toolkit. The interface runs them in a worker thread
 and refreshes itself once they return.
 """
 
+import dataclasses
 import logging
 import socket
 from typing import Any
@@ -119,6 +120,10 @@ class ApplicationState:
         self.open_groups: set[str] = set()
         self.open_games: set[str] = set()
         self.__group_passwords: dict[str, str] = {}
+        # The guest player of an unauthenticated session only lives as long
+        # as the connection, so its games are not stored in the configuration.
+        self.__guest_player_id: str | None = None
+        self.__guest_participations: dict[str, ParticipationRole] = {}
 
     # ------------------------------------------------------------------ #
     # Shorthands
@@ -643,13 +648,20 @@ class ApplicationState:
         self.groups = visible_groups(groups, self.username, bans)
 
     def _refresh_games(self) -> None:
-        """Reloads the games published by the server, group by group."""
+        """Reloads the games published by the server, group by group.
+
+        A server restored from its persistence file may list stale copies of
+        the games of a group, whose players, spectators and state never
+        change. The summary found in the list of every game is therefore
+        preferred to the one found in the list of a group.
+        """
         try:
             self.games = self.session.list_games()
         except ServerCommunicationError as exc:
             logger.warning("The games could not be listed: %s", exc)
             return
 
+        latest = {game.game_id: game for game in self.games}
         listed: dict[str, list[GameSummary]] = {}
         grouped_identifiers: set[str] = set()
         exact = True
@@ -669,7 +681,12 @@ class ApplicationState:
                 )
                 exact = exact and group.games_count == 0
                 continue
-            listed[group.group_id] = games
+            listed[group.group_id] = [
+                dataclasses.replace(latest[game.game_id], group_id=group.group_id)
+                if game.game_id in latest
+                else game
+                for game in games
+            ]
             grouped_identifiers.update(game.game_id for game in games)
 
         self.games_by_group = listed
@@ -1028,7 +1045,10 @@ class ApplicationState:
             group_password=self.__group_passwords.get(group_id or ""),
             player_name=self.username,
         )
-        self.config.add_participation(self.username, game_id, role)
+        if self.username is not None:
+            self.config.add_participation(self.username, game_id, role)
+        else:
+            self._guest_participations()[game_id] = role
         self.refresh()
 
     def leave_game(self, game_id: str) -> None:
@@ -1043,8 +1063,47 @@ class ApplicationState:
             ServerCommunicationError: If the server refuses the request.
         """
         self.session.leave_game(game_id)
-        self.config.remove_participation(self.username, game_id)
+        if self.username is not None:
+            self.config.remove_participation(self.username, game_id)
+        else:
+            self._guest_participations().pop(game_id, None)
         self.refresh()
+
+    def _guest_participations(self) -> dict[str, ParticipationRole]:
+        """Returns the games joined by the guest player of the session.
+
+        An unauthenticated frontend joins games through a guest player that
+        the server forgets with the connection. The games joined by a former
+        guest player are therefore discarded as soon as the session owns
+        another player, or none.
+
+        Returns:
+            dict[str, ParticipationRole]: The role held in each game joined by
+            the current guest player, indexed by game identifier. The
+            dictionary is the one held by the state, so it may be modified.
+        """
+        player_id = self.session.player_id
+        if player_id != self.__guest_player_id:
+            self.__guest_player_id = player_id
+            self.__guest_participations = {}
+        return self.__guest_participations
+
+    def participations(self) -> dict[str, ParticipationRole]:
+        """Returns the games the current user takes part in.
+
+        The games of an authenticated user are stored in the configuration
+        file, as the player of an account outlives the connection. Those of an
+        unauthenticated user only last as long as its guest player.
+
+        Returns:
+            dict[str, ParticipationRole]: The role held in each joined game,
+            indexed by game identifier.
+        """
+        if self.username is not None:
+            return self.config.participations(self.username)
+        if not self.session.player_id:
+            return {}
+        return dict(self._guest_participations())
 
     def control_game(self, game_id: str, action: GameAction) -> None:
         """Starts, pauses, resumes or stops a game.
@@ -1086,7 +1145,7 @@ class ApplicationState:
             ParticipationRole | None: The role, or `None` when the user does
             not take part in the game.
         """
-        return self.config.participations(self.username).get(game_id)
+        return self.participations().get(game_id)
 
     def created_game_ids(self) -> tuple[str, ...]:
         """Returns the games created by the current user.

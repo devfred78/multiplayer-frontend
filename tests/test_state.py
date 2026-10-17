@@ -4,14 +4,22 @@ These tests run the state against a real multiplayer server, so they check
 both the exchanges with the server and what the interface would display.
 """
 
+import contextlib
 import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import ADMIN_PASSWORD, ADMIN_USERNAME, ServerHandle, unique_name
+from conftest import (
+    ADMIN_PASSWORD,
+    ADMIN_USERNAME,
+    ServerHandle,
+    start_server,
+    unique_name,
+)
 from multiplayer.client import GameClient
+from multiplayer.save import SaveFormat
 
 from multiplayer_frontend import constants
 from multiplayer_frontend.config import FrontendConfig
@@ -619,6 +627,95 @@ def test_the_participants_are_hidden_below_the_administration_level(
     connected_state.join_game(game_id, ParticipationRole.PLAYER)
 
     assert connected_state.participants(game_id) == []
+
+
+def test_the_games_of_a_restored_group_show_their_participants(
+    state_factory: StateFactory, tmp_path: Path
+) -> None:
+    """A server restored from its save file still counts the participants.
+
+    Such a server lists stale copies of the games of a group, so the frontend
+    must take the counters from the list of every game.
+    """
+    save_file = tmp_path / "multiplayer.json"
+    persistence = {
+        "persistence_mode": SaveFormat.JSON,
+        "persistence_path": save_file,
+    }
+    with contextlib.contextmanager(start_server)(**persistence) as first:
+        creator = state_factory(None)
+        creator.connect(first.host, first.port)
+        creator.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+        group_id = creator.create_group(unique_name("group"))
+        game_id = creator.create_game(unique_name("game"), group_id=group_id)
+        creator.save_persistence()
+        creator.disconnect()
+
+    with contextlib.contextmanager(start_server)(**persistence) as restored:
+        visitor = state_factory(None)
+        visitor.connect(restored.host, restored.port)
+        try:
+            visitor.join_game(game_id, ParticipationRole.OBSERVER)
+
+            [game] = visitor.games_of_group(group_id)
+            assert game.observers_count == 1
+            assert game.group_id == group_id
+        finally:
+            visitor.disconnect()
+
+
+def test_a_visitor_leaves_a_game_watched_as_a_guest(
+    connected_state: ApplicationState,
+) -> None:
+    """A visitor watches then leaves a game through its guest player."""
+    game_id = connected_state.create_game(unique_name("game"))
+
+    connected_state.join_game(game_id, ParticipationRole.OBSERVER)
+
+    assert connected_state.participation(game_id) is ParticipationRole.OBSERVER
+    assert connected_state.participations() == {
+        game_id: ParticipationRole.OBSERVER
+    }
+    assert connected_state.config.participations(None) == {}
+
+    connected_state.leave_game(game_id)
+
+    assert connected_state.participation(game_id) is None
+    game = connected_state.game(game_id)
+    assert game is not None
+    assert game.observers_count == 0
+
+
+def test_the_games_of_a_guest_are_forgotten_with_the_connection(
+    connected_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A reconnected visitor no longer claims the games of its former guest."""
+    game_id = connected_state.create_game(unique_name("game"))
+    connected_state.join_game(game_id, ParticipationRole.OBSERVER)
+
+    connected_state.disconnect()
+    connected_state.connect(running_server.host, running_server.port)
+
+    assert connected_state.participation(game_id) is None
+    assert connected_state.participations() == {}
+
+
+def test_the_games_of_a_guest_are_forgotten_by_a_new_frontend(
+    connected_state: ApplicationState,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
+) -> None:
+    """A restarted frontend does not restore the games of a former guest."""
+    game_id = connected_state.create_game(unique_name("game"))
+    connected_state.join_game(game_id, ParticipationRole.OBSERVER)
+    connected_state.disconnect()
+
+    restarted = state_factory(None)
+    restarted.connect(running_server.host, running_server.port)
+    try:
+        assert restarted.participation(game_id) is None
+    finally:
+        restarted.disconnect()
 
 
 def test_a_game_can_be_controlled(admin_state: ApplicationState) -> None:
