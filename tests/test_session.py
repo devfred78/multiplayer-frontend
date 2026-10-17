@@ -728,6 +728,29 @@ def test_joining_a_full_game_is_refused(
     assert "full" in str(raised.value).lower()
 
 
+def test_the_participants_of_a_game_are_listed_to_its_creator(
+    connected_session: FrontendSession, running_server: ServerHandle
+) -> None:
+    """Only the creator of a game reads its participants by default."""
+    game_id = connected_session.create_game(unique_name("game"))
+    connected_session.join_game(game_id, ParticipationRole.OBSERVER)
+
+    participants = connected_session.list_game_participants(game_id)
+
+    assert [(player.player_id, role) for player, role in participants] == [
+        (connected_session.player_id, ParticipationRole.OBSERVER.value)
+    ]
+    visitor = FrontendSession()
+    visitor.connect(running_server.host, running_server.port)
+    try:
+        with pytest.raises(ServerCommunicationError):
+            visitor.list_game_participants(game_id)
+    finally:
+        visitor.disconnect()
+    with pytest.raises(ValueError):
+        connected_session.list_game_participants("")
+
+
 def test_joining_an_unknown_game_raises(
     connected_session: FrontendSession,
 ) -> None:
@@ -836,6 +859,7 @@ def test_the_configuration_of_the_server_is_read(
 
     assert config.user_registration_enabled is True
     assert config.orphan_games_allowed is True
+    assert config.participants_visible_to_all is False
     assert config.server_password_set is False
 
 
@@ -849,6 +873,7 @@ def test_the_configuration_of_the_server_is_updated(
         unauthenticated_game_creation_allowed=False,
         unauthenticated_player_join_allowed=False,
         unauthenticated_observer_join_allowed=False,
+        participants_visible_to_all=True,
         persistence_periodicity=45,
     )
 
@@ -858,6 +883,7 @@ def test_the_configuration_of_the_server_is_updated(
         "unauthenticated_game_creation_allowed",
         "unauthenticated_player_join_allowed",
         "unauthenticated_observer_join_allowed",
+        "participants_visible_to_all",
         "persistence_periodicity",
     }
     config = admin_session.get_server_config()
@@ -866,6 +892,7 @@ def test_the_configuration_of_the_server_is_updated(
     assert config.unauthenticated_game_creation_allowed is False
     assert config.unauthenticated_player_join_allowed is False
     assert config.unauthenticated_observer_join_allowed is False
+    assert config.participants_visible_to_all is True
     assert config.persistence_periodicity == 45
 
 

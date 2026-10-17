@@ -644,11 +644,33 @@ async def test_clicking_a_game_shows_its_details(
         f"{ui_state.translate('game.state')}: "
         f"{ui_state.translate('game.state_pending')}"
     )
-    await ui_user.should_see(ui_state.translate("game.participants_unavailable"))
+    # The creator of a game sees its participants.
+    await ui_user.should_see(ui_state.translate("game.no_participant"))
     await click_on(ui_user, name)
     await eventually(
         lambda: not shows_button(ui_user, ui_state.translate("game.play"))
     )
+
+
+async def test_the_participants_of_a_game_created_by_another_are_hidden(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A visitor does not see the participants of a game created by another."""
+    other_session = FrontendSession()
+    try:
+        other_session.connect(running_server.host, running_server.port)
+        name = unique_name("game")
+        other_session.create_game(name)
+        ui_state.connect(running_server.host, running_server.port)
+        await ui_user.open("/")
+
+        await click_on(ui_user, name)
+
+        await ui_user.should_see(
+            ui_state.translate("game.participants_unavailable")
+        )
+    finally:
+        other_session.disconnect()
 
 
 async def test_a_game_is_joined_and_left(

@@ -383,6 +383,8 @@ Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs
 - `Observer`: rejoindre la partie en tant qu'observateur
 - `Gérer`: afficher les options de gestion de la partie. Ce bouton n'est affiché que si l'utilisateur est le créateur de la partie, ou si l'utilisateur est un administrateur du groupe de la partie ou du serveur.
 
+> Les joueurs et les observateurs d'une partie sont visibles par tous lorsque le réglage du serveur le permettant est activé (voir le mode "Réglages du serveur"). Dans le cas contraire, seuls les administrateurs du serveur, les administrateurs du groupe de la partie (qui se comportent comme des administrateurs restreints aux parties de leurs groupes) et le créateur de la partie peuvent les voir ; les autres utilisateurs voient un message indiquant que cette liste ne leur est pas accessible. Le bouton `Bannir` placé à côté d'un participant n'est affiché qu'à un utilisateur autorisé à gérer la partie.
+
 > Les boutons `Jouer` et `Observer` renvoient vers un module qui gère la partie, dépendante du type de jeu.
 > Ces modules n'étant pas encore implémentés, cette version du frontend se limite à
 > afficher une fenêtre où il est inscrit "Ajout simulé d'un joueur" ou "Ajout simulé d'un observateur", sans aucun autre effet à ce stade.
@@ -517,6 +519,7 @@ Les paramètres suivants peuvent être configurés:
 - Autorisation / Interdiction de création de parties avec une connexion de niveau `BASE`
 - Autorisation / Interdiction d'accès à une partie en tant que joueur avec une connexion de niveau `BASE`
 - Autorisation / Interdiction d'accès à une partie en tant qu'observateur avec une connexion de niveau `BASE`
+- Visibilité des participants (joueurs et observateurs) des parties par tous, ou uniquement par les administrateurs du serveur, les administrateurs du groupe de chaque partie et le créateur de chaque partie (par défaut)
 - Un bouton `Enregistrer` pour enregistrer les modifications
 
 Toutes ces modifications doivent être transmises au serveur multiplayer pour être prises en compte. Elles ne sont pas sauvegardées au niveau du serveur.

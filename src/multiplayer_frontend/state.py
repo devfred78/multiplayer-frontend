@@ -120,6 +120,9 @@ class ApplicationState:
         self.open_groups: set[str] = set()
         self.open_games: set[str] = set()
         self.__group_passwords: dict[str, str] = {}
+        # Participants of the opened games, read for a client below the ADMIN
+        # level; `None` when the server does not let the frontend see them.
+        self.__game_participants: dict[str, list[tuple[PlayerRecord, str]] | None] = {}
         # The server ends every participation when the connection closes, so
         # the joined games are only remembered for a connection and a player.
         self.__participations_owner: tuple[str | None, str | None] = (None, None)
@@ -392,6 +395,7 @@ class ApplicationState:
         self.open_groups = set()
         self.open_games = set()
         self.__group_passwords = {}
+        self.__game_participants = {}
         self.mode = MainAreaMode.HOME
 
     def discover(self) -> list[DiscoveredServer]:
@@ -593,6 +597,7 @@ class ApplicationState:
         self._refresh_accounts()
         self._refresh_groups()
         self._refresh_games()
+        self._refresh_participants()
 
     def _refresh_server_state(self) -> None:
         """Reloads the status and the configuration of the server."""
@@ -793,28 +798,60 @@ class ApplicationState:
                 return group_id
         return None
 
-    def participants(self, game_id: str) -> list[tuple[PlayerRecord, str]]:
+    def participants(self, game_id: str) -> list[tuple[PlayerRecord, str]] | None:
         """Returns the players and spectators of a game.
 
-        Only a server administrator may read this information: the protocol
-        exposes the participants of a game through the list of all players,
-        which is reserved to the `ADMIN` access level. The list is read from
-        the data loaded by the last refresh.
+        A server administrator reads them from the list of all players. Below
+        that level, they are read game by game, which the server only allows
+        to the administrators of the group of the game and to its creator,
+        unless the participants are visible to everyone. The list comes from
+        the data loaded by the last refresh, or by `load_participants`.
 
         Args:
             game_id (str): The identifier of the game.
 
         Returns:
-            list[tuple[PlayerRecord, str]]: Each participant with the role it
-            holds in the game. The list is empty when the access level does
-            not allow reading it.
+            list[tuple[PlayerRecord, str]] | None: Each participant with the
+            role it holds in the game, or `None` when the frontend is not
+            allowed to see them, or did not read them yet.
         """
+        if self.access_level < AccessLevel.ADMIN:
+            return self.__game_participants.get(game_id)
         participants: list[tuple[PlayerRecord, str]] = []
         for player in self.players:
             for participation in player.games:
                 if participation.game_id == game_id:
                     participants.append((player, participation.role.value))
         return participants
+
+    def load_participants(self, game_id: str) -> None:
+        """Reads the players and spectators of a game from the server.
+
+        A server administrator already knows them from the list of all
+        players, so nothing is requested at that level. A refusal of the
+        server is not an error: it means that the participants are only
+        visible to the server administrators, the administrators of the group
+        of the game and its creator.
+
+        Args:
+            game_id (str): The identifier of the game.
+        """
+        if self.access_level >= AccessLevel.ADMIN:
+            return
+        try:
+            participants = self.session.list_game_participants(game_id)
+        except ServerCommunicationError as exc:
+            logger.debug("The participants of '%s' are not visible: %s", game_id, exc)
+            self.__game_participants[game_id] = None
+        else:
+            self.__game_participants[game_id] = participants
+
+    def _refresh_participants(self) -> None:
+        """Reloads the participants of the opened games."""
+        known = {game.game_id for game in self.games}
+        self.__game_participants = {}
+        for game_id in sorted(self.open_games & known):
+            self.load_participants(game_id)
 
     def user_names(self) -> list[str]:
         """Returns the names of the user accounts known by the server.
@@ -1178,6 +1215,7 @@ class ApplicationState:
         unauthenticated_game_creation_allowed: bool | None = None,
         unauthenticated_player_join_allowed: bool | None = None,
         unauthenticated_observer_join_allowed: bool | None = None,
+        participants_visible_to_all: bool | None = None,
         persistence_periodicity: int | None = None,
     ) -> tuple[str, ...]:
         """Sends the modified server settings to the multiplayer server.
@@ -1201,6 +1239,8 @@ class ApplicationState:
             unauthenticated_observer_join_allowed (bool | None): Whether a
                 basic connection may join a game as a spectator. Defaults to
                 `None`.
+            participants_visible_to_all (bool | None): Whether every client
+                may see the participants of a game. Defaults to `None`.
             persistence_periodicity (int | None): The periodicity of automatic
                 persistence in seconds. Defaults to `None`.
 
@@ -1223,6 +1263,7 @@ class ApplicationState:
             unauthenticated_observer_join_allowed=(
                 unauthenticated_observer_join_allowed
             ),
+            participants_visible_to_all=participants_visible_to_all,
             persistence_periodicity=persistence_periodicity,
         )
         if name:
@@ -1297,6 +1338,18 @@ class ApplicationState:
             tuple(sorted(self.games_by_group)),
             tuple(sorted(self.open_groups)),
             tuple(sorted(self.open_games)),
+            tuple(
+                (
+                    game_id,
+                    None
+                    if (participants := self.participants(game_id)) is None
+                    else tuple(
+                        (player.player_id, player.name, role)
+                        for player, role in participants
+                    ),
+                )
+                for game_id in sorted(self.open_games)
+            ),
             self.server_config,
         )
 

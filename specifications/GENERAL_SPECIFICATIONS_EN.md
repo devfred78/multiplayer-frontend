@@ -383,6 +383,8 @@ Clicking a game opens an area below where the game's players and spectators are 
 - `Spectate`: join the game as a spectator
 - `Manage`: display the game's management options. This button is displayed only if the user created the game or is an administrator of the game's group or of the server.
 
+> The players and spectators of a game are visible to everyone when the server setting allowing it is enabled (see "Server settings" mode). Otherwise, only the server administrators, the administrators of the group of the game (who behave like administrators restricted to the games of their groups) and the creator of the game can see them; the other users see a message explaining that the list is not available to them. The `Ban` button next to a participant is only displayed to a user allowed to manage the game.
+
 > The `Play` and `Spectate` buttons redirect to a module that manages the game, depending on the game type.
 > Since these modules have not yet been implemented, this version of the frontend only displays a window containing "Simulated player addition" or "Simulated spectator addition", without any other effect at this stage.
 > Implementing these modules is planned for a later stage of frontend development.
@@ -516,6 +518,7 @@ The following settings may be configured:
 - Allowing or forbidding the creation of games with a `BASE`-level connection
 - Allowing or forbidding access to a game as a player with a `BASE`-level connection
 - Allowing or forbidding access to a game as a spectator with a `BASE`-level connection
+- Making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default)
 - A `Save` button for saving the changes
 
 All these changes must be sent to the multiplayer server to take effect. They are not saved at the server level.

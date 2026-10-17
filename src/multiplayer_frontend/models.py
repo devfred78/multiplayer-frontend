@@ -170,6 +170,10 @@ class ServerConfig:
             `BASE` level may join a game as a player.
         unauthenticated_observer_join_allowed (bool): Whether a client at the
             `BASE` level may join a game as a spectator.
+        participants_visible_to_all (bool): Whether every client may see the
+            participants of a game. When `False`, only the server
+            administrators, the administrators of the group of a game and its
+            creator may see them.
         hidden (bool): Whether the server is hidden on the network.
         persistence_periodicity (int): The periodicity of automatic
             persistence in seconds.
@@ -181,6 +185,7 @@ class ServerConfig:
     unauthenticated_game_creation_allowed: bool = True
     unauthenticated_player_join_allowed: bool = True
     unauthenticated_observer_join_allowed: bool = True
+    participants_visible_to_all: bool = False
     hidden: bool = False
     persistence_periodicity: int = 0
     server_password_set: bool = False
@@ -222,6 +227,12 @@ class ServerConfig:
                 payload.get(
                     "unauthenticated_observer_join_allowed",
                     defaults.unauthenticated_observer_join_allowed,
+                )
+            ),
+            participants_visible_to_all=bool(
+                payload.get(
+                    "participants_visible_to_all",
+                    defaults.participants_visible_to_all,
                 )
             ),
             hidden=bool(payload.get("hidden", defaults.hidden)),

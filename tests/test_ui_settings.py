@@ -86,6 +86,7 @@ async def test_a_changed_setting_is_sent_to_the_server(
 
     await tick(ui_user, ui_state.translate("settings.user_registration"))
     await tick(ui_user, ui_state.translate("settings.base_observer_join"))
+    await tick(ui_user, ui_state.translate("settings.participants_visible"))
     await fill(ui_user, ui_state.translate("settings.persistence_periodicity"), 60)
     await press(ui_user, ui_state.translate("common.save"))
 
@@ -93,6 +94,7 @@ async def test_a_changed_setting_is_sent_to_the_server(
     config = ui_state.session.get_server_config()
     assert config.user_registration_enabled is False
     assert config.unauthenticated_observer_join_allowed is False
+    assert config.participants_visible_to_all is True
     assert config.orphan_games_allowed is True
     assert config.persistence_periodicity == 60
 

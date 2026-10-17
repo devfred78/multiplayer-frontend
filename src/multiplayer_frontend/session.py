@@ -991,6 +991,35 @@ class FrontendSession:
             if isinstance(item, dict)
         ]
 
+    def list_game_participants(self, game_id: str) -> list[tuple[PlayerRecord, str]]:
+        """Lists the players and the spectators of a game.
+
+        Args:
+            game_id (str): The identifier of the game.
+
+        Returns:
+            list[tuple[PlayerRecord, str]]: Each participant with the role it
+            holds in the game (`PLAYER` or `OBSERVER`).
+
+        Raises:
+            ValueError: If the game identifier is empty.
+            ServerCommunicationError: If the server refuses the request, which
+                happens when the participants are not visible to every client
+                and the frontend is neither a server administrator, nor an
+                administrator of the group of the game, nor its creator.
+        """
+        if not game_id:
+            raise ValueError("A game identifier is required to list its participants.")
+        payload = self._request(Command.GAME_PARTICIPANTS_LIST, game_id=game_id)
+        participants = payload.get("participants")
+        if not isinstance(participants, list):
+            return []
+        return [
+            (PlayerRecord.from_payload(item), str(item.get("role") or "PLAYER").upper())
+            for item in participants
+            if isinstance(item, dict)
+        ]
+
     def create_game(
         self,
         name: str,
@@ -1223,6 +1252,7 @@ class FrontendSession:
         unauthenticated_game_creation_allowed: bool | None = None,
         unauthenticated_player_join_allowed: bool | None = None,
         unauthenticated_observer_join_allowed: bool | None = None,
+        participants_visible_to_all: bool | None = None,
         persistence_periodicity: int | None = None,
     ) -> tuple[str, ...]:
         """Updates the configuration of the multiplayer server.
@@ -1249,6 +1279,8 @@ class FrontendSession:
             unauthenticated_observer_join_allowed (bool | None): Whether a
                 client at the `BASE` level may join a game as a spectator.
                 Defaults to `None`.
+            participants_visible_to_all (bool | None): Whether every client
+                may see the participants of a game. Defaults to `None`.
             persistence_periodicity (int | None): The periodicity of automatic
                 persistence in seconds. Defaults to `None`.
 
@@ -1276,6 +1308,7 @@ class FrontendSession:
                 "unauthenticated_observer_join_allowed": (
                     unauthenticated_observer_join_allowed
                 ),
+                "participants_visible_to_all": participants_visible_to_all,
                 "persistence_periodicity": persistence_periodicity,
             }
         )

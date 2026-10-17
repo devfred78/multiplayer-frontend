@@ -628,8 +628,11 @@ class HomeArea:
             created=game.game_id in state.created_game_ids(),
         )
 
-    def _click_game(self, game: GameSummary) -> None:
+    async def _click_game(self, game: GameSummary) -> None:
         """Handles a click on a game square.
+
+        Opening a game reads its participants, when the server lets the
+        frontend see them.
 
         Args:
             game (GameSummary): The clicked game.
@@ -639,6 +642,7 @@ class HomeArea:
             state.open_games.discard(game.game_id)
         else:
             state.open_games.add(game.game_id)
+            await guarded(state, state.load_participants, game.game_id)
         self.__on_change()
 
     def _render_game_details(self, game: GameSummary) -> None:
@@ -680,7 +684,9 @@ class HomeArea:
             elif participation is ParticipationRole.OBSERVER:
                 ui.label(state.translate("game.you_spectate")).classes("text-sm")
 
-            self._render_participants(game)
+            self._render_participants(
+                game, can_ban=GameActionKind.MANAGE in actions
+            )
 
             with ui.row().classes("gap-2"):
                 for action in actions:
@@ -691,19 +697,25 @@ class HomeArea:
                         ),
                     ).props("dense" if action is not GameActionKind.PLAY else "dense color=primary")
 
-    def _render_participants(self, game: GameSummary) -> None:
+    def _render_participants(self, game: GameSummary, *, can_ban: bool) -> None:
         """Draws the players and the spectators of a game.
+
+        The participants are visible to everyone when the server allows it;
+        otherwise, only to the server administrators, the administrators of
+        the group of the game and its creator.
 
         Args:
             game (GameSummary): The game to describe.
+            can_ban (bool): Whether the user may ban the participants, that
+                is to say whether the user may manage the game.
         """
         state = self.__state
-        if state.access_level < AccessLevel.ADMIN:
+        participants = state.participants(game.game_id)
+        if participants is None:
             ui.label(state.translate("game.participants_unavailable")).classes(
                 "text-xs text-gray-500"
             )
             return
-        participants = state.participants(game.game_id)
         if not participants:
             ui.label(state.translate("game.no_participant")).classes(
                 "text-sm text-gray-500"
@@ -711,10 +723,10 @@ class HomeArea:
             return
         with ui.column().classes("gap-1 w-full max-w-xl"):
             for player, role in participants:
-                self._render_participant(game, player, role)
+                self._render_participant(game, player, role, can_ban=can_ban)
 
     def _render_participant(
-        self, game: GameSummary, player: PlayerRecord, role: str
+        self, game: GameSummary, player: PlayerRecord, role: str, *, can_ban: bool
     ) -> None:
         """Draws one participant of a game, with their avatar, role and ban button.
 
@@ -722,6 +734,7 @@ class HomeArea:
             game (GameSummary): The game the participant belongs to.
             player (PlayerRecord): The participant to draw.
             role (str): The role held by the participant in the game.
+            can_ban (bool): Whether the ban button is offered.
         """
         state = self.__state
         is_admin = any(
@@ -740,7 +753,7 @@ class HomeArea:
             ui.label(state.translate(participation_role_label_key(role))).classes(
                 "text-sm text-gray-600"
             )
-            if not is_self:
+            if can_ban and not is_self:
                 ui.button(
                     state.translate("game.ban"),
                     icon="block",
@@ -834,7 +847,7 @@ class HomeArea:
             game (GameSummary): The game to manage.
         """
         state = self.__state
-        participants = state.participants(game.game_id)
+        participants = state.participants(game.game_id) or []
         options = {player.player_id: player.name for player, _ in participants}
 
         with ui.dialog() as dialog, ui.card().classes("w-[30rem]"):

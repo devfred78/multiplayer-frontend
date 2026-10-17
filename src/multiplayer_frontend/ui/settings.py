@@ -120,6 +120,10 @@ class SettingsArea:
                 state.translate("settings.base_observer_join"),
                 value=config.unauthenticated_observer_join_allowed,
             )
+            participants_visible = ui.checkbox(
+                state.translate("settings.participants_visible"),
+                value=config.participants_visible_to_all,
+            )
 
             async def save() -> None:
                 """Sends the modified settings to the multiplayer server."""
@@ -158,6 +162,11 @@ class SettingsArea:
                         "unauthenticated_observer_join_allowed",
                         base_observer,
                         config.unauthenticated_observer_join_allowed,
+                    ),
+                    (
+                        "participants_visible_to_all",
+                        participants_visible,
+                        config.participants_visible_to_all,
                     ),
                 ):
                     if bool(field.value) != current:

@@ -619,14 +619,88 @@ def test_the_participants_of_a_game_are_listed_to_an_administrator(
     ]
 
 
-def test_the_participants_are_hidden_below_the_administration_level(
+def test_the_participants_are_listed_to_the_creator_of_a_game(
     connected_state: ApplicationState,
 ) -> None:
-    """A visitor reads no participant, as the protocol hides them."""
+    """The creator of a game reads its participants below the admin level."""
     game_id = connected_state.create_game(unique_name("game"))
     connected_state.join_game(game_id, ParticipationRole.PLAYER)
 
-    assert connected_state.participants(game_id) == []
+    assert connected_state.participants(game_id) is None
+    connected_state.load_participants(game_id)
+
+    participants = connected_state.participants(game_id)
+    assert participants is not None
+    assert [role for _, role in participants] == [ParticipationRole.PLAYER.value]
+
+
+def test_the_participants_are_hidden_from_the_other_visitors(
+    connected_state: ApplicationState,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
+) -> None:
+    """A visitor who did not create a game does not see its participants."""
+    game_id = connected_state.create_game(unique_name("game"))
+    connected_state.join_game(game_id, ParticipationRole.PLAYER)
+    visitor = state_factory(None)
+    visitor.connect(running_server.host, running_server.port)
+    visitor.open_games.add(game_id)
+
+    visitor.refresh()
+
+    assert visitor.participants(game_id) is None
+
+
+def test_the_participants_are_listed_to_an_administrator_of_the_group(
+    admin_state: ApplicationState,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
+) -> None:
+    """A group administrator sees the participants of the games of the group."""
+    username = unique_name("player")
+    admin_state.create_account(username, "secret")
+    admin_state.refresh()
+    group_id = admin_state.create_group(unique_name("group"))
+    admin_state.assign_group_administrators(group_id, [username])
+    game_id = admin_state.create_game(unique_name("game"), group_id=group_id)
+    admin_state.join_game(game_id, ParticipationRole.OBSERVER)
+    group_admin = state_factory(None)
+    group_admin.connect(running_server.host, running_server.port)
+    group_admin.login(username, "secret")
+    group_admin.open_games.add(game_id)
+
+    group_admin.refresh()
+
+    participants = group_admin.participants(game_id)
+    assert participants is not None
+    assert [(player.name, role) for player, role in participants] == [
+        (ADMIN_USERNAME, ParticipationRole.OBSERVER.value)
+    ]
+
+
+def test_the_participants_are_visible_to_everyone_when_allowed(
+    admin_state: ApplicationState,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
+) -> None:
+    """Every visitor sees the participants once the setting is enabled."""
+    game_id = admin_state.create_game(unique_name("game"))
+    admin_state.join_game(game_id, ParticipationRole.OBSERVER)
+    applied = admin_state.save_server_settings(participants_visible_to_all=True)
+    assert "participants_visible_to_all" in applied
+    assert admin_state.server_config is not None
+    assert admin_state.server_config.participants_visible_to_all is True
+    visitor = state_factory(None)
+    visitor.connect(running_server.host, running_server.port)
+    visitor.open_games.add(game_id)
+
+    visitor.refresh()
+
+    participants = visitor.participants(game_id)
+    assert participants is not None
+    assert [(player.name, role) for player, role in participants] == [
+        (ADMIN_USERNAME, ParticipationRole.OBSERVER.value)
+    ]
 
 
 def test_the_games_of_a_restored_group_show_their_participants(
