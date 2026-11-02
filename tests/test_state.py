@@ -790,6 +790,62 @@ def test_the_games_of_a_user_are_forgotten_with_the_connection(
     assert game.observers_count == 0
 
 
+def test_the_games_of_an_administrator_are_recognized_after_a_change_of_user(
+    admin_state: ApplicationState,
+) -> None:
+    """A game joined before another user logged in still offers to be left.
+
+    Logging out keeps the player of the account in its games, so the
+    participants published by the server are trusted over the memory of the
+    frontend, which is reset whenever another player uses the connection.
+    """
+    username = unique_name("player")
+    admin_state.create_account(username, "secret")
+    game_id = admin_state.create_game(unique_name("game"))
+    admin_state.join_game(game_id, ParticipationRole.OBSERVER)
+
+    admin_state.logout()
+    admin_state.login(username, "secret")
+    assert admin_state.participation(game_id) is None
+    admin_state.logout()
+    admin_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    admin_state.refresh()
+
+    assert admin_state.participation(game_id) is ParticipationRole.OBSERVER
+    admin_state.leave_game(game_id)
+    assert admin_state.participation(game_id) is None
+
+
+def test_the_games_of_a_creator_are_recognized_after_a_change_of_user(
+    admin_state: ApplicationState,
+    state_factory: StateFactory,
+    running_server: ServerHandle,
+) -> None:
+    """A user who sees the participants of a game recognizes its own role."""
+    creator_name = unique_name("player")
+    other_name = unique_name("player")
+    admin_state.create_account(creator_name, "secret")
+    admin_state.create_account(other_name, "secret")
+    frontend = state_factory(None)
+    frontend.connect(running_server.host, running_server.port)
+    try:
+        frontend.login(creator_name, "secret")
+        game_id = frontend.create_game(unique_name("game"), max_players=2)
+        frontend.join_game(game_id, ParticipationRole.PLAYER)
+
+        frontend.logout()
+        frontend.login(other_name, "secret")
+        assert frontend.participation(game_id) is None
+        frontend.logout()
+        frontend.login(creator_name, "secret")
+        frontend.open_games.add(game_id)
+        frontend.refresh()
+
+        assert frontend.participation(game_id) is ParticipationRole.PLAYER
+    finally:
+        frontend.disconnect()
+
+
 def test_the_games_of_a_user_are_forgotten_after_a_full_restart(
     state_factory: StateFactory, tmp_path: Path
 ) -> None:

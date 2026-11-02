@@ -125,6 +125,7 @@ class ApplicationState:
         self.__game_participants: dict[str, list[tuple[PlayerRecord, str]] | None] = {}
         # The server ends every participation when the connection closes, so
         # the joined games are only remembered for a connection and a player.
+        # The participants published by the server take precedence when known.
         self.__participations_owner: tuple[str | None, str | None] = (None, None)
         self.__participations: dict[str, ParticipationRole] = {}
 
@@ -1164,6 +1165,15 @@ class ApplicationState:
     def participation(self, game_id: str) -> ParticipationRole | None:
         """Returns the role held by the current user in a game.
 
+        When the participants of the game are known, they are authoritative:
+        the player of an authenticated user keeps its identifier from one
+        connection to the next, so a game joined before the frontend lost the
+        memory of its participations (another browser session, a change of
+        user, a restart of the frontend) is still recognized, and a
+        participant banned by an administrator is no longer seen as taking
+        part in the game. Otherwise, the games joined through the current
+        connection are used.
+
         Args:
             game_id (str): The identifier of the game.
 
@@ -1171,6 +1181,17 @@ class ApplicationState:
             ParticipationRole | None: The role, or `None` when the user does
             not take part in the game.
         """
+        player_id = self.session.player_id
+        participants = self.participants(game_id)
+        if player_id and self.session.connection_id and participants is not None:
+            for player, role in participants:
+                if player.player_id == player_id:
+                    try:
+                        return ParticipationRole(role)
+                    except ValueError:
+                        break
+            else:
+                return None
         return self.participations().get(game_id)
 
     def created_game_ids(self) -> tuple[str, ...]:
