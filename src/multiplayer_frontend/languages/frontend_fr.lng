@@ -197,9 +197,6 @@
   "game.confirm_stop": "Voulez-vous vraiment arrêter la partie « {name} » ? La partie sera terminée.",
   "game.controlled": "L'action « {action} » a été exécutée.",
   "game.control_failed": "L'action n'a pas pu être exécutée : {reason}",
-  "game.kick": "Bannir un joueur ou un spectateur",
-  "game.kick_target": "Joueur ou spectateur à bannir",
-  "game.kick_reason": "Motif",
   "game.kicked": "Le joueur ou le spectateur a été banni de la partie.",
   "game.kick_failed": "Le joueur ou le spectateur n'a pas pu être banni : {reason}",
 

@@ -847,47 +847,12 @@ class HomeArea:
             game (GameSummary): The game to manage.
         """
         state = self.__state
-        participants = state.participants(game.game_id) or []
-        options = {player.player_id: player.name for player, _ in participants}
 
         with ui.dialog() as dialog, ui.card().classes("w-[30rem]"):
             ui.label(state.translate("game.manage_title", name=game.name)).classes(
                 "text-lg font-medium"
             )
 
-            ui.label(state.translate("game.kick")).classes("text-sm text-gray-600")
-            target = (
-                ui.select(options=options).classes("w-full")
-                if options
-                else ui.input(label=state.translate("game.kick_target")).classes(
-                    "w-full"
-                )
-            )
-            reason = ui.input(label=state.translate("game.kick_reason")).classes(
-                "w-full"
-            )
-
-            async def kick() -> None:
-                """Bans the chosen player or spectator from the game."""
-                if not target.value:
-                    return
-                succeeded, _ = await guarded(
-                    state,
-                    lambda: state.kick(
-                        game.game_id, target.value, reason.value or None
-                    ),
-                    failure_key="game.kick_failed",
-                )
-                if succeeded:
-                    ui.notify(state.translate("game.kicked"), type="positive")
-                    dialog.close()
-                    self.__on_change()
-
-            ui.button(state.translate("game.kick"), on_click=kick).props(
-                "outline color=negative dense"
-            )
-
-            ui.separator()
             with ui.row().classes("gap-2 flex-wrap"):
                 for action, label_key in (
                     (GameAction.START, "game.start"),

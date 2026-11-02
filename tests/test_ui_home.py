@@ -23,7 +23,6 @@ from conftest import (
     value_of,
     wait_for_button,
 )
-from nicegui import ui
 from nicegui.testing.user import User
 
 from multiplayer_frontend.constants import GameState, ParticipationRole
@@ -836,29 +835,3 @@ async def test_a_refused_game_action_is_reported(
     await press(ui_user, ui_state.translate("game.pause"))
 
     await notified(ui_user, failure(ui_state, "game.control_failed"))
-
-
-async def test_a_participant_is_banned_from_the_management_window(
-    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
-) -> None:
-    """The management window removes a spectator from a game."""
-    ui_state.connect(running_server.host, running_server.port)
-    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
-    name = unique_name("game")
-    game_id = ui_state.create_game(name)
-    ui_state.join_game(game_id, ParticipationRole.OBSERVER)
-    await ui_user.open("/")
-
-    await click_on(ui_user, name)
-    await press(ui_user, ui_state.translate("game.manage"))
-    await fill(ui_user, ui_state.translate("game.kick_reason"), "Test")
-    with ui_user:
-        target = max(ui_user.find(kind=ui.select).elements, key=lambda e: e.id)
-        target.value = ui_state.session.player_id
-    await press(ui_user, ui_state.translate("game.kick"))
-
-    await notified(ui_user, ui_state.translate("game.kicked"))
-    await eventually(
-        lambda: (game := ui_state.game(game_id)) is not None
-        and game.observers_count == 0
-    )

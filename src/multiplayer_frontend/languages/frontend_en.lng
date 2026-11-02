@@ -197,9 +197,6 @@
   "game.confirm_stop": "Do you really want to stop the game '{name}'? The game will be over.",
   "game.controlled": "The action '{action}' has been executed.",
   "game.control_failed": "The action could not be executed: {reason}",
-  "game.kick": "Ban a player or a spectator",
-  "game.kick_target": "Player or spectator to ban",
-  "game.kick_reason": "Reason",
   "game.kicked": "The player or spectator has been banned from the game.",
   "game.kick_failed": "The player or spectator could not be banned: {reason}",
 
