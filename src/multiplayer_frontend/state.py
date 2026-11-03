@@ -123,9 +123,10 @@ class ApplicationState:
         # Participants of the opened games, read for a client below the ADMIN
         # level; `None` when the server does not let the frontend see them.
         self.__game_participants: dict[str, list[tuple[PlayerRecord, str]] | None] = {}
-        # The server ends every participation when the connection closes, so
-        # the joined games are only remembered for a connection and a player.
-        # The participants published by the server take precedence when known.
+        # The server ends the participations of the guest players when the
+        # connection closes, so the joined games are only remembered for a
+        # connection and a player. The participants published by the server
+        # take precedence when known.
         self.__participations_owner: tuple[str | None, str | None] = (None, None)
         self.__participations: dict[str, ParticipationRole] = {}
 
@@ -1104,11 +1105,12 @@ class ApplicationState:
     def _current_participations(self) -> dict[str, ParticipationRole]:
         """Returns the games joined by the player of the current connection.
 
-        The server removes the players of a session from every game when its
-        connection closes, whether the user is authenticated or not, and a
-        restarted server forgets every participation. The games joined
-        through a former connection, or by another player, are therefore
-        discarded.
+        The server removes the guest players of a session from every game when
+        its connection closes, so the games joined through a former
+        connection, or by another player, are discarded. The player of a user
+        account stays in its games, even across a restart of the server: those
+        are recognized from the participants published by the server, see
+        `participation`.
 
         Returns:
             dict[str, ParticipationRole]: The role held in each game joined by

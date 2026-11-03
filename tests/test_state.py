@@ -773,10 +773,10 @@ def test_the_games_of_a_guest_are_forgotten_with_the_connection(
     assert connected_state.participations() == {}
 
 
-def test_the_games_of_a_user_are_forgotten_with_the_connection(
+def test_the_games_of_a_user_are_kept_across_connections(
     admin_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """The server ends the participations of an account with its connection."""
+    """The player of an account stays in its games when the connection closes."""
     game_id = admin_state.create_game(unique_name("game"))
     admin_state.join_game(game_id, ParticipationRole.OBSERVER)
 
@@ -784,10 +784,12 @@ def test_the_games_of_a_user_are_forgotten_with_the_connection(
     admin_state.connect(running_server.host, running_server.port)
     admin_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
 
-    assert admin_state.participation(game_id) is None
+    assert admin_state.participation(game_id) is ParticipationRole.OBSERVER
     game = admin_state.game(game_id)
     assert game is not None
-    assert game.observers_count == 0
+    assert game.observers_count == 1
+    admin_state.leave_game(game_id)
+    assert admin_state.participation(game_id) is None
 
 
 def test_the_games_of_an_administrator_are_recognized_after_a_change_of_user(
@@ -846,13 +848,13 @@ def test_the_games_of_a_creator_are_recognized_after_a_change_of_user(
         frontend.disconnect()
 
 
-def test_the_games_of_a_user_are_forgotten_after_a_full_restart(
+def test_the_games_of_a_user_survive_a_full_restart(
     state_factory: StateFactory, tmp_path: Path
 ) -> None:
-    """Restarting the server and the frontend forgets the joined games.
+    """Restarting the server and the frontend keeps the joined games.
 
-    The game itself is restored by the server, but without its spectator,
-    so the frontend must not offer to leave it.
+    The server saves the participants of the user accounts and restores them
+    with their role, so the frontend offers again to leave the game.
     """
     persistence = {
         "persistence_mode": SaveFormat.JSON,
@@ -874,7 +876,9 @@ def test_the_games_of_a_user_are_forgotten_after_a_full_restart(
         try:
             game = restarted.game(game_id)
             assert game is not None
-            assert game.observers_count == 0
+            assert game.observers_count == 1
+            assert restarted.participation(game_id) is ParticipationRole.OBSERVER
+            restarted.leave_game(game_id)
             assert restarted.participation(game_id) is None
         finally:
             restarted.disconnect()
