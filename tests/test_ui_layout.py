@@ -4,12 +4,15 @@ Every test drives the real NiceGUI page through a simulated browser, while
 the frontend talks to a real `multiplayer.server.GameServer`.
 """
 
+import time
+
 import pytest
 from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ServerHandle,
     eventually,
+    fill,
     notified,
     press,
     shows_button,
@@ -248,6 +251,54 @@ async def test_a_lost_connection_brings_back_the_connection_form(
     await notified(ui_user, ui_state.translate("connect.lost"))
     await ui_user.should_see(ui_state.translate("connect.title"))
     assert ui_state.server_info is None
+
+
+async def test_a_slow_login_is_not_interrupted_by_the_periodic_refresh(
+    ui_user: User,
+    ui_state: ApplicationState,
+    running_server: ServerHandle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The refresh does not delete the login button while the login runs.
+
+    The user is authenticated before the answer reaches the interface, so a
+    refresh running meanwhile would see a changed state and redraw the
+    connection area, deleting the button the login was started from. A
+    browser then fails to display the notification of the login.
+    """
+    monkeypatch.setattr(layout, "REFRESH_PERIOD", 0.1)
+    ui_state.connect(running_server.host, running_server.port)
+    login = ui_state.login
+    render = layout.PageView.render
+    renders: list[None] = []
+    renders_during_login: list[int] = []
+
+    def slow_login(username: str, password: str) -> None:
+        """Logs in, then waits long enough for several refresh ticks."""
+        before = len(renders)
+        login(username, password)
+        time.sleep(0.5)
+        renders_during_login.append(len(renders) - before)
+
+    def counted_render(view: layout.PageView) -> None:
+        """Counts the redraws of the window."""
+        renders.append(None)
+        render(view)
+
+    monkeypatch.setattr(ui_state, "login", slow_login)
+    monkeypatch.setattr(layout.PageView, "render", counted_render)
+    await ui_user.open("/")
+    await fill(ui_user, ui_state.translate("connection.username"), ADMIN_USERNAME)
+    await fill(ui_user, ui_state.translate("connection.password"), ADMIN_PASSWORD)
+
+    await press(ui_user, ui_state.translate("connection.login"))
+
+    await notified(
+        ui_user,
+        ui_state.translate("connection.logged_in", username=ADMIN_USERNAME),
+    )
+    await ui_user.should_see(ui_state.translate("connection.logout"))
+    assert renders_during_login == [0]
 
 
 async def test_the_periodic_refresh_reloads_the_server_data(

@@ -31,6 +31,7 @@ from multiplayer_frontend.ui.components import (
     guarded,
     language_options,
     message_dialog,
+    operation_in_progress,
     render_avatar,
     section,
 )
@@ -95,6 +96,39 @@ async def test_a_successful_operation_returns_its_result(
 
     assert results == [(True, 42)]
     assert user.notify.messages == []
+
+
+async def test_a_running_operation_marks_its_browser_session_as_busy(
+    ui_state: ApplicationState,
+) -> None:
+    """The session is busy while the operation runs, whatever its outcome."""
+    observed: list[bool] = []
+    after: list[bool] = []
+
+    async def run() -> None:
+        """Runs a successful then a failing operation."""
+        client_id = ui.context.client.id
+
+        def observe() -> None:
+            """Records whether the session is busy, then fails.
+
+            Raises:
+                ValueError: Always.
+            """
+            observed.append(operation_in_progress(client_id))
+            raise ValueError("Failed.")
+
+        await guarded(ui_state, lambda: observed.append(operation_in_progress(client_id)))
+        await guarded(ui_state, observe)
+        after.append(operation_in_progress(client_id))
+
+    async with user_simulation(root=lambda: ui.button("Run", on_click=run)) as user:
+        await user.open("/")
+        await press(user, "Run")
+        await eventually(lambda: bool(after))
+
+    assert observed == [True, True]
+    assert after == [False]
 
 
 async def test_a_failed_operation_is_reported(ui_state: ApplicationState) -> None:

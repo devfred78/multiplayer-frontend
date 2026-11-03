@@ -16,7 +16,7 @@ from nicegui import ui
 
 from ..constants import NOTIFICATION_PERIOD, REFRESH_PERIOD, MainAreaMode
 from ..state import ApplicationState
-from .components import STYLE_SHEET, guarded
+from .components import STYLE_SHEET, guarded, operation_in_progress
 from .connection import ConnectionArea
 from .home import HomeArea
 from .menu import MenuArea
@@ -41,6 +41,7 @@ class PageView:
             state (ApplicationState): The state to display.
         """
         self.state: ApplicationState = state
+        self.__client_id: str = ui.context.client.id
         ui.add_head_html(STYLE_SHEET)
 
         with ui.column().classes("w-full p-4 gap-4"):
@@ -93,6 +94,8 @@ class PageView:
     async def _read_notifications(self) -> None:
         """Applies the notifications sent by the multiplayer server."""
         state = self.state
+        if self._busy():
+            return
         messages: list[dict[str, Any]] = state.pending_notifications()
         if not messages:
             return
@@ -107,6 +110,8 @@ class PageView:
     async def _periodic_refresh(self) -> None:
         """Reloads the data of the server and detects a lost connection."""
         state = self.state
+        if self._busy():
+            return
         if not state.is_connected:
             if state.groups or state.games or state.server_info is not None:
                 ui.notify(state.translate("connect.lost"), type="negative")
@@ -119,9 +124,22 @@ class PageView:
         """Reloads the data of the server, redrawing only when it changed.
 
         Redrawing an area recreates its fields, so an unconditional redraw
-        would clear what the user is currently typing.
+        would clear what the user is currently typing. Nothing is redrawn
+        while an action of the user waits for the server, because the redraw
+        would delete the element that started it: the action redraws the
+        window itself once it is over, and the next tick catches up otherwise.
         """
         state = self.state
+        if self._busy():
+            return
         await guarded(state, state.refresh)
-        if state.signature() != self.__signature:
+        if not self._busy() and state.signature() != self.__signature:
             self.render()
+
+    def _busy(self) -> bool:
+        """Tells whether an action of the user waits for the server.
+
+        Returns:
+            bool: `True` while an operation of this browser session runs.
+        """
+        return operation_in_progress(self.__client_id)

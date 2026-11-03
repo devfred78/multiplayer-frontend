@@ -21,6 +21,10 @@ from ..viewmodel import format_capacity, game_state_label_key
 
 logger = logging.getLogger(__name__)
 
+# Number of operations started through `guarded` and still running, indexed by
+# the identifier of the NiceGUI client of the browser session.
+_operations_in_progress: dict[str, int] = {}
+
 # Style sheet of the interface.
 STYLE_SHEET = """
 <style>
@@ -170,10 +174,16 @@ async def guarded(
             the operation fails. It receives a `reason` argument. Defaults to
             `"error.server"`.
 
+    While the operation runs, the browser session is marked as busy, so that
+    the automatic updates do not redraw the area holding the element that
+    started it: the caller could no longer display anything afterwards.
+
     Returns:
         tuple[bool, Any]: `(True, result)` when the operation succeeded, and
         `(False, None)` when it failed.
     """
+    client_id = ui.context.client.id
+    _operations_in_progress[client_id] = _operations_in_progress.get(client_id, 0) + 1
     try:
         result = await run_blocking(operation, *arguments)
     except (FrontendError, ValueError) as exc:
@@ -182,6 +192,23 @@ async def guarded(
         return False, None
     else:
         return True, result
+    finally:
+        remaining = _operations_in_progress.pop(client_id, 1) - 1
+        if remaining > 0:
+            _operations_in_progress[client_id] = remaining
+
+
+def operation_in_progress(client_id: str) -> bool:
+    """Tells whether a browser session waits for an operation.
+
+    Args:
+        client_id (str): The identifier of the NiceGUI client of the browser
+            session.
+
+    Returns:
+        bool: `True` while an operation started through `guarded` runs.
+    """
+    return _operations_in_progress.get(client_id, 0) > 0
 
 
 async def confirm(state: ApplicationState, message: str) -> bool:
