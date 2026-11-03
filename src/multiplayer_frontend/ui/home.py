@@ -25,7 +25,9 @@ from ..viewmodel import (
     GameActionKind,
     GroupClickBehaviour,
     can_administer_group,
+    game_action_enabled,
     game_actions,
+    game_control_enabled,
     game_state_label_key,
     group_click_behaviour,
     home_sections,
@@ -690,12 +692,14 @@ class HomeArea:
 
             with ui.row().classes("gap-2"):
                 for action in actions:
-                    ui.button(
+                    button = ui.button(
                         state.translate(ACTION_LABELS[action]),
                         on_click=lambda _=None, chosen=action, target=game: (
                             self._perform(target, chosen)
                         ),
                     ).props("dense" if action is not GameActionKind.PLAY else "dense color=primary")
+                    if not game_action_enabled(game, action):
+                        button.disable()
 
     def _render_participants(self, game: GameSummary, *, can_ban: bool) -> None:
         """Draws the players and the spectators of a game.
@@ -859,16 +863,20 @@ class HomeArea:
                     (GameAction.PAUSE, "game.pause"),
                     (GameAction.RESUME, "game.resume"),
                 ):
-                    ui.button(
+                    control = ui.button(
                         state.translate(label_key),
                         on_click=lambda _=None, chosen=action: self._control(
                             dialog, game, chosen
                         ),
                     ).props("dense outline")
-                ui.button(
+                    if not game_control_enabled(game.state, action):
+                        control.disable()
+                stop = ui.button(
                     state.translate("game.stop"),
                     on_click=lambda _=None: self._stop(dialog, game),
                 ).props("dense color=negative")
+                if not game_control_enabled(game.state, GameAction.STOP):
+                    stop.disable()
 
             with ui.row().classes("justify-end w-full"):
                 ui.button(

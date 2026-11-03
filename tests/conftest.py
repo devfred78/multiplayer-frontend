@@ -466,6 +466,20 @@ async def _newest(
     return max(found, key=lambda element: element.id)
 
 
+async def button_enabled(user: User, label: str) -> bool:
+    """Whether the newest button whose text is exactly a label is enabled.
+
+    Args:
+        user (User): The simulated user.
+        label (str): The text of the button.
+
+    Returns:
+        bool: `False` when the button is displayed greyed out.
+    """
+    target = await _newest(lambda: _buttons(user, label), f"button '{label}'")
+    return bool(target.enabled)
+
+
 async def press(user: User, label: str) -> None:
     """Clicks the button whose text is exactly a label.
 

@@ -13,6 +13,7 @@ from enum import StrEnum
 
 from .constants import (
     AccessLevel,
+    GameAction,
     GameState,
     MainAreaMode,
     ParticipationRole,
@@ -329,6 +330,45 @@ def game_actions(
     if is_creator or administers_group or level >= AccessLevel.ADMIN:
         actions.append(GameActionKind.MANAGE)
     return tuple(actions)
+
+
+def game_action_enabled(game: GameSummary, action: GameActionKind) -> bool:
+    """Tells whether an action offered below a game may be clicked.
+
+    A finished game can no longer be managed, so its `MANAGE` button is
+    displayed greyed out.
+
+    Args:
+        game (GameSummary): The game the action applies to.
+        action (GameActionKind): The offered action.
+
+    Returns:
+        bool: `False` when the button of the action must be disabled.
+    """
+    return not (action is GameActionKind.MANAGE and game.state is GameState.FINISHED)
+
+
+def game_control_enabled(state: GameState, action: GameAction) -> bool:
+    """Tells whether a command of the management window of a game applies.
+
+    A pending game can only be started or stopped, a game in progress can no
+    longer be started nor resumed, a paused game can no longer be started
+    nor paused, and a finished game accepts no command.
+
+    Args:
+        state (GameState): The current state of the game.
+        action (GameAction): The command of the management window.
+
+    Returns:
+        bool: `False` when the button of the command must be disabled.
+    """
+    if state is GameState.FINISHED:
+        return False
+    if state is GameState.IN_PROGRESS:
+        return action not in (GameAction.START, GameAction.RESUME)
+    if state is GameState.PAUSING:
+        return action not in (GameAction.START, GameAction.PAUSE)
+    return action not in (GameAction.PAUSE, GameAction.RESUME)
 
 
 def orphan_games(

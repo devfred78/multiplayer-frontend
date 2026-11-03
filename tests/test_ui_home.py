@@ -11,6 +11,7 @@ from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ServerHandle,
+    button_enabled,
     click_image,
     click_on,
     eventually,
@@ -25,7 +26,7 @@ from conftest import (
 )
 from nicegui.testing.user import User
 
-from multiplayer_frontend.constants import GameState, ParticipationRole
+from multiplayer_frontend.constants import GameAction, GameState, ParticipationRole
 from multiplayer_frontend.models import DiscoveredServer
 from multiplayer_frontend.session import FrontendSession
 from multiplayer_frontend.state import ApplicationState
@@ -820,18 +821,70 @@ async def test_a_game_is_driven_from_its_management_window(
     assert _game_state(ui_state, game_id) is GameState.FINISHED
 
 
-async def test_a_refused_game_action_is_reported(
+async def test_the_management_window_follows_the_state_of_the_game(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """An action forbidden by the state of the game is reported."""
+    """The commands that do not apply to the state of the game are greyed out."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     name = unique_name("game")
-    ui_state.create_game(name)
+    game_id = ui_state.create_game(name, max_players=2)
+    ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    ui_state.control_game(game_id, GameAction.START)
+    await ui_user.open("/")
+    start = ui_state.translate("game.start")
+    pause = ui_state.translate("game.pause")
+    resume = ui_state.translate("game.resume")
+    stop = ui_state.translate("game.stop")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.manage"))
+    await ui_user.should_see(ui_state.translate("game.manage_title", name=name))
+    assert not await button_enabled(ui_user, start)
+    assert await button_enabled(ui_user, pause)
+    assert not await button_enabled(ui_user, resume)
+    assert await button_enabled(ui_user, stop)
+
+    await press(ui_user, pause)
+    await notified(ui_user, ui_state.translate("game.controlled", action="PAUSE"))
+    await press(ui_user, ui_state.translate("game.manage"))
+    assert not await button_enabled(ui_user, start)
+    assert not await button_enabled(ui_user, pause)
+    assert await button_enabled(ui_user, resume)
+    assert await button_enabled(ui_user, stop)
+
+    await press(ui_user, stop)
+    await press(ui_user, ui_state.translate("common.confirm"))
+    await notified(ui_user, ui_state.translate("game.controlled", action="STOP"))
+    await eventually(lambda: _game_state(ui_state, game_id) is GameState.FINISHED)
+    assert not await button_enabled(ui_user, ui_state.translate("game.manage"))
+
+
+async def test_a_refused_game_action_is_reported(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """An action made obsolete while the management window is open is reported.
+
+    The window enables its commands from the state of the game when it opens,
+    so a game started meanwhile by another client is refused a second start.
+    """
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, max_players=2)
+    ui_state.join_game(game_id, ParticipationRole.PLAYER)
     await ui_user.open("/")
 
     await click_on(ui_user, name)
     await press(ui_user, ui_state.translate("game.manage"))
-    await press(ui_user, ui_state.translate("game.pause"))
+    await ui_user.should_see(ui_state.translate("game.manage_title", name=name))
+    other = FrontendSession()
+    other.connect(running_server.host, running_server.port)
+    try:
+        other.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+        other.control_game(game_id, GameAction.START)
+    finally:
+        other.disconnect()
+    await press(ui_user, ui_state.translate("game.start"))
 
     await notified(ui_user, failure(ui_state, "game.control_failed"))

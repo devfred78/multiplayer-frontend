@@ -4,6 +4,7 @@ import pytest
 
 from multiplayer_frontend.constants import (
     AccessLevel,
+    GameAction,
     GameState,
     MainAreaMode,
     ParticipationRole,
@@ -17,7 +18,9 @@ from multiplayer_frontend.viewmodel import (
     can_administer_group,
     can_create_account,
     format_capacity,
+    game_action_enabled,
     game_actions,
+    game_control_enabled,
     game_state_label_key,
     group_click_behaviour,
     home_sections,
@@ -480,3 +483,31 @@ def test_who_may_manage_a_game(
     )
 
     assert (GameActionKind.MANAGE in actions) is expected
+
+
+def test_a_finished_game_can_no_longer_be_managed() -> None:
+    """The management button of a finished game is greyed out."""
+    assert game_action_enabled(game(), GameActionKind.MANAGE)
+    assert game_action_enabled(game(state=GameState.IN_PROGRESS), GameActionKind.MANAGE)
+    assert not game_action_enabled(
+        game(state=GameState.FINISHED), GameActionKind.MANAGE
+    )
+    assert game_action_enabled(game(state=GameState.FINISHED), GameActionKind.LEAVE)
+
+
+@pytest.mark.parametrize(
+    ("state", "enabled"),
+    [
+        (GameState.PENDING, {GameAction.START, GameAction.STOP}),
+        (GameState.IN_PROGRESS, {GameAction.PAUSE, GameAction.STOP}),
+        (GameState.PAUSING, {GameAction.RESUME, GameAction.STOP}),
+        (GameState.FINISHED, set()),
+    ],
+)
+def test_the_game_controls_follow_the_state_of_the_game(
+    state: GameState, enabled: set[GameAction]
+) -> None:
+    """Only the commands that apply to the state of a game are enabled."""
+    assert {
+        action for action in GameAction if game_control_enabled(state, action)
+    } == enabled
