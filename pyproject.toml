@@ -9,7 +9,7 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
-    "multiplayer",
+    "multiplayer>=3.0.0",
     "nicegui>=3.16,<4",
     "pillow>=12.3.0",
 ]
