@@ -378,7 +378,7 @@ La couleur du carré dépend de l'état de la partie:
 - Orange: la partie est en cours de jeu, et aucun observateur ne peut rejoindre la partie
 - Rouge: la partie est terminée, mais les joueurs peuvent toujours voir la partie
 
-Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs et les observateurs de la partie, ainsi que les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
+Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs et les observateurs de la partie, le nombre minimum de joueurs requis pour démarrer la partie lorsqu'il y en a un, ainsi que les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
 - `Jouer`: rejoindre la partie en tant que joueur
 - `Observer`: rejoindre la partie en tant qu'observateur
 - `Gérer`: afficher les options de gestion de la partie. Ce bouton n'est affiché que si l'utilisateur est le créateur de la partie, ou si l'utilisateur est un administrateur du groupe de la partie ou du serveur.
@@ -391,6 +391,7 @@ Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs
 > L'implémentation de modules est prévu dans la suite du développement du frontend.
 
 > Le bouton `Gérer` ouvre une fenêtre qui permet de gérer la partie. Les options suivantes sont disponibles:
+> - Démarrer la partie: possible uniquement lorsque la partie réunit le nombre minimum de joueurs fixé à sa création. Tant que ce n'est pas le cas, le bouton est désactivé et un message indique le nombre de joueurs requis et le nombre actuel.
 > - Bannir un observateur de la partie
 > - Bannir un joueur de la partie: selon le type de jeu, la partie peut continuer à se dérouler sans incidence, ou s'interrompre, ou encore se terminer sur la victoire d'un autre joueur (par exemple dans le cas d'un jeu à 2 joueurs). Le comportement du jeu suite au bannissement d'un joueur est gérée au niveau du serveur multiplayer.
 > - Arrêter la partie en cours: la partie est définitivement arrêtée.
@@ -435,6 +436,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nom de la partie
 - Mot de passe (optionnel)
 - Illustration de la partie (optionnel)
+- Nombre de joueurs minimum pour démarrer la partie (0 pour aucun minimum ; il ne peut pas dépasser le nombre de joueurs maximum)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
@@ -452,6 +454,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nom de la partie
 - Mot de passe (optionnel)
 - Illustration de la partie (optionnel)
+- Nombre de joueurs minimum pour démarrer la partie (0 pour aucun minimum ; il ne peut pas dépasser le nombre de joueurs maximum)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
@@ -469,6 +472,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nom de la partie
 - Mot de passe (optionnel)
 - Illustration de la partie (optionnel)
+- Nombre de joueurs minimum pour démarrer la partie (0 pour aucun minimum ; il ne peut pas dépasser le nombre de joueurs maximum)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie
@@ -487,6 +491,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nom de la partie
 - Mot de passe (optionnel)
 - Illustration de la partie (optionnel)
+- Nombre de joueurs minimum pour démarrer la partie (0 pour aucun minimum ; il ne peut pas dépasser le nombre de joueurs maximum)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
 - Un bouton `Créer` pour créer la partie

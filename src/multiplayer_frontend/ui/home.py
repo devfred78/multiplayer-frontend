@@ -18,7 +18,7 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import AccessLevel, GameAction, ParticipationRole, UserRole
+from ..constants import AccessLevel, GameAction, GameState, ParticipationRole, UserRole
 from ..models import DiscoveredServer, GameSummary, GroupSummary, PlayerRecord
 from ..state import ApplicationState
 from ..viewmodel import (
@@ -681,6 +681,10 @@ class HomeArea:
                     f"{capacity_label(game.players_count, game.max_players)} / "
                     f"{capacity_label(game.observers_count, game.max_observers)}"
                 ).classes("text-sm text-gray-600")
+                if game.min_players > 0:
+                    ui.label(
+                        state.translate("game.min_players", minimum=game.min_players)
+                    ).classes("text-sm text-gray-600")
             if participation is ParticipationRole.PLAYER:
                 ui.label(state.translate("game.you_play")).classes("text-sm")
             elif participation is ParticipationRole.OBSERVER:
@@ -869,7 +873,9 @@ class HomeArea:
                             dialog, game, chosen
                         ),
                     ).props("dense outline")
-                    if not game_control_enabled(game.state, action):
+                    if not game_control_enabled(
+                        game.state, action, enough_players=game.has_enough_players
+                    ):
                         control.disable()
                 stop = ui.button(
                     state.translate("game.stop"),
@@ -877,6 +883,15 @@ class HomeArea:
                 ).props("dense color=negative")
                 if not game_control_enabled(game.state, GameAction.STOP):
                     stop.disable()
+
+            if game.state is GameState.PENDING and not game.has_enough_players:
+                ui.label(
+                    state.translate(
+                        "game.not_enough_players",
+                        minimum=game.min_players,
+                        count=game.players_count,
+                    )
+                ).classes("text-sm text-orange-700")
 
             with ui.row().classes("justify-end w-full"):
                 ui.button(
@@ -971,6 +986,12 @@ class HomeArea:
                     ),
                     password=True,
                 ).classes("w-48")
+                min_players = ui.number(
+                    label=state.translate("new_game.min_players"),
+                    value=0,
+                    min=0,
+                    format="%d",
+                ).classes("w-40")
                 max_players = ui.number(
                     label=state.translate("new_game.max_players"),
                     value=4,
@@ -996,6 +1017,14 @@ class HomeArea:
                 if not title:
                     ui.notify(state.translate("new_game.name_required"), type="warning")
                     return
+                minimum = int(min_players.value) if min_players.value else 0
+                maximum = int(max_players.value) if max_players.value else None
+                # A negative value is reported by the creation itself.
+                if maximum is not None and 0 <= maximum < minimum:
+                    ui.notify(
+                        state.translate("new_game.min_above_max"), type="warning"
+                    )
+                    return
                 group_password: str | None = None
                 if group.value and state.group_requires_password(group.value):
                     chosen = state.group(group.value)
@@ -1016,9 +1045,8 @@ class HomeArea:
                         group_password=group_password,
                         password=password.value or None,
                         illustration=illustration.value,
-                        max_players=int(max_players.value)
-                        if max_players.value
-                        else None,
+                        min_players=minimum,
+                        max_players=maximum,
                         max_observers=int(max_observers.value)
                         if max_observers.value
                         else None,

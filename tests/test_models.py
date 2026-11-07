@@ -182,6 +182,42 @@ def test_an_unlimited_game_is_parsed() -> None:
     assert game.has_observer_room is True
 
 
+def test_the_minimum_number_of_players_is_parsed() -> None:
+    """The minimum number of players required to start a game is read."""
+    game = GameSummary.from_payload(
+        {"game_id": "uuid-1", "players_count": 1, "min_players": 2}
+    )
+
+    assert game.min_players == 2
+    assert game.has_enough_players is False
+
+
+def test_a_missing_or_invalid_minimum_means_no_minimum() -> None:
+    """Without a valid minimum, a game can start without any player."""
+    missing = GameSummary.from_payload({"game_id": "uuid-1"})
+    negative = GameSummary.from_payload({"game_id": "uuid-1", "min_players": -3})
+    malformed = GameSummary.from_payload({"game_id": "uuid-1", "min_players": "two"})
+
+    for game in (missing, negative, malformed):
+        assert game.min_players == 0
+        assert game.has_enough_players is True
+
+
+@pytest.mark.parametrize(
+    ("players", "minimum", "expected"),
+    [(0, 0, True), (1, 2, False), (2, 2, True), (3, 2, True)],
+)
+def test_a_game_has_enough_players_once_its_minimum_is_reached(
+    players: int, minimum: int, expected: bool
+) -> None:
+    """A game can be started once it gathers its minimum number of players."""
+    game = GameSummary(
+        game_id="uuid-1", name="Game", players_count=players, min_players=minimum
+    )
+
+    assert game.has_enough_players is expected
+
+
 def test_an_unknown_game_state_falls_back_to_pending() -> None:
     """A state outside the protocol is read as a waiting game."""
     game = GameSummary.from_payload({"game_id": "uuid-1", "state": "UNKNOWN"})

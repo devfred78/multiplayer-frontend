@@ -1007,6 +1007,7 @@ class ApplicationState:
         group_password: str | None = None,
         password: str | None = None,
         illustration: str | None = None,
+        min_players: int = 0,
         max_players: int | None = None,
         max_observers: int | None = None,
         turn_based: bool = False,
@@ -1024,6 +1025,8 @@ class ApplicationState:
                 to `None`.
             illustration (str | None): The illustration of the game. Defaults
                 to `None`.
+            min_players (int): The minimum number of players required to
+                start the game, `0` for no minimum. Defaults to `0`.
             max_players (int | None): The maximum number of players. Defaults
                 to `None`.
             max_observers (int | None): The maximum number of spectators.
@@ -1035,7 +1038,8 @@ class ApplicationState:
             str: The identifier of the created game.
 
         Raises:
-            ValueError: If the name is empty or a maximum is negative.
+            ValueError: If the name is empty, or if the minimum or a maximum
+                is negative.
             ServerCommunicationError: If the server refuses the creation.
         """
         attributes = {"illustration": illustration} if illustration else None
@@ -1046,6 +1050,7 @@ class ApplicationState:
                 group_password or self.__group_passwords.get(group_id or "")
             ),
             password=password,
+            min_players=min_players,
             max_players=max_players,
             max_observers=max_observers,
             turn_based=turn_based,

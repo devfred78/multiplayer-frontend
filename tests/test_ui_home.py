@@ -291,12 +291,14 @@ async def test_a_game_is_created_from_the_new_game_area(
     await ui_user.should_see(ui_state.translate("new_game.title"))
     await fill(ui_user, ui_state.translate("new_game.group"), "")
     await fill(ui_user, ui_state.translate("new_game.name"), name)
+    await fill(ui_user, ui_state.translate("new_game.min_players"), 2)
     await fill(ui_user, ui_state.translate("new_game.max_players"), 2)
     await press(ui_user, ui_state.translate("common.create"))
 
     await notified(ui_user, ui_state.translate("new_game.created", name=name))
     await eventually(lambda: any(game.name == name for game in ui_state.games))
     created = next(game for game in ui_state.games if game.name == name)
+    assert created.min_players == 2
     assert created.max_players == 2
     assert created.game_id in ui_state.created_game_ids()
     await ui_user.should_see(name)
@@ -315,6 +317,26 @@ async def test_a_new_game_needs_a_name(
 
     await notified(ui_user, ui_state.translate("new_game.name_required"))
     assert ui_state.games == []
+
+
+async def test_a_minimum_above_the_maximum_is_refused(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A minimum number of players above the maximum is reported."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+    name = unique_name("game")
+
+    await press(ui_user, ui_state.translate("home.new_game"))
+    await fill(ui_user, ui_state.translate("new_game.group"), "")
+    await fill(ui_user, ui_state.translate("new_game.name"), name)
+    await fill(ui_user, ui_state.translate("new_game.min_players"), 5)
+    await fill(ui_user, ui_state.translate("new_game.max_players"), 3)
+    await press(ui_user, ui_state.translate("common.create"))
+
+    await notified(ui_user, ui_state.translate("new_game.min_above_max"))
+    assert all(game.name != name for game in ui_state.games)
 
 
 async def test_a_refused_game_creation_is_reported(
@@ -819,6 +841,28 @@ async def test_a_game_is_driven_from_its_management_window(
     await press(ui_user, ui_state.translate("common.confirm"))
     await notified(ui_user, ui_state.translate("game.controlled", action="STOP"))
     assert _game_state(ui_state, game_id) is GameState.FINISHED
+
+
+async def test_a_game_without_enough_players_cannot_be_started(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The `Start` command stays disabled below the minimum of players."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, min_players=2, max_players=4)
+    ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await ui_user.should_see(ui_state.translate("game.min_players", minimum=2))
+    await press(ui_user, ui_state.translate("game.manage"))
+    await ui_user.should_see(ui_state.translate("game.manage_title", name=name))
+    await ui_user.should_see(
+        ui_state.translate("game.not_enough_players", minimum=2, count=1)
+    )
+    assert not await button_enabled(ui_user, ui_state.translate("game.start"))
+    assert await button_enabled(ui_user, ui_state.translate("game.stop"))
 
 
 async def test_the_management_window_follows_the_state_of_the_game(

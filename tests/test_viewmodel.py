@@ -511,3 +511,15 @@ def test_the_game_controls_follow_the_state_of_the_game(
     assert {
         action for action in GameAction if game_control_enabled(state, action)
     } == enabled
+
+
+def test_a_game_without_enough_players_cannot_be_started() -> None:
+    """The `Start` command is disabled until the minimum number of players."""
+    assert {
+        action
+        for action in GameAction
+        if game_control_enabled(GameState.PENDING, action, enough_players=False)
+    } == {GameAction.STOP}
+    assert game_control_enabled(
+        GameState.PENDING, GameAction.START, enough_players=True
+    )

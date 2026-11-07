@@ -1049,6 +1049,7 @@ class FrontendSession:
         group_id: str | None = None,
         group_password: str | None = None,
         password: str | None = None,
+        min_players: int = 0,
         max_players: int | None = None,
         max_observers: int | None = None,
         turn_based: bool = False,
@@ -1065,6 +1066,9 @@ class FrontendSession:
                 to `None`.
             password (str | None): The password protecting the game. Defaults
                 to `None`.
+            min_players (int): The minimum number of players required to
+                start the game, `0` for no minimum. The server caps it at
+                `max_players` when greater. Defaults to `0`.
             max_players (int | None): The maximum number of players, or
                 `None` for an unlimited number. Defaults to `None`.
             max_observers (int | None): The maximum number of spectators, or
@@ -1078,13 +1082,15 @@ class FrontendSession:
             str: The identifier of the created game.
 
         Raises:
-            ValueError: If the name is empty or a maximum is not positive.
+            ValueError: If the name is empty, or if the minimum or a maximum
+                is negative.
             ServerCommunicationError: If the server refuses the creation, for
                 example when orphan games are disabled.
         """
         if not name:
             raise ValueError("A game name is required to create a game.")
         for label, maximum in (
+            ("min_players", min_players),
             ("max_players", max_players),
             ("max_observers", max_observers),
         ):
@@ -1098,6 +1104,7 @@ class FrontendSession:
                     "group_id": group_id,
                     "group_password": group_password or None,
                     "password": password or None,
+                    "min_players": min_players or None,
                     "max_players": max_players,
                     "max_observers": max_observers,
                     "turn_based": turn_based,

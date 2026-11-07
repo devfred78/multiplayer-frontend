@@ -378,7 +378,7 @@ The square's color depends on the game's state:
 - Orange: the game is in progress and no spectator may join
 - Red: the game is over, but players may still view the game
 
-Clicking a game opens an area below where the game's players and spectators are displayed, along with the actions possible according to the permissions granted by the server at the `BASE` level and according to the game's state:
+Clicking a game opens an area below where the game's players and spectators are displayed, as well as the minimum number of players required to start the game when there is one, along with the actions possible according to the permissions granted by the server at the `BASE` level and according to the game's state:
 - `Play`: join the game as a player
 - `Spectate`: join the game as a spectator
 - `Manage`: display the game's management options. This button is displayed only if the user created the game or is an administrator of the game's group or of the server.
@@ -390,6 +390,7 @@ Clicking a game opens an area below where the game's players and spectators are 
 > Implementing these modules is planned for a later stage of frontend development.
 
 > The `Manage` button opens a window for managing the game. The following options are available:
+> - Start the game: only possible once the game gathers the minimum number of players set at its creation. Until then, the button is disabled and a message gives the required and current numbers of players.
 > - Ban a spectator from the game
 > - Ban a player from the game: depending on the game type, the game may continue without impact, be interrupted, or end with another player's victory (for example, in a two-player game). The game's behavior following a player ban is managed at the multiplayer server level.
 > - Stop the current game: the game is stopped permanently.
@@ -434,6 +435,7 @@ Clicking the `New game` button opens an area displaying the options for creating
 - Game name
 - Password (optional)
 - Game illustration (optional)
+- Minimum number of players required to start the game (0 for no minimum; it cannot exceed the maximum number of players)
 - Maximum number of players
 - Maximum number of spectators
 - A `Create` button for creating the game
@@ -451,6 +453,7 @@ Clicking the `New game` button opens an area displaying the options for creating
 - Game name
 - Password (optional)
 - Game illustration (optional)
+- Minimum number of players required to start the game (0 for no minimum; it cannot exceed the maximum number of players)
 - Maximum number of players
 - Maximum number of spectators
 - A `Create` button for creating the game
@@ -468,6 +471,7 @@ Clicking the `New game` button opens an area displaying the options for creating
 - Game name
 - Password (optional)
 - Game illustration (optional)
+- Minimum number of players required to start the game (0 for no minimum; it cannot exceed the maximum number of players)
 - Maximum number of players
 - Maximum number of spectators
 - A `Create` button for creating the game
@@ -486,6 +490,7 @@ Clicking the `New game` button opens an area displaying the options for creating
 - Game name
 - Password (optional)
 - Game illustration (optional)
+- Minimum number of players required to start the game (0 for no minimum; it cannot exceed the maximum number of players)
 - Maximum number of players
 - Maximum number of spectators
 - A `Create` button for creating the game

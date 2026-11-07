@@ -714,6 +714,9 @@ def test_creating_a_game_with_a_negative_maximum_raises(
 
     with pytest.raises(ValueError):
         connected_session.create_game(unique_name("game"), max_observers=-2)
+    with pytest.raises(ValueError) as raised:
+        connected_session.create_game(unique_name("game"), min_players=-1)
+    assert "min_players" in str(raised.value)
 
 
 def test_orphan_games_can_be_forbidden_by_the_server(
@@ -844,6 +847,56 @@ def test_a_game_runs_through_its_states(
         connected_session.control_game(game_id, action)
         games = {game.game_id: game for game in connected_session.list_games()}
         assert games[game_id].state is expected, action
+
+
+def test_the_minimum_number_of_players_is_published(
+    connected_session: FrontendSession,
+) -> None:
+    """A created game is published with its minimum number of players."""
+    game_id = connected_session.create_game(
+        unique_name("game"), min_players=2, max_players=4
+    )
+
+    games = {game.game_id: game for game in connected_session.list_games()}
+    assert games[game_id].min_players == 2
+    assert games[game_id].has_enough_players is False
+
+
+def test_a_minimum_above_the_maximum_is_capped_by_the_server(
+    connected_session: FrontendSession,
+) -> None:
+    """The server caps the minimum number of players at the maximum."""
+    game_id = connected_session.create_game(
+        unique_name("game"), min_players=5, max_players=3
+    )
+
+    games = {game.game_id: game for game in connected_session.list_games()}
+    assert games[game_id].min_players == 3
+
+
+def test_a_game_without_enough_players_cannot_start(
+    connected_session: FrontendSession, running_server: ServerHandle
+) -> None:
+    """The server refuses to start a game below its minimum of players."""
+    game_id = connected_session.create_game(
+        unique_name("game"), min_players=2, max_players=2
+    )
+    connected_session.join_game(game_id, ParticipationRole.PLAYER)
+
+    with pytest.raises(ServerCommunicationError) as raised:
+        connected_session.control_game(game_id, GameAction.START)
+    assert "2 player" in str(raised.value)
+
+    visitor = FrontendSession()
+    visitor.connect(running_server.host, running_server.port)
+    try:
+        visitor.join_game(game_id, ParticipationRole.PLAYER)
+        connected_session.control_game(game_id, GameAction.START)
+    finally:
+        visitor.disconnect()
+
+    games = {game.game_id: game for game in connected_session.list_games()}
+    assert games[game_id].state is GameState.IN_PROGRESS
 
 
 def test_controlling_a_game_in_a_wrong_state_is_refused(

@@ -348,20 +348,27 @@ def game_action_enabled(game: GameSummary, action: GameActionKind) -> bool:
     return not (action is GameActionKind.MANAGE and game.state is GameState.FINISHED)
 
 
-def game_control_enabled(state: GameState, action: GameAction) -> bool:
+def game_control_enabled(
+    state: GameState, action: GameAction, *, enough_players: bool = True
+) -> bool:
     """Tells whether a command of the management window of a game applies.
 
-    A pending game can only be started or stopped, a game in progress can no
-    longer be started nor resumed, a paused game can no longer be started
-    nor paused, and a finished game accepts no command.
+    A pending game can only be started or stopped, and it can only be started
+    once it gathers the minimum number of players it requires. A game in
+    progress can no longer be started nor resumed, a paused game can no
+    longer be started nor paused, and a finished game accepts no command.
 
     Args:
         state (GameState): The current state of the game.
         action (GameAction): The command of the management window.
+        enough_players (bool): Whether the game gathers the minimum number of
+            players required to start it. Defaults to `True`.
 
     Returns:
         bool: `False` when the button of the command must be disabled.
     """
+    if action is GameAction.START and not enough_players:
+        return False
     if state is GameState.FINISHED:
         return False
     if state is GameState.IN_PROGRESS:

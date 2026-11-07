@@ -292,6 +292,9 @@ class GameSummary:
         name (str): The name of the game.
         state (GameState): The current state of the game.
         players_count (int): The current number of players.
+        min_players (int): The minimum number of players required to start
+            the game, `0` when the game can start without any player. The
+            server caps this value at `max_players`.
         max_players (int | None): The maximum number of players, or `None`
             when unlimited.
         observers_count (int): The current number of spectators.
@@ -306,6 +309,7 @@ class GameSummary:
     name: str
     state: GameState = GameState.PENDING
     players_count: int = 0
+    min_players: int = 0
     max_players: int | None = None
     observers_count: int = 0
     max_observers: int | None = None
@@ -333,6 +337,7 @@ class GameSummary:
             name=_as_str(payload.get("name")),
             state=GameState.from_name(_as_str(payload.get("state"))),
             players_count=_as_int(payload.get("players_count")),
+            min_players=max(_as_int(payload.get("min_players")), 0),
             max_players=_as_optional_int(payload.get("max_players")),
             observers_count=_as_int(payload.get("observers_count")),
             max_observers=_as_optional_int(payload.get("max_observers")),
@@ -366,6 +371,16 @@ class GameSummary:
             bool: `True` when the maximum number of players is not reached.
         """
         return self.max_players is None or self.players_count < self.max_players
+
+    @property
+    def has_enough_players(self) -> bool:
+        """Whether the game has enough players to be started.
+
+        Returns:
+            bool: `True` when the number of players reaches the minimum
+            required to start the game.
+        """
+        return self.players_count >= self.min_players
 
     @property
     def has_observer_room(self) -> bool:
