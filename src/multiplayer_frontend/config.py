@@ -143,6 +143,9 @@ class FrontendConfig:
         The games joined by each account used to be stored, although the
         server ends every participation when the connection closes: those
         entries are ignored, and removed from the file on its next save.
+        Former versions also created an empty section for every name whose
+        customisations were merely read, such as the guest players listed as
+        participants of a game: those sections are removed as well.
         """
         accounts = self.__data.get("accounts")
         if not isinstance(accounts, dict):
@@ -150,6 +153,8 @@ class FrontendConfig:
         for section in accounts.values():
             if isinstance(section, dict):
                 section.pop("participations", None)
+        for name in [name for name, section in accounts.items() if not section]:
+            del accounts[name]
 
     @classmethod
     def _merged(
@@ -389,8 +394,31 @@ class FrontendConfig:
     # ------------------------------------------------------------------ #
     # Per-account customisations
     # ------------------------------------------------------------------ #
+    def _account_view(self, username: str | None) -> dict[str, Any]:
+        """Returns the customisation section of an account, for reading only.
+
+        Unlike `_account`, no section is created for an account that has none,
+        so reading the customisations of any name (a guest player for
+        instance) leaves the configuration unchanged.
+
+        Args:
+            username (str | None): The account name, or `None` for an
+                unauthenticated user.
+
+        Returns:
+            dict[str, Any]: The section of the account, or an empty dictionary
+            when the account has no customisation. It must not be modified.
+        """
+        accounts = self.__data.get("accounts")
+        if not isinstance(accounts, dict):
+            return {}
+        section = accounts.get(username or GUEST_KEY)
+        return section if isinstance(section, dict) else {}
+
     def _account(self, username: str | None) -> dict[str, Any]:
         """Returns the customisation section of an account, creating it.
+
+        This method is meant for writing: use `_account_view` to read.
 
         Args:
             username (str | None): The account name, or `None` for an
@@ -430,7 +458,7 @@ class FrontendConfig:
             str | None: The chosen language code, or `None` when the account
             never chose one.
         """
-        language = self._account(username).get("language")
+        language = self._account_view(username).get("language")
         if isinstance(language, str) and language in self.available_languages:
             return language
         return None
@@ -473,7 +501,7 @@ class FrontendConfig:
             str | None: The file name of the chosen avatar, or `None` when the
             account never chose one.
         """
-        avatar = self._account(username).get("avatar")
+        avatar = self._account_view(username).get("avatar")
         return avatar if isinstance(avatar, str) and avatar else None
 
     def set_account_avatar(self, username: str | None, avatar: str) -> None:
@@ -500,7 +528,7 @@ class FrontendConfig:
         Returns:
             tuple[str, ...]: The identifiers of the created games.
         """
-        games = self._account(username).get("created_games")
+        games = self._account_view(username).get("created_games")
         if not isinstance(games, list):
             return ()
         return tuple(item for item in games if isinstance(item, str))

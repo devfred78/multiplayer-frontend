@@ -341,7 +341,48 @@ def test_the_participations_of_former_versions_are_dropped(
 
     stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
     assert stored["alice"] == {"language": "fr", "avatar": "wq.png"}
-    assert stored["guest"] == {}
+    assert "guest" not in stored
+
+
+def test_reading_the_customisations_of_a_name_stores_nothing(
+    config_path: Path,
+) -> None:
+    """Reading the customisations of an unknown name creates no section."""
+    config = FrontendConfig(config_path)
+    config.set_account_avatar("alice", "wq.png")
+
+    assert config.account_avatar("guest-1234abcd") is None
+    assert config.account_language("guest-1234abcd") is None
+    assert config.created_games("guest-1234abcd") == ()
+    assert config.account_avatar(None) is None
+    config.set_account_language("alice", "fr", select=False)
+
+    stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
+    assert stored == {"alice": {"avatar": "wq.png", "language": "fr"}}
+
+
+def test_the_empty_sections_of_former_versions_are_dropped(
+    config_path: Path,
+) -> None:
+    """The empty account sections stored by former versions are removed."""
+    config_path.write_text(
+        json.dumps(
+            {
+                "accounts": {
+                    "alice": {"language": "fr"},
+                    "guest": {},
+                    "guest-1234abcd": {},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    config = FrontendConfig(config_path)
+    config.set_account_avatar("alice", "wq.png")
+
+    stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
+    assert stored == {"alice": {"language": "fr", "avatar": "wq.png"}}
 
 
 def test_the_illustration_of_a_group_is_stored(config: FrontendConfig) -> None:
