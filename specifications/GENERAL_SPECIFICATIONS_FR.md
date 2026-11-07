@@ -383,6 +383,8 @@ Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs
 - `Observer`: rejoindre la partie en tant qu'observateur
 - `Gérer`: afficher les options de gestion de la partie. Ce bouton n'est affiché que si l'utilisateur est le créateur de la partie, ou si l'utilisateur est un administrateur du groupe de la partie ou du serveur.
 
+> Un utilisateur peut participer à plusieurs parties simultanément, en tant que joueur comme en tant qu'observateur. Un même objet `Player` du serveur ne pouvant participer qu'à une seule partie, le frontend utilise un objet `Player` distinct pour chaque participation : il réutilise un objet `Player` de l'utilisateur qui ne participe à aucune partie (par exemple après avoir quitté une partie), et en crée un nouveau, au nom de l'utilisateur, lorsqu'il n'y en a aucun. Lorsque l'utilisateur est authentifié, chacun de ces objets est rattaché à son compte au travers de l'attribut `players_id`, ce qui permet de retrouver ses participations lors des connexions suivantes.
+
 > Les joueurs et les observateurs d'une partie sont visibles par tous lorsque le réglage du serveur le permettant est activé (voir le mode "Réglages du serveur"). Dans le cas contraire, seuls les administrateurs du serveur, les administrateurs du groupe de la partie (qui se comportent comme des administrateurs restreints aux parties de leurs groupes) et le créateur de la partie peuvent les voir ; les autres utilisateurs voient un message indiquant que cette liste ne leur est pas accessible. Le bouton `Bannir` placé à côté d'un participant n'est affiché qu'à un utilisateur autorisé à gérer la partie.
 
 > Les boutons `Jouer` et `Observer` renvoient vers un module qui gère la partie, dépendante du type de jeu.

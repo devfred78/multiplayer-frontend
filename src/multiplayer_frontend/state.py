@@ -123,12 +123,6 @@ class ApplicationState:
         # Participants of the opened games, read for a client below the ADMIN
         # level; `None` when the server does not let the frontend see them.
         self.__game_participants: dict[str, list[tuple[PlayerRecord, str]] | None] = {}
-        # The server ends the participations of the guest players when the
-        # connection closes, so the joined games are only remembered for a
-        # connection and a player. The participants published by the server
-        # take precedence when known.
-        self.__participations_owner: tuple[str | None, str | None] = (None, None)
-        self.__participations: dict[str, ParticipationRole] = {}
 
     # ------------------------------------------------------------------ #
     # Shorthands
@@ -600,6 +594,61 @@ class ApplicationState:
         self._refresh_groups()
         self._refresh_games()
         self._refresh_participants()
+        self._synchronize_participations()
+
+    def _synchronize_participations(self) -> None:
+        """Aligns the games of the session players with the known participants.
+
+        A player of the session takes part in a single game. The participants
+        published by the server reveal the games of the players attached at
+        the login, joined during a former connection, and the games a player
+        no longer takes part in, for example after a ban: the session is told
+        about both, so that each game can be left and each player is only
+        used for one game.
+        """
+        for game in self.games:
+            self._synchronize_participation(game.game_id)
+
+    def _synchronize_participation(self, game_id: str) -> None:
+        """Aligns the participation of the session in a game with the server.
+
+        Args:
+            game_id (str): The identifier of the game.
+        """
+        own = set(self.session.player_ids)
+        participants = self.participants(game_id)
+        if not own or participants is None:
+            return
+        found = self._own_participation(participants, own)
+        if found is not None:
+            self.session.remember_participation(game_id, *found)
+        elif self.session.player_of_game(game_id) is not None:
+            self.session.forget_participation(game_id)
+
+    @staticmethod
+    def _own_participation(
+        participants: list[tuple[PlayerRecord, str]], own: set[str]
+    ) -> tuple[str, ParticipationRole] | None:
+        """Finds a player of the session among the participants of a game.
+
+        Args:
+            participants (list[tuple[PlayerRecord, str]]): The participants of
+                the game, with their role.
+            own (set[str]): The identifiers of the players of the session.
+
+        Returns:
+            tuple[str, ParticipationRole] | None: The player of the session
+            and its role, or `None` when no player of the session takes part
+            in the game.
+        """
+        for player, role in participants:
+            if player.player_id not in own:
+                continue
+            try:
+                return player.player_id, ParticipationRole(role)
+            except ValueError:
+                logger.debug("Unknown participation role '%s'.", role)
+        return None
 
     def _refresh_server_state(self) -> None:
         """Reloads the status and the configuration of the server."""
@@ -847,6 +896,7 @@ class ApplicationState:
             self.__game_participants[game_id] = None
         else:
             self.__game_participants[game_id] = participants
+            self._synchronize_participation(game_id)
 
     def _refresh_participants(self) -> None:
         """Reloads the participants of the opened games."""
@@ -1071,6 +1121,10 @@ class ApplicationState:
     ) -> None:
         """Joins a game as a player or as a spectator.
 
+        A player of the multiplayer server takes part in a single game, so
+        the session joins each game through a distinct player, named after
+        the authenticated account.
+
         Args:
             game_id (str): The identifier of the game to join.
             role (ParticipationRole): The role to hold in the game.
@@ -1089,55 +1143,43 @@ class ApplicationState:
             group_password=self.__group_passwords.get(group_id or ""),
             player_name=self.username,
         )
-        self._current_participations()[game_id] = role
         self.refresh()
 
     def leave_game(self, game_id: str) -> None:
         """Leaves a game previously joined.
 
+        The game is left through the player of the session taking part in
+        it, found in the participants published by the server when the
+        session does not know it yet.
+
         Args:
             game_id (str): The identifier of the game to leave.
 
         Raises:
-            ValueError: If the identifier is empty or the session owns no
-                player.
+            ValueError: If the identifier is empty or no player of the session
+                takes part in the game.
             ServerCommunicationError: If the server refuses the request.
         """
-        self.session.leave_game(game_id)
-        self._current_participations().pop(game_id, None)
+        player_id = self.session.player_of_game(game_id)
+        if player_id is None:
+            participants = self.participants(game_id)
+            found = (
+                self._own_participation(participants, set(self.session.player_ids))
+                if participants is not None
+                else None
+            )
+            player_id = found[0] if found is not None else None
+        self.session.leave_game(game_id, player_id)
         self.refresh()
-
-    def _current_participations(self) -> dict[str, ParticipationRole]:
-        """Returns the games joined by the player of the current connection.
-
-        The server removes the guest players of a session from every game when
-        its connection closes, so the games joined through a former
-        connection, or by another player, are discarded. The players of a user
-        account stay in their games, even across a restart of the server: those
-        are recognized from the participants published by the server, see
-        `participation`.
-
-        Returns:
-            dict[str, ParticipationRole]: The role held in each game joined by
-            the current player, indexed by game identifier. The dictionary is
-            the one held by the state, so it may be modified.
-        """
-        owner = (self.session.connection_id, self.session.player_id)
-        if owner != self.__participations_owner:
-            self.__participations_owner = owner
-            self.__participations = {}
-        return self.__participations
 
     def participations(self) -> dict[str, ParticipationRole]:
         """Returns the games the current user takes part in.
 
         Returns:
-            dict[str, ParticipationRole]: The role held in each game joined
-            through the current connection, indexed by game identifier.
+            dict[str, ParticipationRole]: The role held in each game by a
+            player of the session, indexed by game identifier.
         """
-        if not self.session.connection_id or not self.session.player_id:
-            return {}
-        return dict(self._current_participations())
+        return self.session.participations()
 
     def control_game(self, game_id: str, action: GameAction) -> None:
         """Starts, pauses, resumes or stops a game.
@@ -1172,14 +1214,15 @@ class ApplicationState:
     def participation(self, game_id: str) -> ParticipationRole | None:
         """Returns the role held by the current user in a game.
 
-        When the participants of the game are known, they are authoritative:
-        the server attaches the active players of an authenticated user to
-        each of its connections, so a game joined before the frontend lost the
-        memory of its participations (another browser session, a change of
-        user, a restart of the frontend) is still recognized, and a
-        participant banned by an administrator is no longer seen as taking
-        part in the game. Otherwise, the games joined through the current
-        connection are used.
+        The user takes part in each game through a distinct player of the
+        session. When the participants of the game are known, they are
+        authoritative: the server attaches the active players of an
+        authenticated user to each of its connections, so a game joined
+        before the frontend lost the memory of its participations (another
+        browser session, a change of user, a restart of the frontend) is
+        still recognized, and a participant banned by an administrator is no
+        longer seen as taking part in the game. Otherwise, the games joined
+        through the current connection are used.
 
         Args:
             game_id (str): The identifier of the game.
@@ -1188,18 +1231,14 @@ class ApplicationState:
             ParticipationRole | None: The role, or `None` when the user does
             not take part in the game.
         """
-        player_id = self.session.player_id
+        own = set(self.session.player_ids)
+        if not own:
+            return None
         participants = self.participants(game_id)
-        if player_id and self.session.connection_id and participants is not None:
-            for player, role in participants:
-                if player.player_id == player_id:
-                    try:
-                        return ParticipationRole(role)
-                    except ValueError:
-                        break
-            else:
-                return None
-        return self.participations().get(game_id)
+        if participants is not None:
+            found = self._own_participation(participants, own)
+            return found[1] if found is not None else None
+        return self.session.participations().get(game_id)
 
     def created_game_ids(self) -> tuple[str, ...]:
         """Returns the games created by the current user.

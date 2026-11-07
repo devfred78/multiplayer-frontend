@@ -70,6 +70,13 @@ _CONNECTION_ERROR_CODE = "CONNECTION_LOST"
 # Settings whose modification makes the server disconnect every client.
 DISRUPTIVE_SETTINGS = frozenset({"name", "server_password"})
 
+# Fragments of the messages of the server refusing a player already taking
+# part in a game (error code `ALREADY_IN_GAME`), which the client library does
+# not expose: the first one when the game is the requested one, the second one
+# when it is another game.
+_ALREADY_IN_THIS_GAME = "already in this game"
+_ALREADY_IN_ANOTHER_GAME = "another game"
+
 
 class FrontendSession:
     """Holds the dialogue between the frontend and one multiplayer server.
@@ -78,6 +85,13 @@ class FrontendSession:
     connection and brings the frontend to the `BASE` access level; calling
     `login` authenticates a user and raises the access level according to the
     role of that user.
+
+    A player of the multiplayer server takes part in a single game, as a
+    player or as a spectator. The session therefore owns one player per
+    participation: joining a game uses a player of the session taking part in
+    no game, and creates a new one when there is none. The players of an
+    authenticated user are recorded by the server in the `players_id` of the
+    account, and attached again to the session at the next logins.
 
     Attributes:
         host (str): The address of the server the session talks to.
@@ -105,7 +119,16 @@ class FrontendSession:
         )
         self.__access_level: AccessLevel = AccessLevel.OPEN
         self.__user: UserAccount | None = None
-        self.__player_id: str | None = None
+        # Every player of the session, in the order it was obtained.
+        self.__players: list[str] = []
+        # The players of the authenticated account, detached at the logout.
+        self.__account_players: set[str] = set()
+        # The players known to take part in no game, reusable for a new game.
+        self.__free_players: list[str] = []
+        # The players attached at the login, whose games are not known yet.
+        self.__unverified_players: list[str] = []
+        # The player and the role of each game known to be joined.
+        self.__game_players: dict[str, tuple[str, ParticipationRole]] = {}
         self.__server_password: str | None = None
         self.__subscribed_groups: set[str] = set()
         self.host: str = DEFAULT_SERVER_HOST
@@ -192,14 +215,122 @@ class FrontendSession:
         return self.__user.role if self.__user is not None else None
 
     @property
-    def player_id(self) -> str | None:
-        """The identifier of the player used by the session.
+    def player_ids(self) -> tuple[str, ...]:
+        """The identifiers of the players of the session.
+
+        A player takes part in a single game, so the session owns one player
+        per game joined, plus the players taking part in no game yet. When a
+        user is authenticated, they include the players of the account
+        attached by the server at the login.
 
         Returns:
-            str | None: The identifier of the active default player, or
-            `None` when the session has no player yet.
+            tuple[str, ...]: The identifiers, in the order the players were
+            obtained.
         """
-        return self.__player_id
+        return tuple(self.__players)
+
+    def player_of_game(self, game_id: str) -> str | None:
+        """Returns the player of the session taking part in a game.
+
+        Args:
+            game_id (str): The identifier of the game.
+
+        Returns:
+            str | None: The identifier of the player, or `None` when the
+            session is not known to take part in the game.
+        """
+        known = self.__game_players.get(game_id)
+        return known[0] if known is not None else None
+
+    def participations(self) -> dict[str, ParticipationRole]:
+        """Returns the games the players of the session are known to take part in.
+
+        Returns:
+            dict[str, ParticipationRole]: The role held in each game, indexed
+            by game identifier.
+        """
+        return {game_id: role for game_id, (_, role) in self.__game_players.items()}
+
+    def remember_participation(
+        self, game_id: str, player_id: str, role: ParticipationRole
+    ) -> None:
+        """Records that a player of the session takes part in a game.
+
+        The interface calls this method when the participants published by
+        the server reveal the game of a player attached at the login, so that
+        the game can be left and the player is not used for another game.
+
+        Args:
+            game_id (str): The identifier of the game.
+            player_id (str): The identifier of the player of the session.
+            role (ParticipationRole): The role held by the player.
+        """
+        if not game_id or player_id not in self.__players:
+            return
+        self._mark_busy(player_id)
+        self.__game_players[game_id] = (player_id, role)
+
+    def forget_participation(self, game_id: str) -> None:
+        """Records that the session no longer takes part in a game.
+
+        The interface calls this method when the participants published by
+        the server no longer list the player of the session, for example
+        after a ban. The player takes part in no game anymore, so it may be
+        used for another game.
+
+        Args:
+            game_id (str): The identifier of the game.
+        """
+        known = self.__game_players.pop(game_id, None)
+        if known is not None:
+            self._release(known[0])
+
+    def _mark_busy(self, player_id: str) -> None:
+        """Records that a player takes part in a game.
+
+        Args:
+            player_id (str): The identifier of the player.
+        """
+        if player_id in self.__free_players:
+            self.__free_players.remove(player_id)
+        if player_id in self.__unverified_players:
+            self.__unverified_players.remove(player_id)
+
+    def _release(self, player_id: str) -> None:
+        """Records that a player of the session takes part in no game.
+
+        Args:
+            player_id (str): The identifier of the player.
+        """
+        if player_id not in self.__players:
+            return
+        if player_id in self.__unverified_players:
+            self.__unverified_players.remove(player_id)
+        if player_id not in self.__free_players:
+            self.__free_players.append(player_id)
+
+    def _forget_players(self, player_ids: set[str] | None = None) -> None:
+        """Forgets players of the session, or every one of them.
+
+        Args:
+            player_ids (set[str] | None): The players to forget. When `None`,
+                every player of the session is forgotten. Defaults to `None`.
+        """
+        if player_ids is None:
+            player_ids = set(self.__players)
+        self.__players = [pid for pid in self.__players if pid not in player_ids]
+        self.__free_players = [
+            pid for pid in self.__free_players if pid not in player_ids
+        ]
+        self.__unverified_players = [
+            pid for pid in self.__unverified_players if pid not in player_ids
+        ]
+        self.__account_players -= player_ids
+        self.__game_players = {
+            game_id: known
+            for game_id, known in self.__game_players.items()
+            if known[0] not in player_ids
+        }
 
     @property
     def server_password(self) -> str | None:
@@ -218,6 +349,7 @@ class FrontendSession:
         self,
         command: Command,
         _timeout: float = REQUEST_TIMEOUT,
+        _refusal_level: int = logging.WARNING,
         **arguments: Any,
     ) -> dict[str, Any]:
         """Sends a request to the server and returns its payload.
@@ -226,6 +358,9 @@ class FrontendSession:
             command (Command): The protocol command to send.
             _timeout (float): Maximum time to wait for the response, in
                 seconds. Defaults to ten seconds.
+            _refusal_level (int): The logging level of a refusal of the
+                server, lowered when the refusal is an expected answer.
+                Defaults to `logging.WARNING`.
             **arguments: The payload of the request. Arguments whose value is
                 `None` are dropped, except when the command documents `None`
                 as a meaningful value.
@@ -263,7 +398,9 @@ class FrontendSession:
             logger.warning("The request '%s' was refused: %s", command.value, exc)
             raise ServerCommunicationError(str(exc), _USER_ERROR_CODE) from exc
         except MultiplayerError as exc:
-            logger.warning("The request '%s' was refused: %s", command.value, exc)
+            logger.log(
+                _refusal_level, "The request '%s' was refused: %s", command.value, exc
+            )
             raise ServerCommunicationError(str(exc)) from exc
         except (ConnectionError, OSError) as exc:
             logger.exception("The request '%s' could not be sent.", command.value)
@@ -391,7 +528,7 @@ class FrontendSession:
         self.server_name = name
         self.__access_level = AccessLevel.OPEN
         self.__user = None
-        self.__player_id = None
+        self._forget_players()
         self.__server_password = None
         self.__subscribed_groups.clear()
         self._register_notifications(client)
@@ -435,7 +572,7 @@ class FrontendSession:
         self.__connection_id = None
         self.__access_level = AccessLevel.OPEN
         self.__user = None
-        self.__player_id = None
+        self._forget_players()
         self.__server_password = None
         self.__subscribed_groups.clear()
         if client is None:
@@ -540,13 +677,17 @@ class FrontendSession:
                 managed_groups=tuple(user.groups_id),
             )
             self.__user = account
-            # The account owns no player of its own: the server attaches the
-            # active players of the user to the session instead. The first one
-            # plays for the user, so that the games joined during a former
-            # connection are still recognized. When the user has no active
-            # player, one named after the account is created on the first
-            # participation, and the server records it for the next logins.
-            self.__player_id = user.players_id[0] if user.players_id else None
+            # The server attaches the active players of the account to the
+            # session, next to the players created before the login. Each one
+            # may take part in a game joined during a former connection, which
+            # is only known once the participants of that game are read, so
+            # they are only used for a new game after the others.
+            for player_id in user.players_id:
+                if player_id in self.__players:
+                    continue
+                self.__players.append(player_id)
+                self.__unverified_players.append(player_id)
+            self.__account_players.update(user.players_id)
             self.__access_level = role.access_level
             return account
 
@@ -560,8 +701,11 @@ class FrontendSession:
                 the server refuses the request.
         """
         self._request(Command.USER_LOGOUT)
+        # The server detaches the players of the account from the session,
+        # leaving them in their games, and keeps the players created before
+        # the login.
+        self._forget_players(set(self.__account_players))
         self.__user = None
-        self.__player_id = None
         self.__access_level = AccessLevel.BASE
 
     def create_account(
@@ -776,18 +920,19 @@ class FrontendSession:
         ]
 
     def create_player(self, name: str) -> str:
-        """Creates the player used by the session.
+        """Creates a player in the session.
 
-        A player is required to join or watch a game. When a user is
-        authenticated, the server records the created player in the active
-        players of the account, so that it is attached again to the session at
-        the next logins.
+        A player is required to join or watch a game, and takes part in a
+        single game. When a user is authenticated, the server records the
+        created player in the active players of the account, so that it is
+        attached again to the session at the next logins.
 
         Args:
             name (str): The name of the player to create.
 
         Returns:
-            str: The identifier of the created player.
+            str: The identifier of the created player, or `""` when the server
+            did not return one.
 
         Raises:
             ValueError: If the name is empty.
@@ -795,29 +940,16 @@ class FrontendSession:
         """
         if not name:
             raise ValueError("A player name is required to create a player.")
-        payload = self._request(Command.PLAYER_CREATE, name=name, is_default=True)
+        payload = self._request(Command.PLAYER_CREATE, name=name)
         player_id = payload.get("player_id")
-        if isinstance(player_id, str):
-            self.__player_id = player_id
-        return self.__player_id or ""
-
-    def ensure_player(self, name: str) -> str:
-        """Returns the session player, creating it when needed.
-
-        Args:
-            name (str): The name to give to the player when one must be
-                created.
-
-        Returns:
-            str: The identifier of the player of the session.
-
-        Raises:
-            ServerCommunicationError: If the player must be created and the
-                server refuses the creation.
-        """
-        if self.__player_id:
-            return self.__player_id
-        return self.create_player(name)
+        if not isinstance(player_id, str) or not player_id:
+            return ""
+        if player_id not in self.__players:
+            self.__players.append(player_id)
+        if self.__user is not None:
+            self.__account_players.add(player_id)
+        self._release(player_id)
+        return player_id
 
     # ------------------------------------------------------------------ #
     # Groups
@@ -1122,11 +1254,14 @@ class FrontendSession:
         password: str | None = None,
         group_password: str | None = None,
         player_name: str | None = None,
-    ) -> None:
+    ) -> str:
         """Joins a game as a player or as a spectator.
 
-        When the session has no player yet, one is created before the game is
-        joined. It is named after the authenticated account, if any.
+        A player takes part in a single game, so the game is joined through a
+        player of the session taking part in no game. The players attached at
+        the login whose games are unknown are tried after the players known
+        to be free; a new player, named after the authenticated account if
+        any, is created when none of them is available.
 
         Args:
             game_id (str): The identifier of the game to join.
@@ -1140,18 +1275,83 @@ class FrontendSession:
                 account is used, or a generated guest name when no user is
                 authenticated. Defaults to `None`.
 
+        Returns:
+            str: The identifier of the player taking part in the game.
+
         Raises:
             ValueError: If the identifier is empty.
             ServerCommunicationError: If the server refuses the request, for
-                example when the game is full or already started.
+                example when the game is full or already started, or when a
+                player of the session already takes part in the game.
         """
         if not game_id:
             raise ValueError("A game identifier is required to join a game.")
-        player_id = self.ensure_player(
+        known = self.player_of_game(game_id)
+        if known is not None:
+            raise ServerCommunicationError(
+                f"The player '{known}' of the session already takes part in the "
+                f"game '{game_id}'."
+            )
+        # The players known to be free come first. A reused player may still
+        # turn out to take part in a game the frontend did not know about.
+        for player_id in self.__free_players + self.__unverified_players:
+            try:
+                self._send_join(
+                    game_id, player_id, role, password, group_password, quiet=True
+                )
+            except ServerCommunicationError as exc:
+                message = str(exc).lower()
+                if _ALREADY_IN_ANOTHER_GAME in message:
+                    # The player takes part in a game joined during a former
+                    # connection: another player is needed.
+                    self._mark_busy(player_id)
+                    continue
+                if _ALREADY_IN_THIS_GAME in message:
+                    # The player joined the game during a former connection:
+                    # the game is now known, so that it can be left.
+                    self.remember_participation(game_id, player_id, role)
+                logger.warning("The request 'GAME_JOIN' was refused: %s", exc)
+                raise
+            self.remember_participation(game_id, player_id, role)
+            return player_id
+
+        player_id = self.create_player(
             player_name or self.username or f"guest-{self.__id[:8]}"
         )
+        self._send_join(game_id, player_id, role, password, group_password)
+        if player_id:
+            self.remember_participation(game_id, player_id, role)
+        return player_id
+
+    def _send_join(
+        self,
+        game_id: str,
+        player_id: str,
+        role: ParticipationRole,
+        password: str | None,
+        group_password: str | None,
+        *,
+        quiet: bool = False,
+    ) -> None:
+        """Sends the request joining a game through a given player.
+
+        Args:
+            game_id (str): The identifier of the game to join.
+            player_id (str): The identifier of the player joining the game.
+                When empty, the server uses the default player of the session.
+            role (ParticipationRole): The role to hold in the game.
+            password (str | None): The password of the game.
+            group_password (str | None): The password of the group owning the
+                game.
+            quiet (bool): Whether a refusal is an expected answer, logged
+                without warning. Defaults to `False`.
+
+        Raises:
+            ServerCommunicationError: If the server refuses the request.
+        """
         self._request(
             Command.GAME_JOIN,
+            _refusal_level=logging.DEBUG if quiet else logging.WARNING,
             **self._clean(
                 {
                     "game_id": game_id,
@@ -1163,26 +1363,36 @@ class FrontendSession:
             ),
         )
 
-    def leave_game(self, game_id: str) -> None:
+    def leave_game(self, game_id: str, player_id: str | None = None) -> None:
         """Leaves a game previously joined.
+
+        The player leaving the game takes part in no game afterwards, so it
+        is reused for the next game joined.
 
         Args:
             game_id (str): The identifier of the game to leave.
+            player_id (str | None): The player of the session taking part in
+                the game. When `None`, the player recorded for the game is
+                used. Defaults to `None`.
 
         Raises:
-            ValueError: If the identifier is empty or if the session owns no
-                player.
+            ValueError: If the identifier is empty or if no player of the
+                session is known to take part in the game.
             ServerCommunicationError: If the server refuses the request.
         """
         if not game_id:
             raise ValueError("A game identifier is required to leave a game.")
-        if not self.__player_id:
+        player_id = player_id or self.player_of_game(game_id)
+        if not player_id:
             raise ValueError(
-                f"The session owns no player, so the game '{game_id}' cannot be left."
+                f"No player of the session is known to take part in the game "
+                f"'{game_id}', so it cannot be left."
             )
-        self._request(
-            Command.GAME_LEAVE, game_id=game_id, player_id=self.__player_id
-        )
+        self._request(Command.GAME_LEAVE, game_id=game_id, player_id=player_id)
+        known = self.__game_players.get(game_id)
+        if known is not None and known[0] == player_id:
+            del self.__game_players[game_id]
+        self._release(player_id)
 
     def control_game(self, game_id: str, action: GameAction) -> None:
         """Starts, pauses, resumes or stops a game.
@@ -1203,7 +1413,7 @@ class FrontendSession:
             **self._clean(
                 {
                     "game_id": game_id,
-                    "player_id": self.__player_id,
+                    "player_id": self.player_of_game(game_id),
                     "action": action.value,
                 }
             ),

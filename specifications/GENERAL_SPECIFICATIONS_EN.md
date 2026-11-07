@@ -383,6 +383,8 @@ Clicking a game opens an area below where the game's players and spectators are 
 - `Spectate`: join the game as a spectator
 - `Manage`: display the game's management options. This button is displayed only if the user created the game or is an administrator of the game's group or of the server.
 
+> A user may take part in several games simultaneously, as a player as well as a spectator. Since a given `Player` object of the server can only take part in a single game, the frontend uses a distinct `Player` object for each participation: it reuses a `Player` object of the user taking part in no game (for example after leaving a game), and creates a new one, named after the user, when there is none. When the user is authenticated, each of those objects is attached to their account through the `players_id` attribute, which lets the participations be found again at the next connections.
+
 > The players and spectators of a game are visible to everyone when the server setting allowing it is enabled (see "Server settings" mode). Otherwise, only the server administrators, the administrators of the group of the game (who behave like administrators restricted to the games of their groups) and the creator of the game can see them; the other users see a message explaining that the list is not available to them. The `Ban` button next to a participant is only displayed to a user allowed to manage the game.
 
 > The `Play` and `Spectate` buttons redirect to a module that manages the game, depending on the game type.

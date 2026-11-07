@@ -920,12 +920,72 @@ def test_a_participant_can_be_banned_from_a_game(
     """Banning a participant updates the counters of the game."""
     game_id = admin_state.create_game(unique_name("game"))
     admin_state.join_game(game_id, ParticipationRole.OBSERVER)
+    player_id = admin_state.session.player_of_game(game_id)
+    assert player_id is not None
 
-    admin_state.kick(game_id, admin_state.session.player_id or "", "cheating")
+    admin_state.kick(game_id, player_id, "cheating")
 
     game = admin_state.game(game_id)
     assert game is not None
     assert game.observers_count == 0
+    # The banned player takes part in no game anymore: it joins the next one.
+    assert admin_state.participation(game_id) is None
+    assert admin_state.session.player_of_game(game_id) is None
+    other = admin_state.create_game(unique_name("game"))
+    admin_state.join_game(other, ParticipationRole.OBSERVER)
+    assert admin_state.session.player_of_game(other) == player_id
+
+
+def test_a_user_plays_and_watches_several_games_at_once(
+    admin_state: ApplicationState,
+) -> None:
+    """Every game joined by the user is recognized and can be left."""
+    playing = admin_state.create_game(unique_name("game"), max_players=2)
+    watching = admin_state.create_game(unique_name("game"))
+
+    admin_state.join_game(playing, ParticipationRole.PLAYER)
+    admin_state.join_game(watching, ParticipationRole.OBSERVER)
+
+    assert admin_state.participation(playing) is ParticipationRole.PLAYER
+    assert admin_state.participation(watching) is ParticipationRole.OBSERVER
+    assert admin_state.participations() == {
+        playing: ParticipationRole.PLAYER,
+        watching: ParticipationRole.OBSERVER,
+    }
+    for game_id in (playing, watching):
+        participants = admin_state.participants(game_id)
+        assert participants is not None
+        assert [player.name for player, _ in participants] == [ADMIN_USERNAME]
+
+    admin_state.leave_game(playing)
+
+    assert admin_state.participation(playing) is None
+    assert admin_state.participation(watching) is ParticipationRole.OBSERVER
+
+
+def test_several_games_of_a_user_are_kept_across_connections(
+    connected_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The games joined through distinct players are all found back."""
+    username = unique_name("player")
+    connected_state.create_account(username, "secret")
+    connected_state.login(username, "secret")
+    first = connected_state.create_game(unique_name("game"), max_players=2)
+    second = connected_state.create_game(unique_name("game"))
+    connected_state.join_game(first, ParticipationRole.PLAYER)
+    connected_state.join_game(second, ParticipationRole.OBSERVER)
+
+    connected_state.disconnect()
+    connected_state.connect(running_server.host, running_server.port)
+    connected_state.login(username, "secret")
+    connected_state.open_games.update({first, second})
+    connected_state.refresh()
+
+    assert connected_state.participation(first) is ParticipationRole.PLAYER
+    assert connected_state.participation(second) is ParticipationRole.OBSERVER
+    connected_state.leave_game(second)
+    assert connected_state.participation(second) is None
+    assert connected_state.participation(first) is ParticipationRole.PLAYER
 
 
 def test_an_unknown_game_or_group_is_reported_as_missing(

@@ -199,12 +199,13 @@ def test_a_user_gets_a_player_named_after_the_account(
     connected_session.create_account(username, "secret")
     connected_session.login(username, "secret")
 
-    assert connected_session.player_id is None
+    assert connected_session.player_ids == ()
 
     game_id = connected_session.create_game(unique_name("game"))
-    connected_session.join_game(game_id, ParticipationRole.PLAYER)
+    player_id = connected_session.join_game(game_id, ParticipationRole.PLAYER)
 
-    assert connected_session.player_id
+    assert connected_session.player_ids == (player_id,)
+    assert connected_session.player_of_game(game_id) == player_id
     participants = connected_session.list_game_participants(game_id)
     assert [player.name for player, _ in participants] == [username]
 
@@ -217,14 +218,113 @@ def test_a_user_finds_its_player_back_at_the_next_login(
     connected_session.create_account(username, "secret")
     connected_session.login(username, "secret")
     game_id = connected_session.create_game(unique_name("game"))
-    connected_session.join_game(game_id, ParticipationRole.OBSERVER)
-    player_id = connected_session.player_id
+    player_id = connected_session.join_game(game_id, ParticipationRole.OBSERVER)
 
     connected_session.logout()
-    assert connected_session.player_id is None
+    assert connected_session.player_ids == ()
+    assert connected_session.participations() == {}
     connected_session.login(username, "secret")
 
-    assert connected_session.player_id == player_id
+    assert connected_session.player_ids == (player_id,)
+
+
+def test_a_user_takes_part_in_several_games_through_distinct_players(
+    connected_session: FrontendSession,
+) -> None:
+    """Each game is joined through its own player, attached to the account."""
+    username = unique_name("player")
+    connected_session.create_account(username, "secret")
+    connected_session.login(username, "secret")
+    first = connected_session.create_game(unique_name("game"), max_players=2)
+    second = connected_session.create_game(unique_name("game"))
+
+    playing = connected_session.join_game(first, ParticipationRole.PLAYER)
+    watching = connected_session.join_game(second, ParticipationRole.OBSERVER)
+
+    assert playing != watching
+    assert connected_session.participations() == {
+        first: ParticipationRole.PLAYER,
+        second: ParticipationRole.OBSERVER,
+    }
+    for game_id, player_id, role in (
+        (first, playing, ParticipationRole.PLAYER),
+        (second, watching, ParticipationRole.OBSERVER),
+    ):
+        participants = connected_session.list_game_participants(game_id)
+        assert [(p.player_id, p.name, r) for p, r in participants] == [
+            (player_id, username, role.value)
+        ]
+
+    connected_session.logout()
+    connected_session.login(username, "secret")
+
+    assert set(connected_session.player_ids) == {playing, watching}
+
+
+def test_a_player_leaving_a_game_is_reused_for_the_next_one(
+    connected_session: FrontendSession,
+) -> None:
+    """A player taking part in no game anymore joins the next game."""
+    first = connected_session.create_game(unique_name("game"))
+    second = connected_session.create_game(unique_name("game"))
+    player_id = connected_session.join_game(first, ParticipationRole.OBSERVER)
+
+    connected_session.leave_game(first)
+
+    assert connected_session.player_of_game(first) is None
+    assert connected_session.join_game(second, ParticipationRole.OBSERVER) == player_id
+    assert connected_session.player_ids == (player_id,)
+
+
+def test_the_players_of_a_former_connection_are_reused_when_free(
+    connected_session: FrontendSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A player attached at the login is tried before a new one is created.
+
+    The player still taking part in a game is refused by the server, without
+    any warning, and the one which left its game is reused.
+    """
+    username = unique_name("player")
+    connected_session.create_account(username, "secret")
+    connected_session.login(username, "secret")
+    kept = connected_session.create_game(unique_name("game"))
+    left = connected_session.create_game(unique_name("game"))
+    third = connected_session.create_game(unique_name("game"))
+    busy = connected_session.join_game(kept, ParticipationRole.OBSERVER)
+    free = connected_session.join_game(left, ParticipationRole.OBSERVER)
+    connected_session.leave_game(left)
+    connected_session.logout()
+    connected_session.login(username, "secret")
+    assert connected_session.participations() == {}
+
+    with caplog.at_level(logging.WARNING, logger=session_module.__name__):
+        assert connected_session.join_game(third, ParticipationRole.OBSERVER) == free
+
+    assert caplog.text == ""
+    assert set(connected_session.player_ids) == {busy, free}
+    assert connected_session.participations() == {third: ParticipationRole.OBSERVER}
+
+
+def test_a_game_already_joined_through_a_former_connection_is_recognized(
+    connected_session: FrontendSession,
+) -> None:
+    """Joining again a game joined before the login reports the participation."""
+    username = unique_name("player")
+    connected_session.create_account(username, "secret")
+    connected_session.login(username, "secret")
+    game_id = connected_session.create_game(unique_name("game"))
+    player_id = connected_session.join_game(game_id, ParticipationRole.OBSERVER)
+    connected_session.logout()
+    connected_session.login(username, "secret")
+
+    with pytest.raises(ServerCommunicationError):
+        connected_session.join_game(game_id, ParticipationRole.OBSERVER)
+
+    assert connected_session.player_of_game(game_id) == player_id
+    assert connected_session.player_ids == (player_id,)
+    connected_session.leave_game(game_id)
+    assert connected_session.player_of_game(game_id) is None
 
 
 def test_a_wrong_password_is_refused(connected_session: FrontendSession) -> None:
@@ -465,8 +565,9 @@ def test_a_session_player_can_be_created(
     player_id = connected_session.create_player("guest")
 
     assert player_id
-    assert connected_session.player_id == player_id
-    assert connected_session.ensure_player("guest") == player_id
+    assert connected_session.player_ids == (player_id,)
+    game_id = connected_session.create_game(unique_name("game"))
+    assert connected_session.join_game(game_id, ParticipationRole.OBSERVER) == player_id
 
 
 def test_creating_a_player_without_a_name_raises(
@@ -794,12 +895,12 @@ def test_the_participants_of_a_game_are_listed_to_its_creator(
 ) -> None:
     """Only the creator of a game reads its participants by default."""
     game_id = connected_session.create_game(unique_name("game"))
-    connected_session.join_game(game_id, ParticipationRole.OBSERVER)
+    player_id = connected_session.join_game(game_id, ParticipationRole.OBSERVER)
 
     participants = connected_session.list_game_participants(game_id)
 
     assert [(player.player_id, role) for player, role in participants] == [
-        (connected_session.player_id, ParticipationRole.OBSERVER.value)
+        (player_id, ParticipationRole.OBSERVER.value)
     ]
     visitor = FrontendSession()
     visitor.connect(running_server.host, running_server.port)
@@ -828,7 +929,34 @@ def test_leaving_a_game_needs_a_player(session: FrontendSession) -> None:
         session.leave_game("")
     with pytest.raises(ValueError) as raised:
         session.leave_game("game-1")
-    assert "no player" in str(raised.value)
+    assert "No player" in str(raised.value)
+
+
+def test_a_game_already_joined_cannot_be_joined_again(
+    connected_session: FrontendSession,
+) -> None:
+    """The session does not join twice the same game with two players."""
+    game_id = connected_session.create_game(unique_name("game"))
+    connected_session.join_game(game_id, ParticipationRole.OBSERVER)
+
+    with pytest.raises(ServerCommunicationError):
+        connected_session.join_game(game_id, ParticipationRole.OBSERVER)
+
+    assert len(connected_session.player_ids) == 1
+
+
+def test_a_banned_participation_releases_its_player(
+    admin_session: FrontendSession,
+) -> None:
+    """A participation forgotten after a ban frees its player for a new game."""
+    first = admin_session.create_game(unique_name("game"))
+    second = admin_session.create_game(unique_name("game"))
+    player_id = admin_session.join_game(first, ParticipationRole.OBSERVER)
+    admin_session.kick(first, player_id)
+
+    admin_session.forget_participation(first)
+
+    assert admin_session.join_game(second, ParticipationRole.OBSERVER) == player_id
 
 
 def test_a_game_runs_through_its_states(
@@ -917,8 +1045,7 @@ def test_a_participant_can_be_banned_from_a_game(
 ) -> None:
     """An administrator removes a spectator from a game."""
     game_id = admin_session.create_game(unique_name("game"))
-    admin_session.join_game(game_id, ParticipationRole.OBSERVER)
-    player_id = admin_session.player_id or ""
+    player_id = admin_session.join_game(game_id, ParticipationRole.OBSERVER)
 
     admin_session.kick(game_id, player_id, reason="Inappropriate behaviour")
 
@@ -931,10 +1058,10 @@ def test_banning_a_participant_is_refused_below_the_group_level(
 ) -> None:
     """A basic connection may not remove a participant from a game."""
     game_id = connected_session.create_game(unique_name("game"))
-    connected_session.join_game(game_id, ParticipationRole.PLAYER)
+    player_id = connected_session.join_game(game_id, ParticipationRole.PLAYER)
 
     with pytest.raises(ServerCommunicationError):
-        connected_session.kick(game_id, connected_session.player_id or "")
+        connected_session.kick(game_id, player_id)
     with pytest.raises(ValueError):
         connected_session.kick("", "player-1")
     with pytest.raises(ValueError):
@@ -1402,7 +1529,7 @@ def test_a_player_creation_without_identifier_returns_nothing(
     scripted.answers["PLAYER_CREATE"] = {"player_id": None}
 
     assert scripted_session.create_player("guest") == ""
-    assert scripted_session.player_id is None
+    assert scripted_session.player_ids == ()
 
 
 def test_a_guest_name_is_generated_to_join_a_game(
