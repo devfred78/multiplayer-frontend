@@ -12,7 +12,12 @@ from typing import Any
 
 import pytest
 from conftest import ADMIN_PASSWORD, ADMIN_USERNAME, ServerHandle, unique_name
-from multiplayer.exceptions import MultiplayerError, PasswordError, PlayerNotFoundError
+from multiplayer.exceptions import (
+    MultiplayerError,
+    PasswordError,
+    PlayerNotFoundError,
+    UserNotFoundError,
+)
 
 from multiplayer_frontend import session as session_module
 from multiplayer_frontend.constants import (
@@ -184,7 +189,42 @@ def test_the_administrator_reaches_the_administration_level(
     assert account.role is UserRole.SERVER_ADMIN
     assert connected_session.access_level is AccessLevel.ADMIN
     assert connected_session.username == ADMIN_USERNAME
+
+
+def test_a_user_gets_a_player_named_after_the_account(
+    connected_session: FrontendSession,
+) -> None:
+    """A user owning no active player gets one when joining a game."""
+    username = unique_name("player")
+    connected_session.create_account(username, "secret")
+    connected_session.login(username, "secret")
+
+    assert connected_session.player_id is None
+
+    game_id = connected_session.create_game(unique_name("game"))
+    connected_session.join_game(game_id, ParticipationRole.PLAYER)
+
     assert connected_session.player_id
+    participants = connected_session.list_game_participants(game_id)
+    assert [player.name for player, _ in participants] == [username]
+
+
+def test_a_user_finds_its_player_back_at_the_next_login(
+    connected_session: FrontendSession,
+) -> None:
+    """The active player of a user is attached again at the next login."""
+    username = unique_name("player")
+    connected_session.create_account(username, "secret")
+    connected_session.login(username, "secret")
+    game_id = connected_session.create_game(unique_name("game"))
+    connected_session.join_game(game_id, ParticipationRole.OBSERVER)
+    player_id = connected_session.player_id
+
+    connected_session.logout()
+    assert connected_session.player_id is None
+    connected_session.login(username, "secret")
+
+    assert connected_session.player_id == player_id
 
 
 def test_a_wrong_password_is_refused(connected_session: FrontendSession) -> None:
@@ -409,6 +449,10 @@ def test_the_players_are_listed_to_an_administrator(
     admin_session: FrontendSession,
 ) -> None:
     """The players known by the server are listed to an administrator."""
+    admin_session.join_game(
+        admin_session.create_game(unique_name("game")), ParticipationRole.OBSERVER
+    )
+
     players = admin_session.list_all_players()
 
     assert any(player.name == ADMIN_USERNAME for player in players)
@@ -1161,6 +1205,7 @@ def test_a_lost_connection_is_reported_with_its_code(
     [
         (PasswordError("Wrong password."), "INVALID_CREDENTIALS"),
         (PlayerNotFoundError("player-1"), "PLAYER_NOT_FOUND"),
+        (UserNotFoundError("someone"), "USER_NOT_FOUND"),
         (MultiplayerError("Refused."), None),
     ],
 )
@@ -1191,7 +1236,7 @@ def test_the_errors_of_the_library_keep_their_meaning(
     ("error", "code"),
     [
         (PasswordError("Wrong password."), "INVALID_CREDENTIALS"),
-        (PlayerNotFoundError("someone"), "USER_NOT_FOUND"),
+        (UserNotFoundError("someone"), "USER_NOT_FOUND"),
         (MultiplayerError("Refused."), None),
         (OSError("Network unreachable."), None),
     ],

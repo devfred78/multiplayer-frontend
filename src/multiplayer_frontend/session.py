@@ -23,6 +23,7 @@ from multiplayer.exceptions import (
     MultiplayerError,
     PasswordError,
     PlayerNotFoundError,
+    UserNotFoundError,
 )
 
 from .constants import (
@@ -61,6 +62,7 @@ NOTIFICATION_QUEUE_SIZE = 500
 # Error codes associated with the typed exceptions of the multiplayer library.
 _PASSWORD_ERROR_CODE = "INVALID_CREDENTIALS"
 _PLAYER_ERROR_CODE = "PLAYER_NOT_FOUND"
+_USER_ERROR_CODE = "USER_NOT_FOUND"
 
 # Error code used when the server could not be reached or did not answer.
 _CONNECTION_ERROR_CODE = "CONNECTION_LOST"
@@ -256,6 +258,9 @@ class FrontendSession:
         except PlayerNotFoundError as exc:
             logger.warning("The request '%s' was refused: %s", command.value, exc)
             raise ServerCommunicationError(str(exc), _PLAYER_ERROR_CODE) from exc
+        except UserNotFoundError as exc:
+            logger.warning("The request '%s' was refused: %s", command.value, exc)
+            raise ServerCommunicationError(str(exc), _USER_ERROR_CODE) from exc
         except MultiplayerError as exc:
             logger.warning("The request '%s' was refused: %s", command.value, exc)
             raise ServerCommunicationError(str(exc)) from exc
@@ -512,9 +517,9 @@ class FrontendSession:
         except PasswordError as exc:
             logger.warning("The authentication of '%s' failed: %s", username, exc)
             raise ServerCommunicationError(str(exc), _PASSWORD_ERROR_CODE) from exc
-        except PlayerNotFoundError as exc:
+        except UserNotFoundError as exc:
             logger.warning("The authentication of '%s' failed: %s", username, exc)
-            raise ServerCommunicationError(str(exc), "USER_NOT_FOUND") from exc
+            raise ServerCommunicationError(str(exc), _USER_ERROR_CODE) from exc
         except MultiplayerError as exc:
             logger.warning("The authentication of '%s' failed: %s", username, exc)
             raise ServerCommunicationError(str(exc)) from exc
@@ -532,7 +537,13 @@ class FrontendSession:
                 managed_groups=tuple(user.groups_id),
             )
             self.__user = account
-            self.__player_id = user.player.ID
+            # The account owns no player of its own: the server attaches the
+            # active players of the user to the session instead. The first one
+            # plays for the user, so that the games joined during a former
+            # connection are still recognized. When the user has no active
+            # player, one named after the account is created on the first
+            # participation, and the server records it for the next logins.
+            self.__player_id = user.players_id[0] if user.players_id else None
             self.__access_level = role.access_level
             return account
 
@@ -557,7 +568,6 @@ class FrontendSession:
         *,
         email: str | None = None,
         role: UserRole | None = None,
-        attributes: dict[str, Any] | None = None,
     ) -> str:
         """Creates a user account on the multiplayer server.
 
@@ -572,8 +582,6 @@ class FrontendSession:
                 `None`.
             role (UserRole | None): The role of the account. When `None`, the
                 server applies the `PLAYER` role. Defaults to `None`.
-            attributes (dict[str, Any] | None): The custom attributes of the
-                account. Defaults to `None`.
 
         Returns:
             str: The name of the created account.
@@ -596,7 +604,6 @@ class FrontendSession:
                     "password": password,
                     "email": email,
                     "role": role.value if role is not None else None,
-                    "attributes": attributes,
                 }
             ),
         )
@@ -766,10 +773,12 @@ class FrontendSession:
         ]
 
     def create_player(self, name: str) -> str:
-        """Creates the session player used by an unauthenticated frontend.
+        """Creates the player used by the session.
 
-        A player is required to join or watch a game. An authenticated user
-        already owns one, so this request is only useful at the `BASE` level.
+        A player is required to join or watch a game. When a user is
+        authenticated, the server records the created player in the active
+        players of the account, so that it is attached again to the session at
+        the next logins.
 
         Args:
             name (str): The name of the player to create.
@@ -1096,8 +1105,8 @@ class FrontendSession:
     ) -> None:
         """Joins a game as a player or as a spectator.
 
-        An unauthenticated frontend owns no player, so one is created before
-        the game is joined.
+        When the session has no player yet, one is created before the game is
+        joined. It is named after the authenticated account, if any.
 
         Args:
             game_id (str): The identifier of the game to join.
@@ -1107,8 +1116,9 @@ class FrontendSession:
             group_password (str | None): The password of the group owning the
                 game. Defaults to `None`.
             player_name (str | None): The name to give to the player when one
-                must be created. When `None`, a generated guest name is used.
-                Defaults to `None`.
+                must be created. When `None`, the name of the authenticated
+                account is used, or a generated guest name when no user is
+                authenticated. Defaults to `None`.
 
         Raises:
             ValueError: If the identifier is empty.
@@ -1118,7 +1128,7 @@ class FrontendSession:
         if not game_id:
             raise ValueError("A game identifier is required to join a game.")
         player_id = self.ensure_player(
-            player_name or f"guest-{self.__id[:8]}"
+            player_name or self.username or f"guest-{self.__id[:8]}"
         )
         self._request(
             Command.GAME_JOIN,

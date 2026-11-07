@@ -1107,8 +1107,8 @@ class ApplicationState:
 
         The server removes the guest players of a session from every game when
         its connection closes, so the games joined through a former
-        connection, or by another player, are discarded. The player of a user
-        account stays in its games, even across a restart of the server: those
+        connection, or by another player, are discarded. The players of a user
+        account stay in their games, even across a restart of the server: those
         are recognized from the participants published by the server, see
         `participation`.
 
@@ -1168,8 +1168,8 @@ class ApplicationState:
         """Returns the role held by the current user in a game.
 
         When the participants of the game are known, they are authoritative:
-        the player of an authenticated user keeps its identifier from one
-        connection to the next, so a game joined before the frontend lost the
+        the server attaches the active players of an authenticated user to
+        each of its connections, so a game joined before the frontend lost the
         memory of its participations (another browser session, a change of
         user, a restart of the frontend) is still recognized, and a
         participant banned by an administrator is no longer seen as taking
