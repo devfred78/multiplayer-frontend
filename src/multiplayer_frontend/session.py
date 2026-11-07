@@ -107,6 +107,7 @@ class FrontendSession:
         self.__user: UserAccount | None = None
         self.__player_id: str | None = None
         self.__server_password: str | None = None
+        self.__subscribed_groups: set[str] = set()
         self.host: str = DEFAULT_SERVER_HOST
         self.port: int = DEFAULT_SERVER_PORT
         self.use_tls: bool = False
@@ -392,6 +393,7 @@ class FrontendSession:
         self.__user = None
         self.__player_id = None
         self.__server_password = None
+        self.__subscribed_groups.clear()
         self._register_notifications(client)
 
         try:
@@ -435,6 +437,7 @@ class FrontendSession:
         self.__user = None
         self.__player_id = None
         self.__server_password = None
+        self.__subscribed_groups.clear()
         if client is None:
             return
         try:
@@ -888,6 +891,7 @@ class FrontendSession:
         if not group_id:
             raise ValueError("A group identifier is required to delete a group.")
         self._request(Command.GROUP_DELETE, group_id=group_id)
+        self.__subscribed_groups.discard(group_id)
 
     def set_group_password(self, group_id: str, password: str | None) -> bool:
         """Sets, changes or removes the password protecting a group.
@@ -928,6 +932,11 @@ class FrontendSession:
         """
         if not group_id:
             raise ValueError("A group identifier is required to follow a group.")
+        # The subscriptions of the current connection are remembered, so that
+        # opening a group again does not send a request the server refuses.
+        if group_id in self.__subscribed_groups:
+            logger.debug("The session already follows the group '%s'.", group_id)
+            return
         try:
             self._request(
                 Command.GROUP_SUBSCRIBE,
@@ -936,8 +945,10 @@ class FrontendSession:
         except ServerCommunicationError as exc:
             if "already subscribed" in str(exc).lower():
                 logger.debug("The session already follows the group '%s'.", group_id)
+                self.__subscribed_groups.add(group_id)
                 return
             raise
+        self.__subscribed_groups.add(group_id)
 
     def unsubscribe_group(self, group_id: str) -> None:
         """Unsubscribes the session from the notifications of a group.
@@ -959,8 +970,10 @@ class FrontendSession:
         except ServerCommunicationError as exc:
             if "not subscribed" in str(exc).lower():
                 logger.debug("The session does not follow the group '%s'.", group_id)
+                self.__subscribed_groups.discard(group_id)
                 return
             raise
+        self.__subscribed_groups.discard(group_id)
 
     # ------------------------------------------------------------------ #
     # Games

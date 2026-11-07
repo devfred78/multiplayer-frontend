@@ -577,6 +577,20 @@ def test_a_group_can_be_followed_and_unfollowed(
     admin_session.unsubscribe_group(group_id)
 
 
+def test_following_a_group_twice_logs_no_refusal(
+    admin_session: FrontendSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Opening a group again does not send a subscription the server refuses."""
+    group_id = admin_session.create_group(unique_name("group"))
+    admin_session.subscribe_group(group_id)
+
+    with caplog.at_level(logging.WARNING, logger="multiplayer_frontend.session"):
+        admin_session.subscribe_group(group_id)
+
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
 def test_following_an_unknown_group_raises(
     admin_session: FrontendSession,
 ) -> None:
