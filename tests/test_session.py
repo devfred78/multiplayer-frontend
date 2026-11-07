@@ -276,6 +276,24 @@ def test_a_player_leaving_a_game_is_reused_for_the_next_one(
     assert connected_session.player_ids == (player_id,)
 
 
+def test_a_reused_player_joins_with_an_empty_state(
+    connected_session: FrontendSession, running_server: ServerHandle
+) -> None:
+    """The attributes left by a former game are emptied before the next one."""
+    first = connected_session.create_game(unique_name("game"))
+    second = connected_session.create_game(unique_name("game"))
+    player_id = connected_session.join_game(first, ParticipationRole.OBSERVER)
+    player = running_server.server._players[player_id]
+    player.static_state["colour"] = "white"
+    player.dynamic_state["score"] = 12
+    connected_session.leave_game(first)
+
+    assert connected_session.join_game(second, ParticipationRole.OBSERVER) == player_id
+
+    assert player.static_state == {}
+    assert player.dynamic_state == {}
+
+
 def test_the_players_of_a_former_connection_are_reused_when_free(
     connected_session: FrontendSession,
     caplog: pytest.LogCaptureFixture,
@@ -1547,6 +1565,45 @@ def test_a_guest_name_is_generated_to_join_a_game(
         "player_id": "player-1",
         "role": "OBSERVER",
     }
+
+
+def test_a_free_player_is_reset_before_joining_a_game(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """Reusing a player sends the reset of its state before the join."""
+    scripted.answers["PLAYER_CREATE"] = {"player_id": "player-1"}
+    scripted_session.create_player("guest")
+
+    scripted_session.join_game("game-1", ParticipationRole.OBSERVER)
+
+    sent = [(command, arguments) for command, _, arguments in scripted.requests]
+    assert sent[-2:] == [
+        ("PLAYER_UPDATE", {"player_id": "player-1", "reset_state": True}),
+        (
+            "GAME_JOIN",
+            {"game_id": "game-1", "player_id": "player-1", "role": "OBSERVER"},
+        ),
+    ]
+
+
+def test_a_player_that_cannot_be_reset_is_replaced(
+    scripted_session: FrontendSession, scripted: ScriptedClient
+) -> None:
+    """A player the server no longer knows is not used to join a game."""
+    scripted.answers["PLAYER_CREATE"] = {"player_id": "player-1"}
+    scripted_session.create_player("guest")
+    scripted.answers["PLAYER_UPDATE"] = MultiplayerError(
+        "Player not found in this session."
+    )
+    scripted.answers["PLAYER_CREATE"] = {"player_id": "player-2"}
+
+    assert scripted_session.join_game("game-1", ParticipationRole.OBSERVER) == "player-2"
+
+    joins = [
+        arguments for command, _, arguments in scripted.requests
+        if command == "GAME_JOIN"
+    ]
+    assert [join["player_id"] for join in joins] == ["player-2"]
 
 
 def test_a_disruptive_setting_waits_briefly_for_its_answer(

@@ -77,6 +77,10 @@ DISRUPTIVE_SETTINGS = frozenset({"name", "server_password"})
 _ALREADY_IN_THIS_GAME = "already in this game"
 _ALREADY_IN_ANOTHER_GAME = "another game"
 
+# Fragment of the message of the server refusing to reset the state of a
+# player taking part in a game (error code `ALREADY_IN_GAME`).
+_RESET_IN_A_GAME = "takes part in a game"
+
 
 class FrontendSession:
     """Holds the dialogue between the frontend and one multiplayer server.
@@ -89,7 +93,9 @@ class FrontendSession:
     A player of the multiplayer server takes part in a single game, as a
     player or as a spectator. The session therefore owns one player per
     participation: joining a game uses a player of the session taking part in
-    no game, and creates a new one when there is none. The players of an
+    no game, whose `static_state` and `dynamic_state` are emptied first so
+    that a former game does not disturb the new one, and creates a new player
+    when there is none. The players of an
     authenticated user are recorded by the server in the `players_id` of the
     account, and attached again to the session at the next logins.
 
@@ -1263,6 +1269,12 @@ class FrontendSession:
         to be free; a new player, named after the authenticated account if
         any, is created when none of them is available.
 
+        A reused player first gets its `static_state` and `dynamic_state`
+        emptied, so that the attributes of its former game cannot disturb the
+        new one. The server refuses that reset while the player takes part in
+        a game, which also reveals the players attached at the login that are
+        still busy.
+
         Args:
             game_id (str): The identifier of the game to join.
             role (ParticipationRole): The role to hold in the game.
@@ -1295,26 +1307,24 @@ class FrontendSession:
         # The players known to be free come first. A reused player may still
         # turn out to take part in a game the frontend did not know about.
         for player_id in self.__free_players + self.__unverified_players:
-            try:
-                self._send_join(
-                    game_id, player_id, role, password, group_password, quiet=True
-                )
-            except ServerCommunicationError as exc:
-                message = str(exc).lower()
-                if _ALREADY_IN_ANOTHER_GAME in message:
-                    # The player takes part in a game joined during a former
-                    # connection: another player is needed.
-                    self._mark_busy(player_id)
+            reset = self._reset_player(player_id)
+            if reset is not True:
+                self._mark_busy(player_id)
+                if reset is None:
+                    # The player cannot be used at all: another one is tried.
                     continue
-                if _ALREADY_IN_THIS_GAME in message:
-                    # The player joined the game during a former connection:
-                    # the game is now known, so that it can be left.
-                    self.remember_participation(game_id, player_id, role)
-                logger.warning("The request 'GAME_JOIN' was refused: %s", exc)
-                raise
+                if self._probe_busy_player(
+                    game_id, player_id, role, password, group_password
+                ):
+                    return player_id
+                continue
+            # The player is free and its state is empty: a refusal now comes
+            # from the game itself (password, capacity...) and is reported.
+            self._send_join(game_id, player_id, role, password, group_password)
             self.remember_participation(game_id, player_id, role)
             return player_id
 
+        # A new player has an empty state: no reset is needed.
         player_id = self.create_player(
             player_name or self.username or f"guest-{self.__id[:8]}"
         )
@@ -1322,6 +1332,96 @@ class FrontendSession:
         if player_id:
             self.remember_participation(game_id, player_id, role)
         return player_id
+
+    def _reset_player(self, player_id: str) -> bool | None:
+        """Empties the `static_state` and `dynamic_state` of a player.
+
+        Args:
+            player_id (str): The identifier of the player of the session.
+
+        Returns:
+            bool | None: `True` when the state was reset, so that the player
+            may join a game; `False` when the server refused the reset because
+            the player takes part in a game; `None` when the player cannot be
+            used for another reason, for instance when the server no longer
+            knows it.
+
+        Raises:
+            ServerCommunicationError: If the connection is lost.
+        """
+        try:
+            self._request(
+                Command.PLAYER_UPDATE,
+                _refusal_level=logging.DEBUG,
+                player_id=player_id,
+                reset_state=True,
+            )
+        except ServerCommunicationError as exc:
+            if exc.error_code == _CONNECTION_ERROR_CODE:
+                raise
+            if _RESET_IN_A_GAME in str(exc).lower():
+                return False
+            logger.info("The player '%s' cannot be reused: %s", player_id, exc)
+            return None
+        return True
+
+    def _probe_busy_player(
+        self,
+        game_id: str,
+        player_id: str,
+        role: ParticipationRole,
+        password: str | None,
+        group_password: str | None,
+    ) -> bool:
+        """Checks that a busy player does not already take part in a game.
+
+        A player attached at the login may have joined the requested game
+        during a former connection, which the frontend cannot know when the
+        participants of the game are not visible to it. Joining the game
+        through that busy player is always refused without changing anything,
+        and the reason of the refusal tells whether the player takes part in
+        the requested game or in another one.
+
+        Args:
+            game_id (str): The identifier of the requested game.
+            player_id (str): The identifier of the busy player.
+            role (ParticipationRole): The requested role.
+            password (str | None): The password of the game.
+            group_password (str | None): The password of the group owning the
+                game.
+
+        Returns:
+            bool: `True` in the unexpected case where the server accepts the
+            player in the game, which it then takes part in; `False` when the
+            player takes part in another game.
+
+        Raises:
+            ServerCommunicationError: If the player already takes part in the
+                requested game, or if the server refuses the game for another
+                reason, such as a wrong password.
+        """
+        try:
+            self._send_join(
+                game_id, player_id, role, password, group_password, quiet=True
+            )
+        except ServerCommunicationError as exc:
+            message = str(exc).lower()
+            if _ALREADY_IN_ANOTHER_GAME in message:
+                return False
+            if _ALREADY_IN_THIS_GAME in message:
+                # The player joined the game during a former connection: the
+                # game is now known, so that it can be left.
+                self.remember_participation(game_id, player_id, role)
+            logger.warning("The request 'GAME_JOIN' was refused: %s", exc)
+            raise
+        logger.warning(
+            "The player '%s' joined the game '%s' although its state could not "
+            "be reset.",
+            player_id,
+            game_id,
+        )
+        self.remember_participation(game_id, player_id, role)
+        return True
 
     def _send_join(
         self,
