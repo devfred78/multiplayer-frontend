@@ -194,7 +194,95 @@ class MainAreaMode(StrEnum):
 
     HOME = "home"
     USER_MANAGEMENT = "user_management"
+    PLAYER_TEMPLATES = "player_templates"
     SERVER_SETTINGS = "server_settings"
+
+
+class OptionKind(StrEnum):
+    """Type of a player customisation option of a player creation template.
+
+    The type decides the field drawn for the option in the player creation
+    form: a checkbox, a number, a drop-down list or a text field.
+    """
+
+    CHECK = "CHECK"
+    RANGE = "RANGE"
+    LIST = "LIST"
+    TEXT = "TEXT"
+
+    @classmethod
+    def from_name(cls, name: str | None) -> OptionKind:
+        """Converts an option type name sent by the server into a member.
+
+        Args:
+            name (str | None): The type name, as found in the `type` field of
+                an option.
+
+        Returns:
+            OptionKind: The matching member, or `OptionKind.TEXT` when the
+            name is unknown or missing.
+        """
+        if not name:
+            return cls.TEXT
+        try:
+            return cls[name.upper()]
+        except KeyError:
+            return cls.TEXT
+
+
+class OptionTarget(StrEnum):
+    """Location of the value of an option in the created player."""
+
+    ATTRIBUTE = "ATTRIBUTE"
+    STATIC = "STATIC"
+    DYNAMIC = "DYNAMIC"
+
+    @classmethod
+    def from_name(cls, name: str | None) -> OptionTarget:
+        """Converts an option target name sent by the server into a member.
+
+        Args:
+            name (str | None): The target name, as found in the `target`
+                field of an option.
+
+        Returns:
+            OptionTarget: The matching member, or `OptionTarget.STATIC` when
+            the name is unknown or missing.
+        """
+        if not name:
+            return cls.STATIC
+        try:
+            return cls[name.upper()]
+        except KeyError:
+            return cls.STATIC
+
+
+# The only attribute of a player an option may target: its name.
+PLAYER_NAME_ATTRIBUTE = "name"
+
+# Option types whose value may become the name of the player, which is a
+# string.
+NAME_OPTION_KINDS = (OptionKind.TEXT, OptionKind.LIST)
+
+# Optional protocol feature offering the player creation templates.
+FEATURE_PLAYER_FACTORY = "player_factory"
+
+# Runtime constants a text option may use in its default value.
+TEXT_RUNTIME_CONSTANTS = (
+    "%%USERNAME%%",
+    "%%GAMENAME%%",
+    "%%SERVERNAME%%",
+    "%%CLIENTADDRESS%%",
+    "%%SERVERADDRESS%%",
+    "%%CURRENT_TIME%%",
+    "%%RANDOM_NUMBER%%",
+)
+
+# Runtime constant drawing a random value of a numeric option.
+RANDOM_NUMBER_CONSTANT = "%%RANDOM_NUMBER%%"
+
+# Runtime constant drawing a random choice of a list option.
+RANDOM_CHOICE_CONSTANT = "%%RANDOM_CHOICE%%"
 
 
 class GameAction(StrEnum):
@@ -235,6 +323,13 @@ class Command(StrEnum):
     GAME_LEAVE = "GAME_LEAVE"
     GAME_CONTROL = "GAME_CONTROL"
     GAME_KICK = "GAME_KICK"
+    GAME_FACTORY_GET = "GAME_FACTORY_GET"
+    GAME_FACTORY_JOIN = "GAME_FACTORY_JOIN"
+    FACTORY_TEMPLATE_LIST = "FACTORY_TEMPLATE_LIST"
+    FACTORY_TEMPLATE_GET = "FACTORY_TEMPLATE_GET"
+    FACTORY_TEMPLATE_CREATE = "FACTORY_TEMPLATE_CREATE"
+    FACTORY_TEMPLATE_UPDATE = "FACTORY_TEMPLATE_UPDATE"
+    FACTORY_TEMPLATE_DELETE = "FACTORY_TEMPLATE_DELETE"
     GROUP_CREATE = "GROUP_CREATE"
     GROUP_LIST = "GROUP_LIST"
     GROUP_DELETE = "GROUP_DELETE"
@@ -255,7 +350,11 @@ WATCHED_NOTIFICATIONS = (
     "GROUP_GAME_REMOVED",
     "GROUP_GAME_UPDATED",
     "GAME_STATE_CHANGED",
+    "GAME_FACTORY_UPDATED",
 )
+
+# Notification type announcing that the values taken in a game changed.
+FACTORY_UPDATE_NOTIFICATION = "GAME_FACTORY_UPDATED"
 
 # Subdirectories of the images directory.
 AVATARS_DIR_NAME = "avatars"

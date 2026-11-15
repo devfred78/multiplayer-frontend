@@ -1,8 +1,9 @@
 """Menu area, on the left side of the window.
 
 The area is a fixed-size sidebar offering the modes of the main area. The
-choices depend on the role of the connected user: the "User management" and
-"Server settings" modes are reserved to a server administrator.
+choices depend on the role of the connected user: the "User management",
+"Player creation template" and "Server settings" modes are reserved to a
+server administrator, the second one to a server offering the templates.
 """
 
 import logging
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 MODE_ICONS: dict[MainAreaMode, str] = {
     MainAreaMode.HOME: "home",
     MainAreaMode.USER_MANAGEMENT: "manage_accounts",
+    MainAreaMode.PLAYER_TEMPLATES: "assignment_ind",
     MainAreaMode.SERVER_SETTINGS: "settings",
 }
 
@@ -28,6 +30,7 @@ MODE_ICONS: dict[MainAreaMode, str] = {
 MODE_LABELS: dict[MainAreaMode, str] = {
     MainAreaMode.HOME: "menu.home",
     MainAreaMode.USER_MANAGEMENT: "menu.user_management",
+    MainAreaMode.PLAYER_TEMPLATES: "menu.player_templates",
     MainAreaMode.SERVER_SETTINGS: "menu.server_settings",
 }
 
@@ -58,7 +61,9 @@ class MenuArea:
             ui.label(state.translate("menu.title")).classes(
                 "text-lg font-medium text-gray-700"
             )
-            for mode in menu_entries(state.access_level):
+            for mode in menu_entries(
+                state.access_level, player_templates=state.supports_player_factory
+            ):
                 button = ui.button(
                     state.translate(MODE_LABELS[mode]),
                     icon=MODE_ICONS[mode],

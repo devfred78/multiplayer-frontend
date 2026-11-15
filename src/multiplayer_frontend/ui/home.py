@@ -45,6 +45,7 @@ from .components import (
     message_dialog,
     render_avatar,
 )
+from .player_form import PlayerForm
 
 logger = logging.getLogger(__name__)
 
@@ -685,6 +686,10 @@ class HomeArea:
                     ui.label(
                         state.translate("game.min_players", minimum=game.min_players)
                     ).classes("text-sm text-gray-600")
+            if game.has_player_factory:
+                ui.label(state.translate("game.player_form")).classes(
+                    "text-xs text-gray-500"
+                )
             if participation is ParticipationRole.PLAYER:
                 ui.label(state.translate("game.you_play")).classes("text-sm")
             elif participation is ParticipationRole.OBSERVER:
@@ -829,24 +834,65 @@ class HomeArea:
             )
             if password is None:
                 return
+        if role is ParticipationRole.PLAYER and game.has_player_factory:
+            await self._join_with_form(game, password, layout)
+            return
         succeeded, _ = await guarded(
             state,
             lambda: state.join_game(game.game_id, role, password),
             failure_key="game.join_failed",
         )
         if succeeded:
-            title_key = (
-                "game.simulated_player_title"
-                if role is ParticipationRole.PLAYER
-                else "game.simulated_spectator_title"
-            )
             with layout:
-                message_dialog(
-                    state,
-                    state.translate(title_key),
-                    state.translate("game.simulated_body", name=game.name),
-                )
+                self._announce_join(game, role)
         self.__on_change()
+
+    def _announce_join(self, game: GameSummary, role: ParticipationRole) -> None:
+        """Opens the window replacing the module of the game, once joined.
+
+        Args:
+            game (GameSummary): The joined game.
+            role (ParticipationRole): The role held in the game.
+        """
+        state = self.__state
+        title_key = (
+            "game.simulated_player_title"
+            if role is ParticipationRole.PLAYER
+            else "game.simulated_spectator_title"
+        )
+        message_dialog(
+            state,
+            state.translate(title_key),
+            state.translate("game.simulated_body", name=game.name),
+        )
+
+    async def _join_with_form(
+        self, game: GameSummary, password: str | None, layout: ui.element
+    ) -> None:
+        """Opens the player creation form of a game, to join it as a player.
+
+        Args:
+            game (GameSummary): The game to join.
+            password (str | None): The password of the game, when required.
+            layout (ui.element): The layout of the page, holding the form.
+        """
+        state = self.__state
+        succeeded, factory = await guarded(
+            state,
+            lambda: state.game_factory(game.game_id, password),
+            failure_key="game.join_failed",
+        )
+        if not succeeded:
+            self.__on_change()
+            return
+
+        def joined() -> None:
+            """Announces the game joined, then redraws the window."""
+            self._announce_join(game, ParticipationRole.PLAYER)
+            self.__on_change()
+
+        with layout:
+            PlayerForm(state, game, factory, password, joined)
 
     def _open_game_management(self, game: GameSummary) -> None:
         """Opens the window used to manage a game.
@@ -1005,6 +1051,27 @@ class HomeArea:
                     format="%d",
                 ).classes("w-40")
                 turn_based = ui.checkbox(state.translate("new_game.turn_based"))
+            template: ui.select | None = None
+            if state.supports_player_factory and state.factory_templates:
+                template_options: dict[str, str] = {
+                    "": state.translate("new_game.no_player_template")
+                }
+                template_options.update(
+                    {
+                        item.template_id: item.name
+                        for item in sorted(
+                            state.factory_templates, key=lambda item: item.name.lower()
+                        )
+                    }
+                )
+                template = ui.select(
+                    options=template_options,
+                    value="",
+                    label=state.translate("new_game.player_template"),
+                ).classes("w-64")
+                ui.label(state.translate("new_game.player_template_hint")).classes(
+                    "text-xs text-gray-500"
+                )
             illustration = ImagePicker(
                 state,
                 state.translate("new_game.illustration"),
@@ -1037,6 +1104,9 @@ class HomeArea:
                     )
                     if group_password is None:
                         return
+                factory_template_id = (
+                    template.value or None if template is not None else None
+                )
                 succeeded, _ = await guarded(
                     state,
                     lambda: state.create_game(
@@ -1051,6 +1121,7 @@ class HomeArea:
                         if max_observers.value
                         else None,
                         turn_based=bool(turn_based.value),
+                        factory_template_id=factory_template_id,
                     ),
                     failure_key="new_game.failed",
                 )

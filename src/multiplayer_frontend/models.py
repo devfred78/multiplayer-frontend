@@ -10,12 +10,18 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .constants import (
+    PLAYER_NAME_ATTRIBUTE,
     AccessLevel,
     GameColor,
     GameState,
+    OptionKind,
+    OptionTarget,
     ParticipationRole,
     UserRole,
 )
+
+# Type of the value of a player customisation option.
+OptionValue = bool | int | float | str | None
 
 
 def _as_str(value: Any, default: str = "") -> str:
@@ -63,6 +69,35 @@ def _as_optional_int(value: Any) -> int | None:
     if isinstance(value, bool) or value is None:
         return None
     return int(value) if isinstance(value, (int, float)) else None
+
+
+def _as_optional_number(value: Any) -> int | float | None:
+    """Converts a payload value into a number or `None`, keeping its kind.
+
+    An integer remains an integer, so that an integer option is not turned
+    into a decimal one when it is sent back to the server.
+
+    Args:
+        value (Any): The raw value read from the payload.
+
+    Returns:
+        int | float | None: The number, or `None` when the value is not one.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def _as_option_value(value: Any) -> OptionValue:
+    """Converts a payload value into the value of an option.
+
+    Args:
+        value (Any): The raw value read from the payload.
+
+    Returns:
+        OptionValue: The value, or `None` when it is not a simple value.
+    """
+    return value if isinstance(value, (bool, int, float, str)) else None
 
 
 @dataclass(frozen=True)
@@ -303,6 +338,8 @@ class GameSummary:
         requires_password (bool): Whether a password is required to join.
         group_id (str | None): The identifier of the group owning the game,
             or `None` when the game is orphan or its group is unknown.
+        has_player_factory (bool): Whether the players of the game are
+            created through a form built from a player creation template.
     """
 
     game_id: str
@@ -315,6 +352,7 @@ class GameSummary:
     max_observers: int | None = None
     requires_password: bool = False
     group_id: str | None = None
+    has_player_factory: bool = False
 
     @classmethod
     def from_payload(
@@ -343,6 +381,7 @@ class GameSummary:
             max_observers=_as_optional_int(payload.get("max_observers")),
             requires_password=bool(payload.get("requires_password", False)),
             group_id=group_id,
+            has_player_factory=bool(payload.get("has_player_factory", False)),
         )
 
     @property
@@ -539,5 +578,286 @@ class PlayerRecord:
                 if isinstance(item, dict)
             )
             if isinstance(games, list)
+            else (),
+        )
+
+
+@dataclass(frozen=True)
+class OptionDefinition:
+    """A player customisation option of a player creation template.
+
+    The options of a template, and the copies of those options held by the
+    player factory of a game, share this representation. The value chosen
+    for an option when a player is created is stored in the player, at the
+    place given by `target` and `attribute`.
+
+    Attributes:
+        kind (OptionKind): The type of the option.
+        name (str): The name of the option, displayed to the user.
+        description (str): The description of the option.
+        default (OptionValue): The raw default value, which may contain
+            runtime constants such as `%%USERNAME%%`. `None` means "first
+            available value".
+        min_value (int | float | None): The minimum value of a `RANGE`
+            option, or `None` when there is no minimum.
+        max_value (int | float | None): The maximum value of a `RANGE`
+            option, or `None` when there is no maximum.
+        step (int | float): The increment between two values of a `RANGE`
+            option.
+        choices (tuple[str, ...]): The possible values of a `LIST` option.
+        unicity (bool): Whether a value may only be held by a single player
+            of a game.
+        target (OptionTarget): Where the value is stored in the player.
+        attribute (str | None): The attribute of the player receiving the
+            value when `target` is `ATTRIBUTE`, `None` otherwise.
+        option_id (str): The identifier of the option, empty for an option
+            not yet sent to the server.
+        key (str): The frozen key under which the value is stored in the
+            state of the player, empty for an option not yet sent to the
+            server.
+    """
+
+    kind: OptionKind
+    name: str
+    description: str = ""
+    default: OptionValue = None
+    min_value: int | float | None = None
+    max_value: int | float | None = None
+    step: int | float = 1
+    choices: tuple[str, ...] = ()
+    unicity: bool = False
+    target: OptionTarget = OptionTarget.STATIC
+    attribute: str | None = None
+    option_id: str = ""
+    key: str = ""
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> OptionDefinition:
+        """Builds an option from its representation sent by the server.
+
+        Args:
+            payload (dict[str, Any]): One entry of the `options` array of a
+                `FACTORY_TEMPLATE_GET_RESPONSE` or `GAME_FACTORY_GET_RESPONSE`
+                message.
+
+        Returns:
+            OptionDefinition: The built snapshot.
+        """
+        choices = payload.get("choices")
+        step = _as_optional_number(payload.get("step"))
+        target = OptionTarget.from_name(_as_str(payload.get("target")))
+        attribute = _as_str(payload.get("attribute")) or PLAYER_NAME_ATTRIBUTE
+        return cls(
+            kind=OptionKind.from_name(_as_str(payload.get("type"))),
+            name=_as_str(payload.get("name")),
+            description=_as_str(payload.get("description")),
+            default=_as_option_value(payload.get("default")),
+            min_value=_as_optional_number(payload.get("min")),
+            max_value=_as_optional_number(payload.get("max")),
+            step=step if step is not None and step > 0 else 1,
+            choices=tuple(item for item in choices if isinstance(item, str))
+            if isinstance(choices, list)
+            else (),
+            unicity=bool(payload.get("unicity", False)),
+            target=target,
+            attribute=attribute if target is OptionTarget.ATTRIBUTE else None,
+            option_id=_as_str(payload.get("option_id")),
+            key=_as_str(payload.get("key")),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        """Returns the definition of the option sent to create a template.
+
+        The identifier and the frozen key are left out: the server generates
+        them for every option it receives. The fields meaningless for the
+        type of the option are left out as well.
+
+        Returns:
+            dict[str, Any]: The definition, in the format of the `options`
+            array of a `FACTORY_TEMPLATE_CREATE` message.
+        """
+        definition: dict[str, Any] = {
+            "type": self.kind.value,
+            "name": self.name,
+            "description": self.description,
+            "default": self.default,
+            "unicity": self.unicity,
+            "target": self.target.value,
+        }
+        if self.kind is OptionKind.RANGE:
+            definition["min"] = self.min_value
+            definition["max"] = self.max_value
+            definition["step"] = self.step
+        if self.kind is OptionKind.LIST:
+            definition["choices"] = list(self.choices)
+        if self.target is OptionTarget.ATTRIBUTE:
+            definition["attribute"] = self.attribute or PLAYER_NAME_ATTRIBUTE
+        return definition
+
+    @property
+    def is_integer(self) -> bool:
+        """Whether the values of a `RANGE` option are integers.
+
+        The multiplayer library considers a `RANGE` option as an integer one
+        when its step and its defined bounds and default are all integers.
+
+        Returns:
+            bool: `True` when the values of the option are integers.
+        """
+        numbers: list[Any] = [self.step, self.min_value, self.max_value]
+        if not isinstance(self.default, str):
+            numbers.append(self.default)
+        return all(
+            isinstance(number, int) and not isinstance(number, bool)
+            for number in numbers
+            if number is not None
+        )
+
+
+@dataclass(frozen=True)
+class TemplateSummary:
+    """A player creation template published by the multiplayer server.
+
+    Attributes:
+        template_id (str): The unique identifier of the template.
+        name (str): The name of the template.
+        options_count (int): The number of options of the template.
+    """
+
+    template_id: str
+    name: str
+    options_count: int = 0
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> TemplateSummary:
+        """Builds a template summary from a response payload.
+
+        Args:
+            payload (dict[str, Any]): One entry of the `templates` array of a
+                `FACTORY_TEMPLATE_LIST_RESPONSE` message.
+
+        Returns:
+            TemplateSummary: The built snapshot.
+        """
+        return cls(
+            template_id=_as_str(payload.get("template_id")),
+            name=_as_str(payload.get("name")),
+            options_count=_as_int(payload.get("options_count")),
+        )
+
+
+@dataclass(frozen=True)
+class PlayerTemplate:
+    """The complete definition of a player creation template.
+
+    Attributes:
+        template_id (str): The unique identifier of the template.
+        name (str): The name of the template.
+        options (tuple[OptionDefinition, ...]): The options of the template,
+            in their order of definition.
+    """
+
+    template_id: str
+    name: str
+    options: tuple[OptionDefinition, ...] = ()
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> PlayerTemplate:
+        """Builds a template from a response payload.
+
+        Args:
+            payload (dict[str, Any]): The payload of a
+                `FACTORY_TEMPLATE_GET_RESPONSE` message.
+
+        Returns:
+            PlayerTemplate: The built snapshot.
+        """
+        options = payload.get("options")
+        return cls(
+            template_id=_as_str(payload.get("template_id")),
+            name=_as_str(payload.get("name")),
+            options=tuple(
+                OptionDefinition.from_payload(item)
+                for item in options
+                if isinstance(item, dict)
+            )
+            if isinstance(options, list)
+            else (),
+        )
+
+
+@dataclass(frozen=True)
+class FactoryOption:
+    """An option of the player factory of a game, ready to fill a form.
+
+    Attributes:
+        option (OptionDefinition): The definition of the option.
+        exclusions (tuple[OptionValue, ...]): The values already held by the
+            players of the game, which a unique option no longer offers.
+        proposed_value (OptionValue): The value proposed to the user, or
+            `None` when no value is available anymore.
+    """
+
+    option: OptionDefinition
+    exclusions: tuple[OptionValue, ...] = ()
+    proposed_value: OptionValue = None
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> FactoryOption:
+        """Builds a factory option from a response payload.
+
+        Args:
+            payload (dict[str, Any]): One entry of the `options` array of a
+                `GAME_FACTORY_GET_RESPONSE` message.
+
+        Returns:
+            FactoryOption: The built snapshot.
+        """
+        exclusions = payload.get("exclusions")
+        return cls(
+            option=OptionDefinition.from_payload(payload),
+            exclusions=tuple(_as_option_value(item) for item in exclusions)
+            if isinstance(exclusions, list)
+            else (),
+            proposed_value=_as_option_value(payload.get("proposed_value")),
+        )
+
+
+@dataclass(frozen=True)
+class GameFactory:
+    """The player factory of a game, describing its player creation form.
+
+    Attributes:
+        game_id (str): The identifier of the game.
+        factory_id (str): The identifier of the factory.
+        options (tuple[FactoryOption, ...]): The options of the factory, in
+            their order of definition.
+    """
+
+    game_id: str
+    factory_id: str = ""
+    options: tuple[FactoryOption, ...] = ()
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> GameFactory:
+        """Builds a game factory from a response payload.
+
+        Args:
+            payload (dict[str, Any]): The payload of a
+                `GAME_FACTORY_GET_RESPONSE` message.
+
+        Returns:
+            GameFactory: The built snapshot.
+        """
+        options = payload.get("options")
+        return cls(
+            game_id=_as_str(payload.get("game_id")),
+            factory_id=_as_str(payload.get("factory_id")),
+            options=tuple(
+                FactoryOption.from_payload(item)
+                for item in options
+                if isinstance(item, dict)
+            )
+            if isinstance(options, list)
             else (),
         )

@@ -288,6 +288,7 @@ The displayed characteristics are:
 The choices available in the menu area depend on the role of the connected user. The main area's mode changes according to these choices. The menu choices are:
 - Home
 - User management (`ADMIN` only)
+- Player creation template (`ADMIN` only, when the server offers the player creation templates, that is to say the `player_factory` feature of the revision 2.1 of the protocol)
 - Server settings (`ADMIN` only)
 
 #### Connection area
@@ -387,6 +388,8 @@ Clicking a game opens an area below where the game's players and spectators are 
 
 > The players and spectators of a game are visible to everyone when the server setting allowing it is enabled (see "Server settings" mode). Otherwise, only the server administrators, the administrators of the group of the game (who behave like administrators restricted to the games of their groups) and the creator of the game can see them; the other users see a message explaining that the list is not available to them. The `Ban` button next to a participant is only displayed to a user allowed to manage the game.
 
+> When the game was created with a player creation template, the area opened below the game says so, and the `Play` button first opens a player creation form built from the options of the template: a checkbox, a number, a list of choices or a text field per option, pre-filled with the value proposed by the server. For an option with a unique value, the values already taken by the other players of the game are left out of the lists of choices and refused by the other fields; the form is updated live when other players join or leave the game (`GAME_FACTORY_UPDATED` notification), and the user is warned when a value they chose has just been taken. Submitting the form creates a new `Player` object holding the chosen values and makes it join the game in a single operation (`GAME_FACTORY_JOIN` request). Since the server reserves this form to authenticated users, the `Play` button of such a game is not offered at the `BASE` level.
+
 > The `Play` and `Spectate` buttons redirect to a module that manages the game, depending on the game type.
 > Since these modules have not yet been implemented, this version of the frontend only displays a window containing "Simulated player addition" or "Simulated spectator addition", without any other effect at this stage.
 > Implementing these modules is planned for a later stage of frontend development.
@@ -440,6 +443,7 @@ Clicking the `New game` button opens an area displaying the options for creating
 - Minimum number of players required to start the game (0 for no minimum; it cannot exceed the maximum number of players)
 - Maximum number of players
 - Maximum number of spectators
+- Player creation template (optional, offered when the server defines at least one template)
 - A `Create` button for creating the game
 
 ##### Frontend at `PLAYER` access level
@@ -458,6 +462,7 @@ Clicking the `New game` button opens an area displaying the options for creating
 - Minimum number of players required to start the game (0 for no minimum; it cannot exceed the maximum number of players)
 - Maximum number of players
 - Maximum number of spectators
+- Player creation template (optional, offered when the server defines at least one template)
 - A `Create` button for creating the game
 
 ##### Frontend at `GROUP_ADMIN` access level
@@ -476,6 +481,7 @@ Clicking the `New game` button opens an area displaying the options for creating
 - Minimum number of players required to start the game (0 for no minimum; it cannot exceed the maximum number of players)
 - Maximum number of players
 - Maximum number of spectators
+- Player creation template (optional, offered when the server defines at least one template)
 - A `Create` button for creating the game
 
 ##### Frontend at `ADMIN` access level
@@ -495,6 +501,7 @@ Clicking the `New game` button opens an area displaying the options for creating
 - Minimum number of players required to start the game (0 for no minimum; it cannot exceed the maximum number of players)
 - Maximum number of players
 - Maximum number of spectators
+- Player creation template (optional, offered when the server defines at least one template)
 - A `Create` button for creating the game
 
 Clicking the `New group` button opens an area displaying the options for creating a new group:
@@ -512,6 +519,25 @@ This mode, accessible only to the server administrator, allows user accounts to 
   - An `Edit` button, which opens a window used to change the password (left empty to keep it), the role, the language and the avatar of the account. The name of the account is displayed there without being editable, as the protocol of the multiplayer server does not allow an account to be renamed.
   - A `Delete` button, which deletes the account after confirmation. The customisations of the account stored by the frontend (language, avatar...) are deleted with it.
 - The administrator may neither change their own role nor delete their own account, so that the server is never left without an administrator.
+
+#### Main area in "Player creation template" mode
+
+This mode, only available to the server administrator, manages the player creation templates of the server. It is reached by clicking the `Player creation template` button of the menu area, which is only offered when the server provides this feature. A template defines the options of the form filled by each user joining, as a player, a game created from this template (see the creation of a game). The mode displays:
+- A `New template` button, opening the editing window of an empty template.
+- The list of the templates of the server, with their number of options. Each template of the list offers:
+  - An `Edit` button, opening the editing window of the template. The changes only apply to the games created from the template afterwards.
+  - A `Delete` button, deleting the template after confirmation. The games already created from the template keep their form.
+
+The editing window of a template holds the name of the template and the list of its options, which can be added, removed and reordered. Each option has:
+- Its type: checkbox, number, list of choices or text
+- Its name, which becomes the key under which the value is stored in the player (two options therefore cannot share the same name)
+- Where its value is stored in the player: the name of the player (text or list options only), its static state or its dynamic state
+- A checkbox telling whether a value may only be held by a single player of the game
+- A description (optional)
+- The parameters of its type: minimum, maximum and increment for a number; possible choices (one per line) for a list
+- A default value (optional, the first available value being used otherwise), which may use the runtime constants of the `multiplayer` library (`%%USERNAME%%`, `%%RANDOM_NUMBER%%`, `%%RANDOM_CHOICE%%`...)
+
+The consistency of each option is checked by the frontend before the template is sent; the other rules (use of the runtime constants, default value outside the possible values...) are checked by the multiplayer server, whose error message is then displayed.
 
 #### Main area in "Server settings" mode
 

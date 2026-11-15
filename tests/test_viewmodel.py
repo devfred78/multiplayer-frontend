@@ -204,6 +204,7 @@ def test_the_server_information_area_needs_a_connection() -> None:
             (
                 MainAreaMode.HOME,
                 MainAreaMode.USER_MANAGEMENT,
+                MainAreaMode.PLAYER_TEMPLATES,
                 MainAreaMode.SERVER_SETTINGS,
             ),
         ),
@@ -212,13 +213,20 @@ def test_the_server_information_area_needs_a_connection() -> None:
 def test_the_menu_offers_the_settings_to_an_administrator_only(
     level: AccessLevel, expected: tuple[MainAreaMode, ...]
 ) -> None:
-    """Only a server administrator may manage the users and the settings.
+    """Only a server administrator may manage the users, templates and settings.
 
     Args:
         level (AccessLevel): The access level of the frontend.
         expected (tuple[MainAreaMode, ...]): The expected menu entries.
     """
     assert menu_entries(level) == expected
+
+
+def test_the_templates_are_not_offered_by_a_server_without_them() -> None:
+    """A server of revision 2.0 does not offer the player creation templates."""
+    assert MainAreaMode.PLAYER_TEMPLATES not in menu_entries(
+        AccessLevel.ADMIN, player_templates=False
+    )
 
 
 def test_a_disconnected_frontend_only_shows_the_connection_form() -> None:

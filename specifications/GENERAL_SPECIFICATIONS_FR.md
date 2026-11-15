@@ -288,6 +288,7 @@ Les caractéristiques affichées sont:
 Les choix disponibles dans la zone de menu dépendent du rôle de l'utilisateur connecté. En fonction de ces choix, le mode de la zone principale sera modifié. Les choix du menu sont:
 - Accueil
 - Gestion des utilisateurs (`ADMIN` uniquement)
+- Modèle de création de joueur (`ADMIN` uniquement, lorsque le serveur propose les modèles de création de joueur, c'est-à-dire la fonctionnalité `player_factory` de la révision 2.1 du protocole)
 - Réglages serveur (`ADMIN` uniquement)
 
 #### Zone de connexion
@@ -387,6 +388,8 @@ Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs
 
 > Les joueurs et les observateurs d'une partie sont visibles par tous lorsque le réglage du serveur le permettant est activé (voir le mode "Réglages du serveur"). Dans le cas contraire, seuls les administrateurs du serveur, les administrateurs du groupe de la partie (qui se comportent comme des administrateurs restreints aux parties de leurs groupes) et le créateur de la partie peuvent les voir ; les autres utilisateurs voient un message indiquant que cette liste ne leur est pas accessible. Le bouton `Bannir` placé à côté d'un participant n'est affiché qu'à un utilisateur autorisé à gérer la partie.
 
+> Lorsque la partie a été créée avec un modèle de création de joueur, la zone ouverte sous la partie l'indique, et le bouton `Jouer` ouvre d'abord un formulaire de création de joueur construit à partir des options du modèle : une case à cocher, un nombre, une liste de choix ou un champ de texte par option, pré-rempli avec la valeur proposée par le serveur. Pour une option à valeur unique, les valeurs déjà prises par les autres joueurs de la partie sont retirées des listes de choix et refusées par les autres champs ; le formulaire est mis à jour en direct lorsque d'autres joueurs rejoignent ou quittent la partie (notification `GAME_FACTORY_UPDATED`), et l'utilisateur est averti lorsqu'une valeur qu'il avait choisie vient d'être prise. La validation du formulaire crée un nouvel objet `Player` portant les valeurs choisies et le fait rejoindre la partie en une seule opération (requête `GAME_FACTORY_JOIN`). Le serveur réservant ce formulaire aux utilisateurs authentifiés, le bouton `Jouer` d'une telle partie n'est pas proposé au niveau `BASE`.
+
 > Les boutons `Jouer` et `Observer` renvoient vers un module qui gère la partie, dépendante du type de jeu.
 > Ces modules n'étant pas encore implémentés, cette version du frontend se limite à
 > afficher une fenêtre où il est inscrit "Ajout simulé d'un joueur" ou "Ajout simulé d'un observateur", sans aucun autre effet à ce stade.
@@ -441,6 +444,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nombre de joueurs minimum pour démarrer la partie (0 pour aucun minimum ; il ne peut pas dépasser le nombre de joueurs maximum)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
+- Modèle de création de joueur (optionnel, proposé lorsque le serveur définit au moins un modèle)
 - Un bouton `Créer` pour créer la partie
 
 ##### frontend au niveau d'accès `PLAYER`
@@ -459,6 +463,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nombre de joueurs minimum pour démarrer la partie (0 pour aucun minimum ; il ne peut pas dépasser le nombre de joueurs maximum)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
+- Modèle de création de joueur (optionnel, proposé lorsque le serveur définit au moins un modèle)
 - Un bouton `Créer` pour créer la partie
 
 ##### frontend au niveau d'accès `GROUP_ADMIN`
@@ -477,6 +482,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nombre de joueurs minimum pour démarrer la partie (0 pour aucun minimum ; il ne peut pas dépasser le nombre de joueurs maximum)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
+- Modèle de création de joueur (optionnel, proposé lorsque le serveur définit au moins un modèle)
 - Un bouton `Créer` pour créer la partie
 
 ##### frontend au niveau d'accès `ADMIN`
@@ -496,6 +502,7 @@ Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les o
 - Nombre de joueurs minimum pour démarrer la partie (0 pour aucun minimum ; il ne peut pas dépasser le nombre de joueurs maximum)
 - Nombre de joueurs maximum
 - Nombre d'observateurs maximum
+- Modèle de création de joueur (optionnel, proposé lorsque le serveur définit au moins un modèle)
 - Un bouton `Créer` pour créer la partie
 
 Un clic sur le bouton `Nouveau groupe` ouvre une zone où sont affichées les options pour créer un nouveau groupe:
@@ -513,6 +520,25 @@ Ce mode, accessible uniquement par l'administrateur du serveur, permet de gérer
   - Un bouton `Modifier`, qui ouvre une fenêtre permettant de changer le mot de passe (laisser vide pour le conserver), le rôle, la langue et l'avatar du compte. Le nom du compte y est affiché sans pouvoir être modifié, le protocole du serveur multiplayer ne permettant pas de renommer un compte.
   - Un bouton `Supprimer`, qui supprime le compte après confirmation. Les personnalisations du compte stockées par le frontend (langue, avatar...) sont supprimées avec lui.
 - L'administrateur ne peut ni modifier son propre rôle ni supprimer son propre compte, afin que le serveur ne se retrouve pas sans administrateur.
+
+#### Zone principale en mode "Modèle de création de joueur"
+
+Ce mode, accessible uniquement par l'administrateur du serveur, permet de gérer les modèles de création de joueur du serveur. Il est accessible en cliquant sur le bouton `Modèle de création de joueur` dans la zone de menu, qui n'est proposé que si le serveur offre cette fonctionnalité. Un modèle définit les options du formulaire que remplit chaque utilisateur rejoignant en tant que joueur une partie créée à partir de ce modèle (voir la création d'une partie). Le mode affiche:
+- Un bouton `Nouveau modèle`, qui ouvre la fenêtre d'édition d'un modèle vide.
+- La liste des modèles du serveur, avec leur nombre d'options. Chaque modèle de la liste propose:
+  - Un bouton `Modifier`, qui ouvre la fenêtre d'édition du modèle. Les modifications ne concernent que les parties créées ensuite à partir du modèle.
+  - Un bouton `Supprimer`, qui supprime le modèle après confirmation. Les parties déjà créées à partir du modèle conservent leur formulaire.
+
+La fenêtre d'édition d'un modèle comporte le nom du modèle et la liste de ses options, qui peuvent être ajoutées, retirées et réordonnées. Chaque option comporte:
+- Son type: case à cocher, nombre, liste de choix ou texte
+- Son nom, qui devient la clé sous laquelle la valeur est rangée dans le joueur (deux options ne peuvent donc pas porter le même nom)
+- L'emplacement de sa valeur dans le joueur: le nom du joueur (options de type texte ou liste uniquement), son état statique ou son état dynamique
+- Une case à cocher indiquant si une même valeur ne peut être portée que par un seul joueur de la partie
+- Une description (optionnelle)
+- Les paramètres propres à son type: minimum, maximum et incrément pour un nombre ; choix possibles (un par ligne) pour une liste
+- Une valeur par défaut (optionnelle, la première valeur disponible étant retenue sinon), pouvant utiliser les constantes d'exécution de la bibliothèque `multiplayer` (`%%USERNAME%%`, `%%RANDOM_NUMBER%%`, `%%RANDOM_CHOICE%%`...)
+
+La cohérence de chaque option est contrôlée par le frontend avant l'envoi du modèle ; les autres règles (utilisation des constantes d'exécution, valeur par défaut hors des valeurs possibles...) sont contrôlées par le serveur multiplayer, dont le message d'erreur est alors affiché.
 
 #### Zone principale en mode "Réglages du serveur"
 

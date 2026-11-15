@@ -8,18 +8,29 @@ graphical toolkit, so that they can be read and tested on their own.
 None of the functions of this module performs any input or output.
 """
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from .constants import (
+    NAME_OPTION_KINDS,
+    PLAYER_NAME_ATTRIBUTE,
     AccessLevel,
     GameAction,
     GameState,
     MainAreaMode,
+    OptionKind,
+    OptionTarget,
     ParticipationRole,
     UserRole,
 )
-from .models import GameSummary, GroupSummary, ServerConfig
+from .models import (
+    GameSummary,
+    GroupSummary,
+    OptionDefinition,
+    OptionValue,
+    ServerConfig,
+)
 
 # Symbol displayed instead of a maximum number when it is unlimited.
 UNLIMITED_SYMBOL = "∞"
@@ -154,19 +165,25 @@ def format_capacity(count: int, maximum: int | None) -> str:
     return f"{count}/{maximum if maximum is not None else UNLIMITED_SYMBOL}"
 
 
-def menu_entries(level: AccessLevel) -> tuple[MainAreaMode, ...]:
+def menu_entries(
+    level: AccessLevel, *, player_templates: bool = True
+) -> tuple[MainAreaMode, ...]:
     """Returns the modes offered by the menu area.
 
     Args:
         level (AccessLevel): The current access level of the frontend.
+        player_templates (bool): Whether the server offers the player
+            creation templates. Defaults to `True`.
 
     Returns:
         tuple[MainAreaMode, ...]: The modes the user may select.
     """
     if level >= AccessLevel.ADMIN:
+        templates = (MainAreaMode.PLAYER_TEMPLATES,) if player_templates else ()
         return (
             MainAreaMode.HOME,
             MainAreaMode.USER_MANAGEMENT,
+            *templates,
             MainAreaMode.SERVER_SETTINGS,
         )
     return (MainAreaMode.HOME,)
@@ -316,7 +333,12 @@ def game_actions(
     actions: list[GameActionKind] = []
 
     if participation is None:
-        may_play = authenticated or settings.unauthenticated_player_join_allowed
+        # The server reserves the player creation form to an authenticated
+        # user, whatever its configuration.
+        may_play = authenticated or (
+            settings.unauthenticated_player_join_allowed
+            and not game.has_player_factory
+        )
         if may_play and game.state is GameState.PENDING and game.has_player_room:
             actions.append(GameActionKind.PLAY)
         may_spectate = (
@@ -425,3 +447,413 @@ def visible_groups(
         for group in groups
         if username not in bans.get(group.group_id, ())
     ]
+
+
+# ---------------------------------------------------------------------- #
+# Player creation templates
+# ---------------------------------------------------------------------- #
+# Texts of the default value of a `CHECK` option in the template editor.
+CHECK_DEFAULT_TRUE = "true"
+CHECK_DEFAULT_FALSE = "false"
+
+
+class OptionDraftError(ValueError):
+    """Raised when an option typed in the template editor is not valid.
+
+    Attributes:
+        key (str): The translation key of the message describing the error.
+        index (int | None): The position of the option in the template,
+            starting at 1, when known.
+    """
+
+    def __init__(self, key: str, index: int | None = None):
+        """Initializes the exception.
+
+        Args:
+            key (str): The translation key of the message describing the
+                error.
+            index (int | None): The position of the option in the template,
+                starting at 1, when known. Defaults to `None`.
+        """
+        super().__init__(f"Invalid option definition ({key}, index {index}).")
+        self.key: str = key
+        self.index: int | None = index
+
+
+@dataclass
+class OptionDraft:
+    """An option of a template, as typed in the template editor.
+
+    Every field holds the text typed by the administrator, converted into an
+    `OptionDefinition` by `build_option` when the template is saved.
+
+    Attributes:
+        kind (OptionKind): The type of the option.
+        name (str): The name of the option.
+        description (str): The description of the option.
+        target (OptionTarget): Where the value is stored in the player.
+        unicity (bool): Whether a value may only be held by a single player.
+        default (str): The default value, `""` for the first available
+            value. For a `CHECK` option, `"true"` or `"false"`.
+        minimum (str): The minimum of a `RANGE` option, `""` for none.
+        maximum (str): The maximum of a `RANGE` option, `""` for none.
+        step (str): The increment of a `RANGE` option, `""` for `1`.
+        choices (list[str]): The choices of a `LIST` option.
+    """
+
+    kind: OptionKind = OptionKind.TEXT
+    name: str = ""
+    description: str = ""
+    target: OptionTarget = OptionTarget.STATIC
+    unicity: bool = False
+    default: str = ""
+    minimum: str = ""
+    maximum: str = ""
+    step: str = ""
+    choices: list[str] = field(default_factory=list)
+
+
+def option_targets(kind: OptionKind) -> tuple[OptionTarget, ...]:
+    """Returns the places where the value of an option may be stored.
+
+    The name of a player is a string, so only a text or a list option may
+    give its value to the name of the player.
+
+    Args:
+        kind (OptionKind): The type of the option.
+
+    Returns:
+        tuple[OptionTarget, ...]: The possible targets, in display order.
+    """
+    if kind in NAME_OPTION_KINDS:
+        return (OptionTarget.ATTRIBUTE, OptionTarget.STATIC, OptionTarget.DYNAMIC)
+    return (OptionTarget.STATIC, OptionTarget.DYNAMIC)
+
+
+def option_kind_label_key(kind: OptionKind) -> str:
+    """Returns the translation key naming an option type.
+
+    Args:
+        kind (OptionKind): The type to name.
+
+    Returns:
+        str: The translation key of the name of the type.
+    """
+    return f"option.kind_{kind.value.lower()}"
+
+
+def option_target_label_key(target: OptionTarget) -> str:
+    """Returns the translation key naming the target of an option.
+
+    Args:
+        target (OptionTarget): The target to name.
+
+    Returns:
+        str: The translation key of the name of the target.
+    """
+    return f"option.target_{target.value.lower()}"
+
+
+def parse_number(text: str) -> int | float | None:
+    """Converts a number typed by the user.
+
+    A decimal comma is accepted as well as a decimal point. An integer stays
+    an integer, so that an integer option is not turned into a decimal one.
+
+    Args:
+        text (str): The typed text.
+
+    Returns:
+        int | float | None: The number, or `None` when the text is empty.
+
+    Raises:
+        ValueError: If the text is not a finite number.
+    """
+    cleaned = text.strip().replace(",", ".")
+    if not cleaned:
+        return None
+    try:
+        return int(cleaned)
+    except ValueError:
+        number = float(cleaned)
+    if not math.isfinite(number):
+        raise ValueError(f"Not a finite number: {text!r}.")
+    return number
+
+
+def format_number(number: float | None) -> str:
+    """Formats a number for a text field of the template editor.
+
+    Args:
+        number (float | None): The number to format, integer or decimal.
+
+    Returns:
+        str: The formatted number, `""` when there is none.
+    """
+    return "" if number is None else str(number)
+
+
+def parse_choices(text: str) -> list[str]:
+    """Splits the choices of a list option typed one per line.
+
+    Args:
+        text (str): The typed text.
+
+    Returns:
+        list[str]: The non-empty choices, without surrounding spaces.
+    """
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def build_option(draft: OptionDraft, index: int | None = None) -> OptionDefinition:
+    """Converts an option typed in the template editor into a definition.
+
+    Only the consistency of the fields is checked here. The rules depending
+    on the multiplayer library, such as the use of the runtime constants or a
+    default value outside the possible values, are checked by the server.
+
+    Args:
+        draft (OptionDraft): The typed option.
+        index (int | None): The position of the option in the template,
+            starting at 1, reported in the error. Defaults to `None`.
+
+    Returns:
+        OptionDefinition: The definition to send to the server.
+
+    Raises:
+        OptionDraftError: If the option is not valid. Its `key` attribute
+            gives the translation key of the message to display.
+    """
+    name = draft.name.strip()
+    if not name:
+        raise OptionDraftError("templates.error_name_required", index)
+    if draft.target not in option_targets(draft.kind):
+        raise OptionDraftError("templates.error_target", index)
+
+    default: OptionValue = draft.default.strip() or None
+    minimum: int | float | None = None
+    maximum: int | float | None = None
+    step: int | float = 1
+    choices: tuple[str, ...] = ()
+
+    if draft.kind is OptionKind.CHECK:
+        if default not in (None, CHECK_DEFAULT_TRUE, CHECK_DEFAULT_FALSE):
+            raise OptionDraftError("templates.error_check_default", index)
+        default = None if default is None else default == CHECK_DEFAULT_TRUE
+    elif draft.kind is OptionKind.RANGE:
+        try:
+            minimum = parse_number(draft.minimum)
+            maximum = parse_number(draft.maximum)
+            parsed_step = parse_number(draft.step)
+        except ValueError:
+            raise OptionDraftError("templates.error_number", index) from None
+        if parsed_step is not None:
+            if parsed_step <= 0:
+                raise OptionDraftError("templates.error_step", index)
+            step = parsed_step
+        if minimum is not None and maximum is not None and minimum > maximum:
+            raise OptionDraftError("templates.error_bounds", index)
+        if isinstance(default, str) and "%%" not in default:
+            try:
+                default = parse_number(default)
+            except ValueError:
+                raise OptionDraftError("templates.error_number", index) from None
+    elif draft.kind is OptionKind.LIST:
+        choices = tuple(choice.strip() for choice in draft.choices if choice.strip())
+        if not choices:
+            raise OptionDraftError("templates.error_choices", index)
+        if len(set(choices)) != len(choices):
+            raise OptionDraftError("templates.error_duplicate_choice", index)
+    elif draft.kind is OptionKind.TEXT:
+        # A text default keeps its spaces: they belong to the value.
+        default = draft.default or None
+
+    return OptionDefinition(
+        kind=draft.kind,
+        name=name,
+        description=draft.description.strip(),
+        default=default,
+        min_value=minimum,
+        max_value=maximum,
+        step=step,
+        choices=choices,
+        unicity=draft.unicity,
+        target=draft.target,
+        attribute=(
+            PLAYER_NAME_ATTRIBUTE if draft.target is OptionTarget.ATTRIBUTE else None
+        ),
+    )
+
+
+def build_options(drafts: list[OptionDraft]) -> list[OptionDefinition]:
+    """Converts every option typed in the template editor into a definition.
+
+    Args:
+        drafts (list[OptionDraft]): The typed options, in their order.
+
+    Returns:
+        list[OptionDefinition]: The definitions to send to the server.
+
+    Raises:
+        OptionDraftError: If an option is not valid, or if two options share
+            the same name, which the server refuses since the name of an
+            option becomes its key in the state of the player.
+    """
+    options: list[OptionDefinition] = []
+    names: set[str] = set()
+    for index, draft in enumerate(drafts, start=1):
+        option = build_option(draft, index)
+        if option.name in names:
+            raise OptionDraftError("templates.error_duplicate_name", index)
+        names.add(option.name)
+        options.append(option)
+    return options
+
+
+def draft_from_option(option: OptionDefinition) -> OptionDraft:
+    """Converts an option read from the server into an editable option.
+
+    Args:
+        option (OptionDefinition): The option of the template.
+
+    Returns:
+        OptionDraft: The option, as displayed by the template editor.
+    """
+    if isinstance(option.default, bool):
+        default = CHECK_DEFAULT_TRUE if option.default else CHECK_DEFAULT_FALSE
+    elif isinstance(option.default, (int, float)):
+        default = format_number(option.default)
+    else:
+        default = option.default or ""
+    is_range = option.kind is OptionKind.RANGE
+    return OptionDraft(
+        kind=option.kind,
+        name=option.name,
+        description=option.description,
+        target=option.target,
+        unicity=option.unicity,
+        default=default,
+        minimum=format_number(option.min_value) if is_range else "",
+        maximum=format_number(option.max_value) if is_range else "",
+        step=format_number(option.step) if is_range and option.step != 1 else "",
+        choices=list(option.choices),
+    )
+
+
+# ---------------------------------------------------------------------- #
+# Player creation forms
+# ---------------------------------------------------------------------- #
+def same_option_value(first: OptionValue, second: OptionValue) -> bool:
+    """Tells whether two values of an option are the same.
+
+    Decimal values are compared with a tolerance, like the multiplayer
+    library does, and a boolean never equals a number.
+
+    Args:
+        first (OptionValue): The first value.
+        second (OptionValue): The second value.
+
+    Returns:
+        bool: `True` when the two values are the same.
+    """
+    if isinstance(first, bool) or isinstance(second, bool):
+        return isinstance(first, bool) and isinstance(second, bool) and first == second
+    if isinstance(first, (int, float)) and isinstance(second, (int, float)):
+        return math.isclose(first, second, rel_tol=1e-9, abs_tol=1e-9)
+    return first == second
+
+
+def is_excluded(value: OptionValue, exclusions: tuple[OptionValue, ...]) -> bool:
+    """Tells whether a value is already held by a player of the game.
+
+    Args:
+        value (OptionValue): The value to check.
+        exclusions (tuple[OptionValue, ...]): The values already held.
+
+    Returns:
+        bool: `True` when the value is among the exclusions.
+    """
+    return any(same_option_value(value, excluded) for excluded in exclusions)
+
+
+def available_choices(
+    option: OptionDefinition, exclusions: tuple[OptionValue, ...]
+) -> list[str]:
+    """Returns the choices of a list option still available to a new player.
+
+    Args:
+        option (OptionDefinition): The list option.
+        exclusions (tuple[OptionValue, ...]): The values already held by the
+            players of the game.
+
+    Returns:
+        list[str]: The available choices, in their order of definition.
+    """
+    if not option.unicity:
+        return list(option.choices)
+    return [choice for choice in option.choices if not is_excluded(choice, exclusions)]
+
+
+def form_value(option: OptionDefinition, raw: object) -> OptionValue:
+    """Converts the value of a field of the player creation form.
+
+    Args:
+        option (OptionDefinition): The option the field belongs to.
+        raw (object): The value of the field.
+
+    Returns:
+        OptionValue: The value to send to the server, or `None` when the
+        field is empty.
+    """
+    if option.kind is OptionKind.CHECK:
+        return bool(raw)
+    if option.kind is OptionKind.RANGE:
+        if raw is None or raw == "" or isinstance(raw, bool):
+            return None
+        try:
+            number = float(raw) if isinstance(raw, str) else raw
+        except ValueError:
+            return None
+        if not isinstance(number, (int, float)):
+            return None
+        if option.is_integer and float(number).is_integer():
+            return int(number)
+        return float(number)
+    if raw is None:
+        return None if option.kind is OptionKind.LIST else ""
+    return str(raw)
+
+
+def form_value_problem(
+    option: OptionDefinition, value: OptionValue, exclusions: tuple[OptionValue, ...]
+) -> str | None:
+    """Checks a value of the player creation form before it is sent.
+
+    Args:
+        option (OptionDefinition): The option the value belongs to.
+        value (OptionValue): The value converted by `form_value`.
+        exclusions (tuple[OptionValue, ...]): The values already held by the
+            players of the game.
+
+    Returns:
+        str | None: The translation key of the message describing the
+        problem, or `None` when the value may be sent.
+    """
+    if value is None:
+        return "player_form.error_required"
+    if option.unicity and is_excluded(value, exclusions):
+        return "player_form.error_taken"
+    if option.kind is OptionKind.LIST and value not in option.choices:
+        return "player_form.error_required"
+    if option.kind is OptionKind.RANGE and isinstance(value, (int, float)):
+        if option.min_value is not None and value < option.min_value - 1e-9:
+            return "player_form.error_range"
+        if option.max_value is not None and value > option.max_value + 1e-9:
+            return "player_form.error_range"
+        if option.is_integer and not float(value).is_integer():
+            return "player_form.error_step"
+        reference = option.min_value if option.min_value is not None else 0
+        steps = (value - reference) / option.step
+        if not math.isclose(steps, round(steps), rel_tol=1e-9, abs_tol=1e-6):
+            return "player_form.error_step"
+    return None

@@ -22,6 +22,7 @@ from .home import HomeArea
 from .menu import MenuArea
 from .server_info import ServerInfoArea
 from .settings import SettingsArea
+from .templates import TemplatesArea
 from .users import UsersArea
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,7 @@ class PageView:
         self.__home: HomeArea | None = None
         self.__users: UsersArea | None = None
         self.__settings: SettingsArea | None = None
+        self.__templates: TemplatesArea | None = None
         self.__signature: tuple[Any, ...] = state.signature()
         self.render_main()
 
@@ -81,10 +83,13 @@ class PageView:
             self.__home = None
             self.__users = None
             self.__settings = None
+            self.__templates = None
             if self.state.mode is MainAreaMode.SERVER_SETTINGS:
                 self.__settings = SettingsArea(self.state, self.render)
             elif self.state.mode is MainAreaMode.USER_MANAGEMENT:
                 self.__users = UsersArea(self.state, self.render)
+            elif self.state.mode is MainAreaMode.PLAYER_TEMPLATES:
+                self.__templates = TemplatesArea(self.state, self.render)
             else:
                 self.__home = HomeArea(self.state, self.render)
 
@@ -105,7 +110,10 @@ class PageView:
         )
         if shutdown:
             ui.notify(state.translate("connect.server_shutdown"), type="warning")
-        await self._refresh_and_redraw()
+        # The values taken in a game only concern an open player creation
+        # form, which reads them from the state by itself.
+        if state.apply_notifications(messages):
+            await self._refresh_and_redraw()
 
     async def _periodic_refresh(self) -> None:
         """Reloads the data of the server and detects a lost connection."""
