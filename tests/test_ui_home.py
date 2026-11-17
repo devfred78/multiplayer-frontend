@@ -474,6 +474,40 @@ async def test_clicking_a_group_displays_games_in_a_wrapping_row(
     await ui_user.should_see(game2_name)
 
 
+async def test_opening_a_group_closes_the_other_group(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Opening a group closes the area listing the games of another group."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    first_group_name = unique_name("group1")
+    second_group_name = unique_name("group2")
+    first_game_name = unique_name("game1")
+    second_game_name = unique_name("game2")
+    first_group_id = ui_state.create_group(first_group_name)
+    second_group_id = ui_state.create_group(second_group_name)
+    ui_state.create_game(first_game_name, group_id=first_group_id)
+    ui_state.create_game(second_game_name, group_id=second_group_id)
+    ui_state.logout()
+    await ui_user.open("/")
+
+    await click_on(ui_user, first_group_name)
+    await ui_user.should_see(
+        ui_state.translate("group.opened", name=first_group_name)
+    )
+    await ui_user.should_see(first_game_name)
+
+    await click_on(ui_user, second_group_name)
+    await ui_user.should_see(
+        ui_state.translate("group.opened", name=second_group_name)
+    )
+    await ui_user.should_see(second_game_name)
+    await ui_user.should_not_see(
+        ui_state.translate("group.opened", name=first_group_name)
+    )
+    await ui_user.should_not_see(first_game_name)
+
+
 async def test_a_protected_group_asks_for_its_password(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
@@ -672,6 +706,28 @@ async def test_clicking_a_game_shows_its_details(
     await eventually(
         lambda: not shows_button(ui_user, ui_state.translate("game.play"))
     )
+
+
+async def test_opening_a_game_closes_the_other_game_details(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Opening a game closes the details area of any other opened game."""
+    ui_state.connect(running_server.host, running_server.port)
+    first_name = unique_name("first_game")
+    second_name = unique_name("second_game")
+    first_id = ui_state.create_game(first_name, max_players=2)
+    second_id = ui_state.create_game(second_name, max_players=2)
+    await ui_user.open("/")
+
+    await click_on(ui_user, first_name)
+    await eventually(lambda: ui_state.open_games == {first_id})
+
+    await click_on(ui_user, second_name)
+    await eventually(
+        lambda: ui_state.open_games == {second_id}
+        and shows_button(ui_user, ui_state.translate("game.play"))
+    )
+    assert ui_state.open_games == {second_id}
 
 
 async def test_opening_a_game_keeps_all_game_squares_rendered(

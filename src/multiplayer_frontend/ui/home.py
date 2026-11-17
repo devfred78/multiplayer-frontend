@@ -398,7 +398,10 @@ class HomeArea:
             failure_key="group.wrong_password",
         )
         if succeeded:
-            state.open_groups.add(group.group_id)
+            for opened_id in state.open_groups - {group.group_id}:
+                for opened_game in state.games_of_group(opened_id):
+                    state.open_games.discard(opened_game.game_id)
+            state.open_groups = {group.group_id}
         self.__on_change()
 
     def _open_group_choice_dialog(self, group: GroupSummary) -> None:
@@ -644,7 +647,7 @@ class HomeArea:
         if game.game_id in state.open_games:
             state.open_games.discard(game.game_id)
         else:
-            state.open_games.add(game.game_id)
+            state.open_games = {game.game_id}
             await guarded(state, state.load_participants, game.game_id)
         self.__on_change()
 
