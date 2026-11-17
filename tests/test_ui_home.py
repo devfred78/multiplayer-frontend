@@ -674,6 +674,31 @@ async def test_clicking_a_game_shows_its_details(
     )
 
 
+async def test_opening_a_game_keeps_all_game_squares_rendered(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Opening one game displays its details while all game squares stay visible."""
+    ui_state.connect(running_server.host, running_server.port)
+    first_name = unique_name("first_game")
+    second_name = unique_name("second_game")
+    third_name = unique_name("third_game")
+    ui_state.create_game(first_name, max_players=2)
+    ui_state.create_game(second_name, max_players=2)
+    ui_state.create_game(third_name, max_players=2)
+    await ui_user.open("/")
+
+    await ui_user.should_see(first_name)
+    await ui_user.should_see(second_name)
+    await ui_user.should_see(third_name)
+
+    await click_on(ui_user, first_name)
+    await eventually(lambda: shows_button(ui_user, ui_state.translate("game.play")))
+
+    await ui_user.should_see(first_name)
+    await ui_user.should_see(second_name)
+    await ui_user.should_see(third_name)
+
+
 async def test_the_participants_of_a_game_created_by_another_are_hidden(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:

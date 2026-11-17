@@ -323,12 +323,12 @@ class HomeArea:
                     "text-sm text-gray-500"
                 )
                 return
+            with ui.row().classes("gap-3 flex-wrap"):
+                for group in groups:
+                    group_square(state, group, self._click_group)
             for group in groups:
-                with ui.column().classes("gap-2"):
-                    with ui.row().classes("gap-3 flex-wrap"):
-                        group_square(state, group, self._click_group)
-                    if group.group_id in state.open_groups:
-                        self._render_group_games(group)
+                if group.group_id in state.open_groups:
+                    self._render_group_games(group)
 
     def _render_group_games(self, group: GroupSummary) -> None:
         """Draws the area holding the games of an opened group.
@@ -349,10 +349,10 @@ class HomeArea:
                 return
             with ui.row().classes("gap-3 flex-wrap"):
                 for game in games:
-                    with ui.column().classes("gap-2"):
-                        self._render_game_square(game)
-                        if game.game_id in state.open_games:
-                            self._render_game_details(game)
+                    self._render_game_square(game)
+            for game in games:
+                if game.game_id in state.open_games:
+                    self._render_game_details(game)
 
     async def _click_group(self, group: GroupSummary) -> None:
         """Handles a click on a group square.
@@ -604,12 +604,12 @@ class HomeArea:
                     "text-sm text-gray-500"
                 )
                 return
+            with ui.row().classes("gap-3 flex-wrap"):
+                for game in games:
+                    self._render_game_square(game)
             for game in games:
-                with ui.column().classes("gap-2"):
-                    with ui.row().classes("gap-3 flex-wrap"):
-                        self._render_game_square(game)
-                    if game.game_id in state.open_games:
-                        self._render_game_details(game)
+                if game.game_id in state.open_games:
+                    self._render_game_details(game)
 
     def _render_game_square(self, game: GameSummary) -> None:
         """Draws the square of a game, framed in gold when the user created it.
@@ -672,7 +672,7 @@ class HomeArea:
         )
 
         with ui.column().classes("mf-panel w-full gap-2"):
-            with ui.row().classes("gap-4 items-center"):
+            with ui.row().classes("gap-2 flex-wrap items-center"):
                 ui.label(
                     f"{state.translate('game.state')}: "
                     f"{state.translate(game_state_label_key(game.state))}"
@@ -699,7 +699,7 @@ class HomeArea:
                 game, can_ban=GameActionKind.MANAGE in actions
             )
 
-            with ui.row().classes("gap-2"):
+            with ui.row().classes("gap-2 flex-wrap"):
                 for action in actions:
                     button = ui.button(
                         state.translate(ACTION_LABELS[action]),
@@ -734,7 +734,7 @@ class HomeArea:
                 "text-sm text-gray-500"
             )
             return
-        with ui.column().classes("gap-1 w-full max-w-xl"):
+        with ui.column().classes("gap-1 w-full"):
             for player, role in participants:
                 self._render_participant(game, player, role, can_ban=can_ban)
 
