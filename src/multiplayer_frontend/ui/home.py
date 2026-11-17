@@ -672,6 +672,7 @@ class HomeArea:
         )
 
         with ui.column().classes("mf-panel w-full gap-2"):
+            ui.label(game.name).classes("text-lg font-medium")
             with ui.row().classes("gap-2 flex-wrap items-center"):
                 ui.label(
                     f"{state.translate('game.state')}: "
