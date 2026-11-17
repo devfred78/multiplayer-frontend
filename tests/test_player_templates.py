@@ -682,6 +682,41 @@ async def test_playing_a_game_with_a_template_fills_the_form(
     assert game is not None and game.state is GameState.PENDING
 
 
+async def test_the_game_details_show_the_first_two_player_option_values(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Each player displays the values of the first two options of the form."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    character_class = OptionDefinition(
+        kind=OptionKind.LIST,
+        name="Class",
+        choices=("mage", "rogue"),
+        target=OptionTarget.STATIC,
+    )
+    template_id = ui_state.save_factory_template(
+        None, unique_name("template"), [COLOUR, NICKNAME, character_class]
+    )
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, max_players=2, factory_template_id=template_id)
+    factory = ui_state.game_factory(game_id)
+    ui_state.join_game_with_factory(
+        game_id,
+        {
+            factory.options[0].option.option_id: "black",
+            factory.options[1].option.option_id: "Black knight",
+            factory.options[2].option.option_id: "mage",
+        },
+    )
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+
+    await ui_user.should_see("Colour: black")
+    await ui_user.should_see("Nickname: Black knight")
+    await ui_user.should_not_see("Class: mage")
+
+
 async def test_a_taken_value_is_refused_by_the_form(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:

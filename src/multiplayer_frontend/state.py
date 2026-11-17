@@ -910,8 +910,11 @@ class ApplicationState:
             role it holds in the game, or `None` when the frontend is not
             allowed to see them, or did not read them yet.
         """
+        cached = self.__game_participants.get(game_id)
+        if cached is not None:
+            return cached
         if self.access_level < AccessLevel.ADMIN:
-            return self.__game_participants.get(game_id)
+            return None
         participants: list[tuple[PlayerRecord, str]] = []
         for player in self.players:
             for participation in player.games:
@@ -922,17 +925,15 @@ class ApplicationState:
     def load_participants(self, game_id: str) -> None:
         """Reads the players and spectators of a game from the server.
 
-        A server administrator already knows them from the list of all
-        players, so nothing is requested at that level. A refusal of the
-        server is not an error: it means that the participants are only
-        visible to the server administrators, the administrators of the group
-        of the game and its creator.
+        The list is read for every access level, so that the values chosen in
+        the player creation form of the game are available to a server
+        administrator too. A refusal of the server is not an error: it means
+        that the participants are only visible to the server administrators,
+        the administrators of the group of the game and its creator.
 
         Args:
             game_id (str): The identifier of the game.
         """
-        if self.access_level >= AccessLevel.ADMIN:
-            return
         try:
             participants = self.session.list_game_participants(game_id)
         except ServerCommunicationError as exc:

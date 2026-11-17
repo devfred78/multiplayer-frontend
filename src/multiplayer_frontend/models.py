@@ -537,6 +537,38 @@ class GameParticipation:
 
 
 @dataclass(frozen=True)
+class PlayerOption:
+    """A value chosen for an option of a player creation form.
+
+    Attributes:
+        option_id (str): The identifier of the option.
+        name (str): The name of the option.
+        value (OptionValue): The value chosen for the player.
+    """
+
+    option_id: str
+    name: str
+    value: OptionValue = None
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> PlayerOption:
+        """Builds a player option value from a response payload.
+
+        Args:
+            payload (dict[str, Any]): One entry of the `options` array of a
+                participant of a `GAME_PARTICIPANTS_LIST_RESPONSE` message.
+
+        Returns:
+            PlayerOption: The built snapshot.
+        """
+        return cls(
+            option_id=_as_str(payload.get("option_id")),
+            name=_as_str(payload.get("name")),
+            value=_as_option_value(payload.get("value")),
+        )
+
+
+@dataclass(frozen=True)
 class PlayerRecord:
     """A player known by the multiplayer server.
 
@@ -547,6 +579,8 @@ class PlayerRecord:
         is_persistent (bool): Whether the player belongs to a user account.
         games (tuple[GameParticipation, ...]): The games the player takes part
             in.
+        options (tuple[PlayerOption, ...]): The values chosen in the player
+            creation form of the game, in the order of its options.
     """
 
     player_id: str
@@ -554,6 +588,7 @@ class PlayerRecord:
     connected: bool = False
     is_persistent: bool = False
     games: tuple[GameParticipation, ...] = field(default_factory=tuple)
+    options: tuple[PlayerOption, ...] = field(default_factory=tuple)
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> PlayerRecord:
@@ -561,12 +596,14 @@ class PlayerRecord:
 
         Args:
             payload (dict[str, Any]): One entry of the `players` array of a
-                `PLAYER_LIST_ALL_RESPONSE` message.
+                `PLAYER_LIST_ALL_RESPONSE` message, or of the `participants`
+                array of a `GAME_PARTICIPANTS_LIST_RESPONSE` message.
 
         Returns:
             PlayerRecord: The built snapshot.
         """
         games = payload.get("games")
+        options = payload.get("options")
         return cls(
             player_id=_as_str(payload.get("player_id")),
             name=_as_str(payload.get("name")),
@@ -579,7 +616,15 @@ class PlayerRecord:
             )
             if isinstance(games, list)
             else (),
+            options=tuple(
+                PlayerOption.from_payload(item)
+                for item in options
+                if isinstance(item, dict)
+            )
+            if isinstance(options, list)
+            else (),
         )
+
 
 
 @dataclass(frozen=True)

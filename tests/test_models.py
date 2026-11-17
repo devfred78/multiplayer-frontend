@@ -14,6 +14,7 @@ from multiplayer_frontend.models import (
     GameParticipation,
     GameSummary,
     GroupSummary,
+    PlayerOption,
     PlayerRecord,
     ServerConfig,
     ServerInfo,
@@ -372,6 +373,26 @@ def test_a_player_without_game_is_parsed() -> None:
     player = PlayerRecord.from_payload({"player_id": "uuid-1", "name": "Alice"})
 
     assert player.games == ()
+
+
+def test_a_player_holds_the_values_of_its_creation_form() -> None:
+    """A participant carries the values chosen for the options of the form."""
+    player = PlayerRecord.from_payload(
+        {
+            "player_id": "uuid-1",
+            "name": "Alice",
+            "role": "PLAYER",
+            "options": [
+                {"option_id": "option-1", "name": "Colour", "value": "white"},
+                {"option_id": "option-2", "name": "Nickname", "value": "Ace"},
+            ],
+        }
+    )
+
+    assert player.options == (
+        PlayerOption(option_id="option-1", name="Colour", value="white"),
+        PlayerOption(option_id="option-2", name="Nickname", value="Ace"),
+    )
 
 
 def test_an_unknown_participation_role_falls_back_to_player() -> None:

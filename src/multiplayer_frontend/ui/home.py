@@ -19,7 +19,13 @@ from typing import Any
 from nicegui import ui
 
 from ..constants import AccessLevel, GameAction, GameState, ParticipationRole, UserRole
-from ..models import DiscoveredServer, GameSummary, GroupSummary, PlayerRecord
+from ..models import (
+    DiscoveredServer,
+    GameSummary,
+    GroupSummary,
+    PlayerOption,
+    PlayerRecord,
+)
 from ..state import ApplicationState
 from ..viewmodel import (
     GameActionKind,
@@ -56,6 +62,26 @@ ACTION_LABELS: dict[GameActionKind, str] = {
     GameActionKind.MANAGE: "game.manage",
     GameActionKind.LEAVE: "game.leave",
 }
+
+
+def _player_option_text(state: ApplicationState, option: PlayerOption) -> str:
+    """Describes a value chosen in the player creation form of a game.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+        option (PlayerOption): The option and the value chosen for a player.
+
+    Returns:
+        str: The name of the option followed by the chosen value.
+    """
+    value = option.value
+    if isinstance(value, bool):
+        text = state.translate("common.yes" if value else "common.no")
+    elif value is None:
+        text = state.translate("common.none")
+    else:
+        text = str(value)
+    return f"{option.name}: {text}"
 
 
 class HomeArea:
@@ -766,7 +792,12 @@ class HomeArea:
                 size=32,
                 is_admin=is_admin,
             )
-            ui.label(player.name).classes("grow")
+            with ui.column().classes("grow gap-0"):
+                ui.label(player.name)
+                for option in player.options[:2]:
+                    ui.label(_player_option_text(state, option)).classes(
+                        "text-xs text-gray-600"
+                    )
             ui.label(state.translate(participation_role_label_key(role))).classes(
                 "text-sm text-gray-600"
             )
