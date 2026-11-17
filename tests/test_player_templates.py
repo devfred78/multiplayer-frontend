@@ -103,6 +103,7 @@ def test_an_option_is_read_from_the_server_and_sent_back() -> None:
             "step": 1,
             "choices": [],
             "unicity": False,
+            "hide": True,
             "target": "DYNAMIC",
             "attribute": None,
             "key": "Level",
@@ -113,6 +114,7 @@ def test_an_option_is_read_from_the_server_and_sent_back() -> None:
     assert option.target is OptionTarget.DYNAMIC
     assert option.attribute is None
     assert option.option_id == "id-1"
+    assert option.hide
     assert option.is_integer
     assert option.to_payload() == {
         "type": "RANGE",
@@ -120,6 +122,7 @@ def test_an_option_is_read_from_the_server_and_sent_back() -> None:
         "description": "Difficulty",
         "default": "%%RANDOM_NUMBER%%",
         "unicity": False,
+        "hide": True,
         "target": "DYNAMIC",
         "min": 1,
         "max": 5,
@@ -132,6 +135,7 @@ def test_an_option_giving_the_name_of_the_player_names_its_attribute() -> None:
     payload = NICKNAME.to_payload()
 
     assert payload["attribute"] == "name"
+    assert payload["hide"] is False
     assert "choices" not in payload
     assert OptionDefinition.from_payload(payload).attribute == "name"
 
@@ -285,6 +289,7 @@ def test_two_options_cannot_share_a_name() -> None:
         OptionDefinition(
             kind=OptionKind.RANGE, name="Level", min_value=0, max_value=1, step=0.25
         ),
+        OptionDefinition(kind=OptionKind.TEXT, name="Secret", hide=True),
     ],
 )
 def test_an_option_of_a_template_is_edited_unchanged(option: OptionDefinition) -> None:
@@ -551,7 +556,7 @@ async def test_the_player_templates_are_refused_below_the_administration_level(
 async def test_a_template_is_created_from_the_editor(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """The editor creates a template with a unique list option."""
+    """The editor creates a template with a unique, hidden list option."""
     await _open_templates(ui_user, ui_state, running_server)
     name = unique_name("template")
 
@@ -562,6 +567,7 @@ async def test_a_template_is_created_from_the_editor(
     await fill(ui_user, ui_state.translate("option.name"), "Colour")
     await fill(ui_user, ui_state.translate("option.choices"), "white\nblack\n")
     await tick(ui_user, ui_state.translate("option.unicity"))
+    await tick(ui_user, ui_state.translate("option.hide"))
     await press(ui_user, ui_state.translate("common.save"))
 
     await notified(ui_user, ui_state.translate("templates.saved", name=name))
@@ -573,6 +579,7 @@ async def test_a_template_is_created_from_the_editor(
             name="Colour",
             choices=("white", "black"),
             unicity=True,
+            hide=True,
             option_id=template.options[0].option_id,
             key="Colour",
         ),
@@ -680,6 +687,38 @@ async def test_playing_a_game_with_a_template_fills_the_form(
     )
     game = ui_state.game(game_id)
     assert game is not None and game.state is GameState.PENDING
+
+
+async def test_a_hidden_option_is_left_out_of_the_player_form(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """An option marked as hidden is not displayed when creating a player."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    hidden = OptionDefinition(
+        kind=OptionKind.TEXT, name="Secret", default="hidden", hide=True
+    )
+    template_id = ui_state.save_factory_template(
+        None, unique_name("template"), [COLOUR, hidden]
+    )
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, max_players=2, factory_template_id=template_id)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.play"))
+    await ui_user.should_see(ui_state.translate("player_form.title", name=name))
+    await ui_user.should_see("Colour")
+    await ui_user.should_not_see("Secret")
+    await fill(ui_user, "Colour", "black")
+    await press(ui_user, ui_state.translate("player_form.join"))
+
+    await ui_user.should_see(
+        ui_state.translate("game.simulated_player_title"), retries=50
+    )
+    player = next(player for player, _ in ui_state.participants(game_id) or [])
+    values = {option.name: option.value for option in player.options}
+    assert values["Secret"] == "hidden"
 
 
 async def test_the_game_details_show_the_first_two_player_option_values(

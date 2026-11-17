@@ -97,6 +97,9 @@ class PlayerForm:
         self.__revision: int = state.factory_revision
         self.__fields: list[_Field] = []
         known = state.factory_exclusions(game.game_id)
+        # Options marked as hidden are not part of the form: the server gives
+        # them their proposed value when the player is created.
+        visible = [entry for entry in factory.options if not entry.option.hide]
 
         with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes(
             "w-[32rem] max-w-full"
@@ -108,11 +111,11 @@ class PlayerForm:
             ui.label(state.translate("player_form.intro")).classes(
                 "text-sm text-gray-600"
             )
-            if not factory.options:
+            if not visible:
                 ui.label(state.translate("player_form.no_option")).classes(
                     "text-sm text-gray-500"
                 )
-            for entry in factory.options:
+            for entry in visible:
                 exclusions = known.get(entry.option.option_id, entry.exclusions)
                 self.__fields.append(self._render_field(entry, exclusions))
             with ui.row().classes("justify-end w-full"):

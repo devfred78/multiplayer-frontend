@@ -518,6 +518,8 @@ class OptionDraft:
         description (str): The description of the option.
         target (OptionTarget): Where the value is stored in the player.
         unicity (bool): Whether a value may only be held by a single player.
+        hide (bool): Whether the option is hidden from the player creation
+            form of the games created from the template.
         default (str): The default value, `""` for the first available
             value. For a `CHECK` option, `"true"` or `"false"`.
         minimum (str): The minimum of a `RANGE` option, `""` for none.
@@ -531,6 +533,7 @@ class OptionDraft:
     description: str = ""
     target: OptionTarget = OptionTarget.STATIC
     unicity: bool = False
+    hide: bool = False
     default: str = ""
     minimum: str = ""
     maximum: str = ""
@@ -703,6 +706,7 @@ def build_option(draft: OptionDraft, index: int | None = None) -> OptionDefiniti
         step=step,
         choices=choices,
         unicity=draft.unicity,
+        hide=draft.hide,
         target=draft.target,
         attribute=(
             PLAYER_NAME_ATTRIBUTE if draft.target is OptionTarget.ATTRIBUTE else None
@@ -757,6 +761,7 @@ def draft_from_option(option: OptionDefinition) -> OptionDraft:
         description=option.description,
         target=option.target,
         unicity=option.unicity,
+        hide=option.hide,
         default=default,
         minimum=format_number(option.min_value) if is_range else "",
         maximum=format_number(option.max_value) if is_range else "",

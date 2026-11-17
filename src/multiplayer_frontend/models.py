@@ -661,6 +661,8 @@ class OptionDefinition:
         choices (tuple[str, ...]): The possible values of a `LIST` option.
         unicity (bool): Whether a value may only be held by a single player
             of a game.
+        hide (bool): Whether the option is hidden from the player creation
+            form of a game created from the template.
         target (OptionTarget): Where the value is stored in the player.
         attribute (str | None): The attribute of the player receiving the
             value when `target` is `ATTRIBUTE`, `None` otherwise.
@@ -680,6 +682,7 @@ class OptionDefinition:
     step: int | float = 1
     choices: tuple[str, ...] = ()
     unicity: bool = False
+    hide: bool = False
     target: OptionTarget = OptionTarget.STATIC
     attribute: str | None = None
     option_id: str = ""
@@ -713,6 +716,7 @@ class OptionDefinition:
             if isinstance(choices, list)
             else (),
             unicity=bool(payload.get("unicity", False)),
+            hide=bool(payload.get("hide", False)),
             target=target,
             attribute=attribute if target is OptionTarget.ATTRIBUTE else None,
             option_id=_as_str(payload.get("option_id")),
@@ -736,6 +740,7 @@ class OptionDefinition:
             "description": self.description,
             "default": self.default,
             "unicity": self.unicity,
+            "hide": self.hide,
             "target": self.target.value,
         }
         if self.kind is OptionKind.RANGE:

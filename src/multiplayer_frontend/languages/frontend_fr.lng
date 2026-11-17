@@ -266,6 +266,7 @@
   "option.target_static": "L'état statique du joueur",
   "option.target_dynamic": "L'état dynamique du joueur",
   "option.unicity": "Valeur unique dans la partie",
+  "option.hide": "Option cachée",
   "option.description": "Description",
   "option.default": "Valeur par défaut",
   "option.default_first": "Première valeur disponible (décochée)",

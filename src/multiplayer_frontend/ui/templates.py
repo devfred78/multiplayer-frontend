@@ -332,6 +332,13 @@ class TemplateEditor:
                         edited, "unicity", bool(event.value)
                     ),
                 )
+                ui.checkbox(
+                    state.translate("option.hide"),
+                    value=draft.hide,
+                    on_change=lambda event, edited=draft: setattr(
+                        edited, "hide", bool(event.value)
+                    ),
+                )
             ui.input(
                 label=(
                     f"{state.translate('option.description')} "
