@@ -544,11 +544,16 @@ class PlayerOption:
         option_id (str): The identifier of the option.
         name (str): The name of the option.
         value (OptionValue): The value chosen for the player.
+        target (OptionTarget): Where the value is stored in the player.
+        attribute (str | None): The attribute of the player receiving the
+            value when `target` is `ATTRIBUTE`, `None` otherwise.
     """
 
     option_id: str
     name: str
     value: OptionValue = None
+    target: OptionTarget = OptionTarget.STATIC
+    attribute: str | None = None
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> PlayerOption:
@@ -561,10 +566,14 @@ class PlayerOption:
         Returns:
             PlayerOption: The built snapshot.
         """
+        target = OptionTarget.from_name(_as_str(payload.get("target")))
+        attribute = _as_str(payload.get("attribute"))
         return cls(
             option_id=_as_str(payload.get("option_id")),
             name=_as_str(payload.get("name")),
             value=_as_option_value(payload.get("value")),
+            target=target,
+            attribute=attribute if target is OptionTarget.ATTRIBUTE else None,
         )
 
 

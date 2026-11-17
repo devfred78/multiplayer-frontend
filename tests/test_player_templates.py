@@ -685,7 +685,7 @@ async def test_playing_a_game_with_a_template_fills_the_form(
 async def test_the_game_details_show_the_first_two_player_option_values(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """Each player displays the values of the first two options of the form."""
+    """Each player displays the first two options that do not store its name."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     character_class = OptionDefinition(
@@ -713,8 +713,8 @@ async def test_the_game_details_show_the_first_two_player_option_values(
     await click_on(ui_user, name)
 
     await ui_user.should_see("Colour: black")
-    await ui_user.should_see("Nickname: Black knight")
-    await ui_user.should_not_see("Class: mage")
+    await ui_user.should_see("Class: mage")
+    await ui_user.should_not_see("Nickname: Black knight")
 
 
 async def test_a_taken_value_is_refused_by_the_form(

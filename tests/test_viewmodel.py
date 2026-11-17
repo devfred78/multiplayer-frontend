@@ -7,16 +7,24 @@ from multiplayer_frontend.constants import (
     GameAction,
     GameState,
     MainAreaMode,
+    OptionTarget,
     ParticipationRole,
     UserRole,
 )
-from multiplayer_frontend.models import GameSummary, GroupSummary, ServerConfig
+from multiplayer_frontend.models import (
+    GameSummary,
+    GroupSummary,
+    PlayerOption,
+    PlayerRecord,
+    ServerConfig,
+)
 from multiplayer_frontend.viewmodel import (
     GameActionKind,
     GroupClickBehaviour,
     access_level_label_key,
     can_administer_group,
     can_create_account,
+    displayed_player_options,
     format_capacity,
     game_action_enabled,
     game_actions,
@@ -531,3 +539,26 @@ def test_a_game_without_enough_players_cannot_be_started() -> None:
     assert game_control_enabled(
         GameState.PENDING, GameAction.START, enough_players=True
     )
+
+
+def test_the_player_name_option_is_left_out_of_the_displayed_values() -> None:
+    """The first two options not holding the name of the player are shown."""
+    colour = PlayerOption(option_id="option-1", name="Colour", value="black")
+    nickname = PlayerOption(
+        option_id="option-2",
+        name="Nickname",
+        value="Ace",
+        target=OptionTarget.ATTRIBUTE,
+        attribute="name",
+    )
+    character_class = PlayerOption(
+        option_id="option-3", name="Class", value="mage"
+    )
+    guild = PlayerOption(option_id="option-4", name="Guild", value="Owls")
+    player = PlayerRecord(
+        player_id="player-1",
+        name="Ace",
+        options=(colour, nickname, character_class, guild),
+    )
+
+    assert displayed_player_options(player) == (colour, character_class)

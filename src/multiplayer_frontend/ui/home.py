@@ -31,6 +31,7 @@ from ..viewmodel import (
     GameActionKind,
     GroupClickBehaviour,
     can_administer_group,
+    displayed_player_options,
     game_action_enabled,
     game_actions,
     game_control_enabled,
@@ -794,7 +795,7 @@ class HomeArea:
             )
             with ui.column().classes("grow gap-0"):
                 ui.label(player.name)
-                for option in player.options[:2]:
+                for option in displayed_player_options(player):
                     ui.label(_player_option_text(state, option)).classes(
                         "text-xs text-gray-600"
                     )

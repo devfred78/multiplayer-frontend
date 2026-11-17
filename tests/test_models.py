@@ -6,6 +6,7 @@ from multiplayer_frontend.constants import (
     AccessLevel,
     GameColor,
     GameState,
+    OptionTarget,
     ParticipationRole,
     UserRole,
 )
@@ -384,14 +385,26 @@ def test_a_player_holds_the_values_of_its_creation_form() -> None:
             "role": "PLAYER",
             "options": [
                 {"option_id": "option-1", "name": "Colour", "value": "white"},
-                {"option_id": "option-2", "name": "Nickname", "value": "Ace"},
+                {
+                    "option_id": "option-2",
+                    "name": "Nickname",
+                    "value": "Ace",
+                    "target": "ATTRIBUTE",
+                    "attribute": "name",
+                },
             ],
         }
     )
 
     assert player.options == (
         PlayerOption(option_id="option-1", name="Colour", value="white"),
-        PlayerOption(option_id="option-2", name="Nickname", value="Ace"),
+        PlayerOption(
+            option_id="option-2",
+            name="Nickname",
+            value="Ace",
+            target=OptionTarget.ATTRIBUTE,
+            attribute="name",
+        ),
     )
 
 

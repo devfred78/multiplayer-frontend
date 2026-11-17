@@ -29,6 +29,8 @@ from .models import (
     GroupSummary,
     OptionDefinition,
     OptionValue,
+    PlayerOption,
+    PlayerRecord,
     ServerConfig,
 )
 
@@ -149,6 +151,29 @@ def participation_role_label_key(role: ParticipationRole | str) -> str:
     ):
         return "game.role_observer"
     return "game.role_player"
+
+
+def displayed_player_options(player: PlayerRecord) -> tuple[PlayerOption, ...]:
+    """Returns the option values displayed next to a player.
+
+    The name of the player is already displayed, so an option storing it in
+    the player is left out. The two first remaining options are returned.
+
+    Args:
+        player (PlayerRecord): The player to describe.
+
+    Returns:
+        tuple[PlayerOption, ...]: The values of the options to display, in
+        their order of definition.
+    """
+    return tuple(
+        option
+        for option in player.options
+        if not (
+            option.target is OptionTarget.ATTRIBUTE
+            and option.attribute == PLAYER_NAME_ATTRIBUTE
+        )
+    )[:2]
 
 
 def format_capacity(count: int, maximum: int | None) -> str:
