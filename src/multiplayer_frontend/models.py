@@ -547,6 +547,8 @@ class PlayerOption:
         target (OptionTarget): Where the value is stored in the player.
         attribute (str | None): The attribute of the player receiving the
             value when `target` is `ATTRIBUTE`, `None` otherwise.
+        hide (bool): Whether the option is hidden from the player creation
+            form of the game.
     """
 
     option_id: str
@@ -554,6 +556,7 @@ class PlayerOption:
     value: OptionValue = None
     target: OptionTarget = OptionTarget.STATIC
     attribute: str | None = None
+    hide: bool = False
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> PlayerOption:
@@ -574,6 +577,7 @@ class PlayerOption:
             value=_as_option_value(payload.get("value")),
             target=target,
             attribute=attribute if target is OptionTarget.ATTRIBUTE else None,
+            hide=bool(payload.get("hide", False)),
         )
 
 

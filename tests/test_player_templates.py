@@ -724,9 +724,12 @@ async def test_a_hidden_option_is_left_out_of_the_player_form(
 async def test_the_game_details_show_the_first_two_player_option_values(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """Each player displays the first two options that do not store its name."""
+    """Each player displays the first two visible options not holding its name."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    hidden = OptionDefinition(
+        kind=OptionKind.TEXT, name="Secret", default="hidden", hide=True
+    )
     character_class = OptionDefinition(
         kind=OptionKind.LIST,
         name="Class",
@@ -734,17 +737,20 @@ async def test_the_game_details_show_the_first_two_player_option_values(
         target=OptionTarget.STATIC,
     )
     template_id = ui_state.save_factory_template(
-        None, unique_name("template"), [COLOUR, NICKNAME, character_class]
+        None, unique_name("template"), [hidden, COLOUR, NICKNAME, character_class]
     )
     name = unique_name("game")
     game_id = ui_state.create_game(name, max_players=2, factory_template_id=template_id)
     factory = ui_state.game_factory(game_id)
+    option_ids = {
+        entry.option.name: entry.option.option_id for entry in factory.options
+    }
     ui_state.join_game_with_factory(
         game_id,
         {
-            factory.options[0].option.option_id: "black",
-            factory.options[1].option.option_id: "Black knight",
-            factory.options[2].option.option_id: "mage",
+            option_ids["Colour"]: "black",
+            option_ids["Nickname"]: "Black knight",
+            option_ids["Class"]: "mage",
         },
     )
     await ui_user.open("/")
@@ -754,6 +760,7 @@ async def test_the_game_details_show_the_first_two_player_option_values(
     await ui_user.should_see("Colour: black")
     await ui_user.should_see("Class: mage")
     await ui_user.should_not_see("Nickname: Black knight")
+    await ui_user.should_not_see("Secret: hidden")
 
 
 async def test_a_taken_value_is_refused_by_the_form(

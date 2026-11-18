@@ -551,14 +551,17 @@ def test_the_player_name_option_is_left_out_of_the_displayed_values() -> None:
         target=OptionTarget.ATTRIBUTE,
         attribute="name",
     )
-    character_class = PlayerOption(
-        option_id="option-3", name="Class", value="mage"
+    secret = PlayerOption(
+        option_id="option-3", name="Secret", value="hidden", hide=True
     )
-    guild = PlayerOption(option_id="option-4", name="Guild", value="Owls")
+    character_class = PlayerOption(
+        option_id="option-4", name="Class", value="mage"
+    )
+    guild = PlayerOption(option_id="option-5", name="Guild", value="Owls")
     player = PlayerRecord(
         player_id="player-1",
         name="Ace",
-        options=(colour, nickname, character_class, guild),
+        options=(colour, nickname, secret, character_class, guild),
     )
 
     assert displayed_player_options(player) == (colour, character_class)

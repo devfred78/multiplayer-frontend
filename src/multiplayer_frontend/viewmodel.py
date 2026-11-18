@@ -157,7 +157,8 @@ def displayed_player_options(player: PlayerRecord) -> tuple[PlayerOption, ...]:
     """Returns the option values displayed next to a player.
 
     The name of the player is already displayed, so an option storing it in
-    the player is left out. The two first remaining options are returned.
+    the player is left out, as well as the hidden options. The two first
+    remaining options are returned.
 
     Args:
         player (PlayerRecord): The player to describe.
@@ -169,7 +170,8 @@ def displayed_player_options(player: PlayerRecord) -> tuple[PlayerOption, ...]:
     return tuple(
         option
         for option in player.options
-        if not (
+        if not option.hide
+        and not (
             option.target is OptionTarget.ATTRIBUTE
             and option.attribute == PLAYER_NAME_ATTRIBUTE
         )
