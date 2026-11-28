@@ -359,10 +359,13 @@ Un clic sur un groupe a un comportement différent selon le niveau d'accès du c
           - Nom du groupe
           - Mot de passe du groupe
           - Illustration du groupe
+          - Modèle de création de partie (proposé lorsque le serveur offre la fonctionnalité `game_factory`): voir ci-dessous
           - Bannir un utilisateur du groupe
           - Supprimer le bannissement d'un utilisateur pour le groupe
           - Supprimer le groupe (uniquement si `ADMIN`)
      - Le bouton `Rejoindre le groupe` ouvre une zone en-dessous où sont affichées parties du groupe.
+
+> Dans la fenêtre `Gérer le groupe`, le modèle de création de partie se présente comme une liste déroulante des modèles de création de partie du serveur, présentés par leur nom, complétée du choix "Aucun" (qui retire le modèle du groupe). Le serveur n'indiquant pas quel modèle a servi à construire la factory d'un groupe, mais seulement si le groupe en possède une, la liste est pré-sélectionnée sur "Modèle actuel (inchangé)" lorsque le groupe est doté d'un modèle, et sur "Aucun" sinon. Ce champ n'est modifiable que tant que le groupe ne compte aucune partie : dans le cas contraire, il est désactivé et un message en indique la raison. Le choix d'un autre modèle remplace la factory de parties du groupe par une factory construite à partir d'une copie des options de ce modèle (requête `GROUP_FACTORY_SET`) ; le choix "Aucun" la retire. Les utilisateurs qui préparent alors une partie dans ce groupe voient leur formulaire de création mis à jour. Si le serveur refuse la modification (par exemple parce qu'une partie vient d'être créée dans le groupe, code `GROUP_HAS_GAMES`), son message d'erreur est affiché et le modèle du groupe reste inchangé.
 
 ###### Parties
 
@@ -528,7 +531,7 @@ Un clic sur le bouton `Nouveau groupe` ouvre une zone où sont affichées les op
 - Modèle de création de partie (optionnel, proposé lorsque le serveur offre la fonctionnalité `game_factory` et définit au moins un modèle de création de partie): liste déroulante des modèles de création de partie du serveur, présentés par leur nom, avec le choix "Aucun" par défaut
 - Un bouton `Créer` pour créer le groupe
 
-> Le modèle de création de partie choisi est transmis au serveur lors de la création du groupe (champ `game_factory_template_id` de la requête `GROUP_CREATE`). Le groupe reçoit alors une factory de parties construite à partir d'une copie des options du modèle : une modification ou une suppression ultérieure du modèle est sans effet sur le groupe. Toutes les parties créées ensuite dans ce groupe le sont au travers du formulaire construit à partir de ces options (voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »). Dans cette version du frontend, le modèle de création de partie d'un groupe ne peut être choisi qu'à la création du groupe.
+> Le modèle de création de partie choisi est transmis au serveur lors de la création du groupe (champ `game_factory_template_id` de la requête `GROUP_CREATE`). Le groupe reçoit alors une factory de parties construite à partir d'une copie des options du modèle : une modification ou une suppression ultérieure du modèle est sans effet sur le groupe. Toutes les parties créées ensuite dans ce groupe le sont au travers du formulaire construit à partir de ces options (voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »). Le modèle peut ensuite être remplacé ou retiré depuis la fenêtre `Gérer le groupe`, tant que le groupe ne compte aucune partie.
 
 #### Zone principale en mode "Gestion des utilisateurs"
 
