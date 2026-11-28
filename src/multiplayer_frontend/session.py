@@ -34,6 +34,7 @@ from .constants import (
     DISCOVERY_STEP_TIMEOUT,
     DISCOVERY_TIMEOUT,
     DISRUPTIVE_REQUEST_TIMEOUT,
+    FEATURE_GAME_FACTORY,
     FEATURE_PLAYER_FACTORY,
     REQUEST_TIMEOUT,
     WATCHED_NOTIFICATIONS,
@@ -42,6 +43,7 @@ from .constants import (
     GameAction,
     ParticipationRole,
     ServerAction,
+    TemplateKind,
     UserRole,
 )
 from .exceptions import ServerCommunicationError
@@ -49,6 +51,7 @@ from .models import (
     DiscoveredServer,
     GameFactory,
     GameSummary,
+    GroupGameFactory,
     GroupSummary,
     OptionDefinition,
     OptionValue,
@@ -389,6 +392,62 @@ class FrontendSession:
                 f"'{FEATURE_PLAYER_FACTORY}').",
                 UNSUPPORTED_FEATURE_CODE,
             )
+
+    @property
+    def supports_game_factory(self) -> bool:
+        """Whether the server offers the game creation templates.
+
+        The game creation templates and the game creation forms of the groups
+        belong to the revision 2.1 of the protocol, announced by the server
+        when the connection opens.
+
+        Returns:
+            bool: `True` when the server announced the `game_factory`
+            feature.
+        """
+        client = self.__client
+        if client is None or not client.is_connected:
+            return False
+        features = getattr(client, "server_features", ())
+        return FEATURE_GAME_FACTORY in features
+
+    def _require_game_factory(self) -> None:
+        """Checks that the server offers the game creation templates.
+
+        Raises:
+            ServerCommunicationError: If the server does not offer them, so
+                that the request is not sent.
+        """
+        if not self.supports_game_factory:
+            raise ServerCommunicationError(
+                f"The server {self.host}:{self.port} does not offer the game "
+                f"creation templates (protocol feature "
+                f"'{FEATURE_GAME_FACTORY}').",
+                UNSUPPORTED_FEATURE_CODE,
+            )
+
+    def _require_templates(self, kind: TemplateKind) -> dict[str, Any]:
+        """Checks that the server offers a kind of templates.
+
+        Args:
+            kind (TemplateKind): The kind of templates requested.
+
+        Returns:
+            dict[str, Any]: The arguments selecting that kind in a
+            `FACTORY_TEMPLATE_*` request. The player creation templates are
+            the default kind of the protocol, so no argument is sent for
+            them, which keeps the requests understood by any server of the
+            revision 2.1.
+
+        Raises:
+            ServerCommunicationError: If the server does not offer that kind
+                of templates, so that the request is not sent.
+        """
+        if kind is TemplateKind.GAME:
+            self._require_game_factory()
+            return {"factory_type": kind.value}
+        self._require_player_factory()
+        return {}
 
     # ------------------------------------------------------------------ #
     # Requests
@@ -1027,6 +1086,7 @@ class FrontendSession:
         *,
         password: str | None = None,
         attributes: dict[str, Any] | None = None,
+        game_factory_template_id: str | None = None,
     ) -> str:
         """Creates a group of games on the multiplayer server.
 
@@ -1036,6 +1096,10 @@ class FrontendSession:
                 Defaults to `None`.
             attributes (dict[str, Any] | None): The custom attributes of the
                 group. Defaults to `None`.
+            game_factory_template_id (str | None): The game creation template
+                whose options build the form filled to create each game of
+                the group. When `None`, the group has no such form. Defaults
+                to `None`.
 
         Returns:
             str: The identifier of the created group.
@@ -1043,17 +1107,111 @@ class FrontendSession:
         Raises:
             ValueError: If the name is empty.
             ServerCommunicationError: If the server refuses the creation,
-                which happens below the `ADMIN` access level.
+                which happens below the `ADMIN` access level or when the
+                template does not exist, or if a template is requested from
+                a server that does not offer them.
         """
         if not name:
             raise ValueError("A group name is required to create a group.")
+        if game_factory_template_id:
+            self._require_game_factory()
         payload = self._request(
             Command.GROUP_CREATE,
             **self._clean(
-                {"name": name, "password": password or None, "attributes": attributes}
+                {
+                    "name": name,
+                    "password": password or None,
+                    "attributes": attributes,
+                    "game_factory_template_id": game_factory_template_id or None,
+                }
             ),
         )
         return payload.get("group_id", "")
+
+    def get_group_game_factory(
+        self, group_id: str, *, group_password: str | None = None
+    ) -> GroupGameFactory:
+        """Reads the game creation form of a group.
+
+        The server computes, for each option, the values already held by the
+        games of the group and the value proposed to this session. A
+        successful request also subscribes the session to the
+        `GAME_CREATION_FACTORY_UPDATED` notifications of the group, which
+        announce the values taken or freed by the other games meanwhile. A
+        session follows the form of a single group at a time.
+
+        Args:
+            group_id (str): The identifier of the group.
+            group_password (str | None): The password of the group. Defaults
+                to `None`.
+
+        Returns:
+            GroupGameFactory: The options of the form.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server does not offer the game
+                creation templates, or refuses the request, for example when
+                the password is wrong or the group has no game factory.
+        """
+        if not group_id:
+            raise ValueError("A group identifier is required to read its factory.")
+        self._require_game_factory()
+        payload = self._request(
+            Command.GROUP_FACTORY_GET,
+            **self._clean(
+                {"group_id": group_id, "group_password": group_password or None}
+            ),
+        )
+        factory = GroupGameFactory.from_payload(payload)
+        if not factory.group_id:
+            factory = GroupGameFactory(
+                group_id, factory.factory_id, factory.template_id, factory.options
+            )
+        return factory
+
+    def set_group_game_factory(
+        self,
+        group_id: str,
+        template_id: str | None,
+        *,
+        group_password: str | None = None,
+    ) -> bool:
+        """Replaces or removes the game creation template of a group.
+
+        The group receives a copy of the options of the template. The server
+        only accepts a template while the group holds no game, but removing
+        it remains possible afterwards.
+
+        Args:
+            group_id (str): The identifier of the group.
+            template_id (str | None): The game creation template to apply, or
+                `None` to remove the template of the group.
+            group_password (str | None): The password of the group. Defaults
+                to `None`.
+
+        Returns:
+            bool: `True` when the group has a game creation form afterwards.
+
+        Raises:
+            ValueError: If the group identifier is empty.
+            ServerCommunicationError: If the server does not offer the game
+                creation templates, or refuses the change, for example when
+                the group already holds games or below the administration
+                level of the group.
+        """
+        if not group_id:
+            raise ValueError("A group identifier is required to set its factory.")
+        self._require_game_factory()
+        arguments: dict[str, Any] = {
+            "group_id": group_id,
+            # `None` is meaningful here: it removes the template of the group.
+            "template_id": template_id or None,
+        }
+        if group_password:
+            arguments["group_password"] = group_password
+        payload = self._request(Command.GROUP_FACTORY_SET, **arguments)
+        return bool(payload.get("has_game_factory", bool(template_id)))
 
     def delete_group(self, group_id: str) -> None:
         """Deletes a group from the multiplayer server.
@@ -1235,8 +1393,15 @@ class FrontendSession:
         turn_based: bool = False,
         attributes: dict[str, Any] | None = None,
         factory_template_id: str | None = None,
+        game_factory_values: dict[str, OptionValue] | None = None,
     ) -> str:
         """Creates a game on the multiplayer server.
+
+        When the game is created in a group holding a game creation form,
+        the values chosen in that form are sent in `game_factory_values`: the
+        server then creates the game from the form and adds it to the group
+        in a single operation, and only keeps the custom attributes among the
+        other arguments.
 
         Args:
             name (str): The name of the game to create.
@@ -1262,21 +1427,33 @@ class FrontendSession:
                 whose options build the form filled by each player joining
                 the game. When `None`, the game has no such form. Defaults to
                 `None`.
+            game_factory_values (dict[str, OptionValue] | None): The values
+                chosen in the game creation form of the group, indexed by the
+                identifiers of its options. Defaults to `None`, for a group
+                without such a form.
 
         Returns:
             str: The identifier of the created game.
 
         Raises:
-            ValueError: If the name is empty, or if the minimum or a maximum
-                is negative.
+            ValueError: If the name is empty, if the minimum or a maximum is
+                negative, or if form values are given without a group.
             ServerCommunicationError: If the server refuses the creation, for
-                example when orphan games are disabled, or if a template is
-                requested from a server that does not offer them.
+                example when orphan games are disabled or when a value of the
+                form is already taken, or if a template or a form is used
+                with a server that does not offer them.
         """
         if not name:
             raise ValueError("A game name is required to create a game.")
         if factory_template_id:
             self._require_player_factory()
+        if game_factory_values is not None:
+            if not group_id:
+                raise ValueError(
+                    "The values of a game creation form require the group "
+                    "holding that form."
+                )
+            self._require_game_factory()
         for label, maximum in (
             ("min_players", min_players),
             ("max_players", max_players),
@@ -1298,6 +1475,9 @@ class FrontendSession:
                     "turn_based": turn_based,
                     "attributes": attributes,
                     "factory_template_id": factory_template_id or None,
+                    "game_factory_values": dict(game_factory_values)
+                    if game_factory_values is not None
+                    else None,
                 }
             ),
         )
@@ -1306,8 +1486,14 @@ class FrontendSession:
     # ------------------------------------------------------------------ #
     # Player creation templates and player creation forms
     # ------------------------------------------------------------------ #
-    def list_factory_templates(self) -> list[TemplateSummary]:
-        """Lists the player creation templates of the multiplayer server.
+    def list_factory_templates(
+        self, *, kind: TemplateKind = TemplateKind.PLAYER
+    ) -> list[TemplateSummary]:
+        """Lists the player or game creation templates of the server.
+
+        Args:
+            kind (TemplateKind): The kind of templates to list. Defaults to
+                the player creation templates.
 
         Returns:
             list[TemplateSummary]: The templates published by the server.
@@ -1316,8 +1502,8 @@ class FrontendSession:
             ServerCommunicationError: If the server does not offer the
                 templates or refuses the request.
         """
-        self._require_player_factory()
-        payload = self._request(Command.FACTORY_TEMPLATE_LIST)
+        selector = self._require_templates(kind)
+        payload = self._request(Command.FACTORY_TEMPLATE_LIST, **selector)
         templates = payload.get("templates")
         if not isinstance(templates, list):
             return []
@@ -1327,11 +1513,15 @@ class FrontendSession:
             if isinstance(item, dict)
         ]
 
-    def get_factory_template(self, template_id: str) -> PlayerTemplate:
-        """Reads the complete definition of a player creation template.
+    def get_factory_template(
+        self, template_id: str, *, kind: TemplateKind = TemplateKind.PLAYER
+    ) -> PlayerTemplate:
+        """Reads the complete definition of a player or game creation template.
 
         Args:
             template_id (str): The identifier of the template.
+            kind (TemplateKind): The kind of the template. Defaults to the
+                player creation templates.
 
         Returns:
             PlayerTemplate: The template, with its options.
@@ -1343,14 +1533,20 @@ class FrontendSession:
         """
         if not template_id:
             raise ValueError("A template identifier is required to read a template.")
-        self._require_player_factory()
-        payload = self._request(Command.FACTORY_TEMPLATE_GET, template_id=template_id)
+        selector = self._require_templates(kind)
+        payload = self._request(
+            Command.FACTORY_TEMPLATE_GET, template_id=template_id, **selector
+        )
         return PlayerTemplate.from_payload(payload)
 
     def create_factory_template(
-        self, name: str, options: list[OptionDefinition] | tuple[OptionDefinition, ...]
+        self,
+        name: str,
+        options: list[OptionDefinition] | tuple[OptionDefinition, ...],
+        *,
+        kind: TemplateKind = TemplateKind.PLAYER,
     ) -> str:
-        """Creates a player creation template on the multiplayer server.
+        """Creates a player or game creation template on the server.
 
         Only a server administrator may issue this request. The creation is
         atomic: when one option is refused, no template is created.
@@ -1359,6 +1555,8 @@ class FrontendSession:
             name (str): The name of the template.
             options (list[OptionDefinition] | tuple[OptionDefinition, ...]):
                 The options of the template, in their order of definition.
+            kind (TemplateKind): The kind of the template. Defaults to the
+                player creation templates.
 
         Returns:
             str: The identifier of the created template.
@@ -1371,11 +1569,12 @@ class FrontendSession:
         """
         if not name:
             raise ValueError("A template name is required to create a template.")
-        self._require_player_factory()
+        selector = self._require_templates(kind)
         payload = self._request(
             Command.FACTORY_TEMPLATE_CREATE,
             name=name,
             options=[option.to_payload() for option in options],
+            **selector,
         )
         return payload.get("template_id", "")
 
@@ -1385,12 +1584,13 @@ class FrontendSession:
         *,
         name: str | None = None,
         options: list[OptionDefinition] | tuple[OptionDefinition, ...] | None = None,
+        kind: TemplateKind = TemplateKind.PLAYER,
     ) -> None:
-        """Renames a player creation template and/or replaces its options.
+        """Renames a player or game creation template and/or replaces its options.
 
         Only a server administrator may issue this request. The update is
-        atomic, and has no effect on the games already created from the
-        template.
+        atomic, and has no effect on the games (or the groups) already created
+        from the template.
 
         Args:
             template_id (str): The identifier of the template.
@@ -1399,6 +1599,8 @@ class FrontendSession:
             options (list[OptionDefinition] | tuple[OptionDefinition, ...] |
                 None): The complete new list of options. Defaults to `None`,
                 which keeps the current ones.
+            kind (TemplateKind): The kind of the template. Defaults to the
+                player creation templates.
 
         Raises:
             ValueError: If the identifier is empty, or if neither a name nor
@@ -1414,7 +1616,7 @@ class FrontendSession:
             raise ValueError(
                 "Nothing to update: neither a name nor options were provided."
             )
-        self._require_player_factory()
+        selector = self._require_templates(kind)
         self._request(
             Command.FACTORY_TEMPLATE_UPDATE,
             **self._clean(
@@ -1424,18 +1626,23 @@ class FrontendSession:
                     "options": [option.to_payload() for option in options]
                     if options is not None
                     else None,
+                    **selector,
                 }
             ),
         )
 
-    def delete_factory_template(self, template_id: str) -> None:
-        """Deletes a player creation template from the multiplayer server.
+    def delete_factory_template(
+        self, template_id: str, *, kind: TemplateKind = TemplateKind.PLAYER
+    ) -> None:
+        """Deletes a player or game creation template from the server.
 
-        Only a server administrator may issue this request. The games already
-        created from the template keep their player creation form.
+        Only a server administrator may issue this request. The games (or the
+        groups) already created from the template keep their creation form.
 
         Args:
             template_id (str): The identifier of the template.
+            kind (TemplateKind): The kind of the template. Defaults to the
+                player creation templates.
 
         Raises:
             ValueError: If the identifier is empty.
@@ -1446,8 +1653,10 @@ class FrontendSession:
             raise ValueError(
                 "A template identifier is required to delete a template."
             )
-        self._require_player_factory()
-        self._request(Command.FACTORY_TEMPLATE_DELETE, template_id=template_id)
+        selector = self._require_templates(kind)
+        self._request(
+            Command.FACTORY_TEMPLATE_DELETE, template_id=template_id, **selector
+        )
 
     def get_game_factory(
         self,

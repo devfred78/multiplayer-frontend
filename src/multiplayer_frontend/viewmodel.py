@@ -13,15 +13,18 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from .constants import (
+    GAME_ATTRIBUTE_KINDS,
     NAME_OPTION_KINDS,
     PLAYER_NAME_ATTRIBUTE,
     AccessLevel,
     GameAction,
+    GameAttribute,
     GameState,
     MainAreaMode,
     OptionKind,
     OptionTarget,
     ParticipationRole,
+    TemplateKind,
     UserRole,
 )
 from .models import (
@@ -193,7 +196,10 @@ def format_capacity(count: int, maximum: int | None) -> str:
 
 
 def menu_entries(
-    level: AccessLevel, *, player_templates: bool = True
+    level: AccessLevel,
+    *,
+    player_templates: bool = True,
+    game_templates: bool = False,
 ) -> tuple[MainAreaMode, ...]:
     """Returns the modes offered by the menu area.
 
@@ -201,12 +207,17 @@ def menu_entries(
         level (AccessLevel): The current access level of the frontend.
         player_templates (bool): Whether the server offers the player
             creation templates. Defaults to `True`.
+        game_templates (bool): Whether the server offers the game creation
+            templates. Defaults to `False`.
 
     Returns:
         tuple[MainAreaMode, ...]: The modes the user may select.
     """
     if level >= AccessLevel.ADMIN:
-        templates = (MainAreaMode.PLAYER_TEMPLATES,) if player_templates else ()
+        templates = (
+            *((MainAreaMode.PLAYER_TEMPLATES,) if player_templates else ()),
+            *((MainAreaMode.GAME_TEMPLATES,) if game_templates else ()),
+        )
         return (
             MainAreaMode.HOME,
             MainAreaMode.USER_MANAGEMENT,
@@ -518,10 +529,15 @@ class OptionDraft:
         kind (OptionKind): The type of the option.
         name (str): The name of the option.
         description (str): The description of the option.
-        target (OptionTarget): Where the value is stored in the player.
-        unicity (bool): Whether a value may only be held by a single player.
-        hide (bool): Whether the option is hidden from the player creation
-            form of the games created from the template.
+        target (OptionTarget): Where the value is stored in the player (or
+            in the game, for a game creation template).
+        attribute (str): The attribute receiving the value when `target` is
+            `ATTRIBUTE`: always the name of the player for a player creation
+            template, one of the `GameAttribute` values for a game creation
+            template.
+        unicity (bool): Whether a value may only be held by a single player
+            of a game (or by a single game of a group).
+        hide (bool): Whether the option is hidden from the creation form.
         default (str): The default value, `""` for the first available
             value. For a `CHECK` option, `"true"` or `"false"`.
         minimum (str): The minimum of a `RANGE` option, `""` for none.
@@ -534,6 +550,7 @@ class OptionDraft:
     name: str = ""
     description: str = ""
     target: OptionTarget = OptionTarget.STATIC
+    attribute: str = PLAYER_NAME_ATTRIBUTE
     unicity: bool = False
     hide: bool = False
     default: str = ""
@@ -543,21 +560,56 @@ class OptionDraft:
     choices: list[str] = field(default_factory=list)
 
 
-def option_targets(kind: OptionKind) -> tuple[OptionTarget, ...]:
+def option_targets(
+    kind: OptionKind, template: TemplateKind = TemplateKind.PLAYER
+) -> tuple[OptionTarget, ...]:
     """Returns the places where the value of an option may be stored.
 
     The name of a player is a string, so only a text or a list option may
-    give its value to the name of the player.
+    give its value to the name of the player. Every type of option may give
+    its value to an attribute of a game, each attribute accepting its own
+    types.
+
+    Args:
+        kind (OptionKind): The type of the option.
+        template (TemplateKind): The kind of the template holding the option.
+            Defaults to a player creation template.
+
+    Returns:
+        tuple[OptionTarget, ...]: The possible targets, in display order.
+    """
+    if template is TemplateKind.GAME and game_attributes(kind):
+        return (OptionTarget.ATTRIBUTE, OptionTarget.STATIC, OptionTarget.DYNAMIC)
+    if template is TemplateKind.PLAYER and kind in NAME_OPTION_KINDS:
+        return (OptionTarget.ATTRIBUTE, OptionTarget.STATIC, OptionTarget.DYNAMIC)
+    return (OptionTarget.STATIC, OptionTarget.DYNAMIC)
+
+
+def game_attributes(kind: OptionKind) -> tuple[GameAttribute, ...]:
+    """Returns the attributes of a game an option of a given type may target.
 
     Args:
         kind (OptionKind): The type of the option.
 
     Returns:
-        tuple[OptionTarget, ...]: The possible targets, in display order.
+        tuple[GameAttribute, ...]: The accepted attributes, in display order.
     """
-    if kind in NAME_OPTION_KINDS:
-        return (OptionTarget.ATTRIBUTE, OptionTarget.STATIC, OptionTarget.DYNAMIC)
-    return (OptionTarget.STATIC, OptionTarget.DYNAMIC)
+    return tuple(
+        attribute for attribute, kinds in GAME_ATTRIBUTE_KINDS.items() if kind in kinds
+    )
+
+
+def game_attribute_label_key(attribute: GameAttribute | str) -> str:
+    """Returns the translation key naming an attribute of a game.
+
+    Args:
+        attribute (GameAttribute | str): The attribute to name.
+
+    Returns:
+        str: The translation key of the name of the attribute.
+    """
+    value = attribute.value if isinstance(attribute, GameAttribute) else attribute
+    return f"game_option.attribute_{value}"
 
 
 def option_kind_label_key(kind: OptionKind) -> str:
@@ -572,15 +624,21 @@ def option_kind_label_key(kind: OptionKind) -> str:
     return f"option.kind_{kind.value.lower()}"
 
 
-def option_target_label_key(target: OptionTarget) -> str:
+def option_target_label_key(
+    target: OptionTarget, template: TemplateKind = TemplateKind.PLAYER
+) -> str:
     """Returns the translation key naming the target of an option.
 
     Args:
         target (OptionTarget): The target to name.
+        template (TemplateKind): The kind of the template holding the option.
+            Defaults to a player creation template.
 
     Returns:
         str: The translation key of the name of the target.
     """
+    if template is TemplateKind.GAME:
+        return f"game_option.target_{target.value.lower()}"
     return f"option.target_{target.value.lower()}"
 
 
@@ -635,17 +693,30 @@ def parse_choices(text: str) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
-def build_option(draft: OptionDraft, index: int | None = None) -> OptionDefinition:
+def build_option(
+    draft: OptionDraft,
+    index: int | None = None,
+    *,
+    template: TemplateKind = TemplateKind.PLAYER,
+) -> OptionDefinition:
     """Converts an option typed in the template editor into a definition.
 
     Only the consistency of the fields is checked here. The rules depending
     on the multiplayer library, such as the use of the runtime constants or a
     default value outside the possible values, are checked by the server.
 
+    For a game creation template, the type of an option giving its value to
+    an attribute of the game must suit that attribute, the numbers of
+    players and of spectators must be integers, and such an option is never
+    hidden, since the server ignores that setting for the attributes of a
+    game.
+
     Args:
         draft (OptionDraft): The typed option.
         index (int | None): The position of the option in the template,
             starting at 1, reported in the error. Defaults to `None`.
+        template (TemplateKind): The kind of the template holding the option.
+            Defaults to a player creation template.
 
     Returns:
         OptionDefinition: The definition to send to the server.
@@ -657,8 +728,23 @@ def build_option(draft: OptionDraft, index: int | None = None) -> OptionDefiniti
     name = draft.name.strip()
     if not name:
         raise OptionDraftError("templates.error_name_required", index)
-    if draft.target not in option_targets(draft.kind):
-        raise OptionDraftError("templates.error_target", index)
+    if draft.target not in option_targets(draft.kind, template):
+        raise OptionDraftError(
+            "game_templates.error_attribute"
+            if template is TemplateKind.GAME
+            else "templates.error_target",
+            index,
+        )
+    attribute: str | None = None
+    hide = draft.hide
+    if draft.target is OptionTarget.ATTRIBUTE:
+        if template is TemplateKind.GAME:
+            if draft.attribute not in game_attributes(draft.kind):
+                raise OptionDraftError("game_templates.error_attribute", index)
+            attribute = draft.attribute
+            hide = False
+        else:
+            attribute = PLAYER_NAME_ATTRIBUTE
 
     default: OptionValue = draft.default.strip() or None
     minimum: int | float | None = None
@@ -698,7 +784,7 @@ def build_option(draft: OptionDraft, index: int | None = None) -> OptionDefiniti
         # A text default keeps its spaces: they belong to the value.
         default = draft.default or None
 
-    return OptionDefinition(
+    option = OptionDefinition(
         kind=draft.kind,
         name=name,
         description=draft.description.strip(),
@@ -708,35 +794,59 @@ def build_option(draft: OptionDraft, index: int | None = None) -> OptionDefiniti
         step=step,
         choices=choices,
         unicity=draft.unicity,
-        hide=draft.hide,
+        hide=hide,
         target=draft.target,
-        attribute=(
-            PLAYER_NAME_ATTRIBUTE if draft.target is OptionTarget.ATTRIBUTE else None
-        ),
+        attribute=attribute,
     )
+    if attribute in _INTEGER_GAME_ATTRIBUTES and not option.is_integer:
+        raise OptionDraftError("game_templates.error_integer", index)
+    return option
 
 
-def build_options(drafts: list[OptionDraft]) -> list[OptionDefinition]:
+# Attributes of a game receiving a number of players or of spectators, which
+# the multiplayer library only accepts from an integer option.
+_INTEGER_GAME_ATTRIBUTES = frozenset(
+    {
+        GameAttribute.MIN_PLAYERS.value,
+        GameAttribute.MAX_PLAYERS.value,
+        GameAttribute.MAX_OBSERVERS.value,
+    }
+)
+
+
+def build_options(
+    drafts: list[OptionDraft], *, template: TemplateKind = TemplateKind.PLAYER
+) -> list[OptionDefinition]:
     """Converts every option typed in the template editor into a definition.
 
     Args:
         drafts (list[OptionDraft]): The typed options, in their order.
+        template (TemplateKind): The kind of the edited template. Defaults to
+            a player creation template.
 
     Returns:
         list[OptionDefinition]: The definitions to send to the server.
 
     Raises:
-        OptionDraftError: If an option is not valid, or if two options share
+        OptionDraftError: If an option is not valid, if two options share
             the same name, which the server refuses since the name of an
-            option becomes its key in the state of the player.
+            option becomes its key in the state of the player (or of the
+            game), or if two options of a game creation template give their
+            value to the same attribute of the game, which the server would
+            silently resolve by keeping the last one only.
     """
     options: list[OptionDefinition] = []
     names: set[str] = set()
+    attributes: set[str] = set()
     for index, draft in enumerate(drafts, start=1):
-        option = build_option(draft, index)
+        option = build_option(draft, index, template=template)
         if option.name in names:
             raise OptionDraftError("templates.error_duplicate_name", index)
         names.add(option.name)
+        if template is TemplateKind.GAME and option.attribute is not None:
+            if option.attribute in attributes:
+                raise OptionDraftError("game_templates.error_duplicate_attribute", index)
+            attributes.add(option.attribute)
         options.append(option)
     return options
 
@@ -762,6 +872,7 @@ def draft_from_option(option: OptionDefinition) -> OptionDraft:
         name=option.name,
         description=option.description,
         target=option.target,
+        attribute=option.attribute or PLAYER_NAME_ATTRIBUTE,
         unicity=option.unicity,
         hide=option.hide,
         default=default,
@@ -889,3 +1000,73 @@ def form_value_problem(
         if not math.isclose(steps, round(steps), rel_tol=1e-9, abs_tol=1e-6):
             return "player_form.error_step"
     return None
+
+
+# ---------------------------------------------------------------------- #
+# Game creation forms
+# ---------------------------------------------------------------------- #
+def game_form_value_problem(
+    option: OptionDefinition, value: OptionValue, exclusions: tuple[OptionValue, ...]
+) -> str | None:
+    """Checks a value of the game creation form of a group before it is sent.
+
+    The rules are the ones of the player creation form, the values already
+    taken being held by the other games of the group.
+
+    Args:
+        option (OptionDefinition): The option the value belongs to.
+        value (OptionValue): The value converted by `form_value`.
+        exclusions (tuple[OptionValue, ...]): The values already held by the
+            games of the group.
+
+    Returns:
+        str | None: The translation key of the message describing the
+        problem, or `None` when the value may be sent.
+    """
+    problem = form_value_problem(option, value, exclusions)
+    if problem == "player_form.error_taken":
+        return "game_form.error_taken"
+    return problem
+
+
+def is_player_template_option(option: OptionDefinition) -> bool:
+    """Tells whether an option of a game form chooses a player creation template.
+
+    The value of such an option is the identifier of a player creation
+    template, which the forms present under the name of the template.
+
+    Args:
+        option (OptionDefinition): The option of the game creation template.
+
+    Returns:
+        bool: `True` when the option gives its value to the player creation
+        template of the game.
+    """
+    return (
+        option.target is OptionTarget.ATTRIBUTE
+        and option.attribute == GameAttribute.PLAYER_FACTORY_TEMPLATE.value
+    )
+
+
+def template_choice_labels(
+    identifiers: tuple[str, ...] | list[str],
+    names: dict[str, str],
+    unknown_label: str,
+) -> dict[str, str]:
+    """Names the player creation templates offered by a list of identifiers.
+
+    Args:
+        identifiers (tuple[str, ...] | list[str]): The identifiers of the
+            templates, in display order.
+        names (dict[str, str]): The names of the known templates, indexed by
+            identifier.
+        unknown_label (str): The label of a template no longer known, with a
+            `{id}` placeholder receiving its identifier.
+
+    Returns:
+        dict[str, str]: The label of each identifier, indexed by identifier.
+    """
+    return {
+        identifier: names.get(identifier) or unknown_label.format(id=identifier)
+        for identifier in identifiers
+    }

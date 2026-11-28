@@ -21,11 +21,13 @@ from .assets import AssetLibrary
 from .config import FrontendConfig
 from .constants import (
     FACTORY_UPDATE_NOTIFICATION,
+    GAME_CREATION_FACTORY_UPDATE_NOTIFICATION,
     AccessLevel,
     GameAction,
     MainAreaMode,
     ParticipationRole,
     ServerAction,
+    TemplateKind,
     UserRole,
 )
 from .exceptions import ServerCommunicationError
@@ -34,6 +36,7 @@ from .models import (
     DiscoveredServer,
     GameFactory,
     GameSummary,
+    GroupGameFactory,
     GroupSummary,
     OptionDefinition,
     OptionValue,
@@ -80,6 +83,12 @@ class ApplicationState:
         factory_revision (int): A counter increased each time the server
             announces that the values taken in a game changed, so that an
             open player creation form knows when to update its choices.
+        game_factory_templates (list[TemplateSummary]): The game creation
+            templates published by the server, when it offers them.
+        group_factory_revision (int): A counter increased each time the
+            server announces that the values taken by the games of a group
+            changed, so that an open game creation form knows when to update
+            its choices.
     """
 
     def __init__(
@@ -132,6 +141,13 @@ class ApplicationState:
         self.open_games: set[str] = set()
         self.factory_templates: list[TemplateSummary] = []
         self.factory_revision: int = 0
+        self.game_factory_templates: list[TemplateSummary] = []
+        self.group_factory_revision: int = 0
+        # Values taken by the games of the groups whose game creation form was
+        # read, indexed by group then by option identifier.
+        self.__group_factory_exclusions: dict[
+            str, dict[str, tuple[OptionValue, ...]]
+        ] = {}
         self.__group_passwords: dict[str, str] = {}
         # Participants of the opened games, read for a client below the ADMIN
         # level; `None` when the server does not let the frontend see them.
@@ -212,6 +228,60 @@ class ApplicationState:
             protocol feature.
         """
         return self.session.supports_player_factory
+
+    @property
+    def supports_game_factory(self) -> bool:
+        """Whether the server offers the game creation templates.
+
+        Returns:
+            bool: `True` when the server announced the `game_factory`
+            protocol feature.
+        """
+        return self.session.supports_game_factory
+
+    def supports_templates(self, kind: TemplateKind) -> bool:
+        """Whether the server offers a kind of creation templates.
+
+        Args:
+            kind (TemplateKind): The kind of templates.
+
+        Returns:
+            bool: `True` when the server announced the matching feature.
+        """
+        if kind is TemplateKind.GAME:
+            return self.supports_game_factory
+        return self.supports_player_factory
+
+    def templates(self, kind: TemplateKind) -> list[TemplateSummary]:
+        """Returns the creation templates of a kind published by the server.
+
+        Args:
+            kind (TemplateKind): The kind of templates.
+
+        Returns:
+            list[TemplateSummary]: The cached templates of that kind.
+        """
+        if kind is TemplateKind.GAME:
+            return self.game_factory_templates
+        return self.factory_templates
+
+    def template_name(self, kind: TemplateKind, template_id: str | None) -> str | None:
+        """Returns the name of a creation template, when it is still known.
+
+        Args:
+            kind (TemplateKind): The kind of the template.
+            template_id (str | None): The identifier of the template.
+
+        Returns:
+            str | None: The name of the template, or `None` when the
+            identifier is empty or the template is no longer published.
+        """
+        if not template_id:
+            return None
+        for template in self.templates(kind):
+            if template.template_id == template_id:
+                return template.name
+        return None
 
     @property
     def server_display_name(self) -> str:
@@ -417,9 +487,11 @@ class ApplicationState:
         self.open_groups = set()
         self.open_games = set()
         self.factory_templates = []
+        self.game_factory_templates = []
         self.__group_passwords = {}
         self.__game_participants = {}
         self.__factory_exclusions = {}
+        self.__group_factory_exclusions = {}
         self.mode = MainAreaMode.HOME
 
     def discover(self) -> list[DiscoveredServer]:
@@ -626,19 +698,31 @@ class ApplicationState:
         self._refresh_factory_templates()
 
     def _refresh_factory_templates(self) -> None:
-        """Reloads the player creation templates published by the server.
+        """Reloads the player and game creation templates published by the server.
 
-        The templates are offered when a game is created and managed by a
-        server administrator, so they are cached here instead of being
-        requested from the drawing code.
+        The player creation templates are offered when a game is created, the
+        game creation templates when a group is created or managed, and both
+        are managed by a server administrator, so they are cached here
+        instead of being requested from the drawing code.
         """
         if not self.supports_player_factory:
             self.factory_templates = []
+        else:
+            try:
+                self.factory_templates = self.session.list_factory_templates()
+            except ServerCommunicationError as exc:
+                logger.info(
+                    "The player creation templates could not be listed: %s", exc
+                )
+        if not self.supports_game_factory:
+            self.game_factory_templates = []
             return
         try:
-            self.factory_templates = self.session.list_factory_templates()
+            self.game_factory_templates = self.session.list_factory_templates(
+                kind=TemplateKind.GAME
+            )
         except ServerCommunicationError as exc:
-            logger.info("The player creation templates could not be listed: %s", exc)
+            logger.info("The game creation templates could not be listed: %s", exc)
 
     def _synchronize_participations(self) -> None:
         """Aligns the games of the session players with the known participants.
@@ -1006,6 +1090,7 @@ class ApplicationState:
         *,
         password: str | None = None,
         illustration: str | None = None,
+        game_factory_template_id: str | None = None,
     ) -> str:
         """Creates a group and stores its illustration.
 
@@ -1019,6 +1104,9 @@ class ApplicationState:
                 Defaults to `None`.
             illustration (str | None): The illustration of the group.
                 Defaults to `None`.
+            game_factory_template_id (str | None): The game creation template
+                building the form filled to create each game of the group.
+                Defaults to `None`, for a group without such a form.
 
         Returns:
             str: The identifier of the created group.
@@ -1029,7 +1117,10 @@ class ApplicationState:
         """
         attributes = {"illustration": illustration} if illustration else None
         group_id = self.session.create_group(
-            name, password=password, attributes=attributes
+            name,
+            password=password,
+            attributes=attributes,
+            game_factory_template_id=game_factory_template_id or None,
         )
         if group_id and illustration:
             self.config.set_group_illustration(group_id, illustration)
@@ -1075,6 +1166,92 @@ class ApplicationState:
         self.refresh()
         return protected
 
+    def set_group_game_factory(
+        self,
+        group_id: str,
+        template_id: str | None,
+        group_password: str | None = None,
+    ) -> bool:
+        """Replaces or removes the game creation template of a group.
+
+        Args:
+            group_id (str): The identifier of the group.
+            template_id (str | None): The game creation template to apply, or
+                `None` to remove the template of the group.
+            group_password (str | None): The password of the group. When
+                `None`, the password already accepted for that group during
+                this session is used. Defaults to `None`.
+
+        Returns:
+            bool: `True` when the group has a game creation form afterwards.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the change, for
+                example when the group already holds games.
+        """
+        password = group_password or self.__group_passwords.get(group_id)
+        has_factory = self.session.set_group_game_factory(
+            group_id, template_id, group_password=password
+        )
+        if group_password:
+            self.__group_passwords[group_id] = group_password
+        self.__group_factory_exclusions.pop(group_id, None)
+        self.refresh()
+        return has_factory
+
+    def group_game_factory(
+        self, group_id: str, group_password: str | None = None
+    ) -> GroupGameFactory:
+        """Reads the game creation form of a group.
+
+        The values already taken by the games of the group are remembered,
+        and kept up to date by the `GAME_CREATION_FACTORY_UPDATED`
+        notifications the server sends afterwards (see
+        `apply_notifications`).
+
+        Args:
+            group_id (str): The identifier of the group.
+            group_password (str | None): The password of the group. When
+                `None`, the password already accepted for that group during
+                this session is used. Defaults to `None`.
+
+        Returns:
+            GroupGameFactory: The options of the form.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the request.
+        """
+        factory = self.session.get_group_game_factory(
+            group_id,
+            group_password=group_password or self.__group_passwords.get(group_id),
+        )
+        if group_password:
+            self.__group_passwords[group_id] = group_password
+        # A session follows the form of a single group at a time.
+        self.__group_factory_exclusions = {
+            group_id: {
+                entry.option.option_id: entry.exclusions for entry in factory.options
+            }
+        }
+        return factory
+
+    def group_factory_exclusions(
+        self, group_id: str
+    ) -> dict[str, tuple[OptionValue, ...]]:
+        """Returns the values already taken by the games of a group.
+
+        Args:
+            group_id (str): The identifier of the group.
+
+        Returns:
+            dict[str, tuple[OptionValue, ...]]: The values held by the games
+            of the group, indexed by option identifier, as known from the
+            last reading of the form and the notifications received since.
+        """
+        return dict(self.__group_factory_exclusions.get(group_id, {}))
+
     def group_requires_password(self, group_id: str) -> bool:
         """Whether a group still needs its password to be used.
 
@@ -1107,8 +1284,13 @@ class ApplicationState:
         max_observers: int | None = None,
         turn_based: bool = False,
         factory_template_id: str | None = None,
+        game_factory_values: dict[str, OptionValue] | None = None,
     ) -> str:
         """Creates a game and remembers that the current user created it.
+
+        When `game_factory_values` is given, the game is created from the
+        game creation form of its group: the server then only keeps the
+        illustration among the other characteristics.
 
         Args:
             name (str): The name of the game to create.
@@ -1132,13 +1314,17 @@ class ApplicationState:
             factory_template_id (str | None): The player creation template
                 building the form filled by each player joining the game.
                 Defaults to `None`, for a game without such a form.
+            game_factory_values (dict[str, OptionValue] | None): The values
+                chosen in the game creation form of the group, indexed by
+                option identifier. Defaults to `None`, for a group without
+                such a form.
 
         Returns:
             str: The identifier of the created game.
 
         Raises:
-            ValueError: If the name is empty, or if the minimum or a maximum
-                is negative.
+            ValueError: If the name is empty, if the minimum or a maximum is
+                negative, or if form values are given without a group.
             ServerCommunicationError: If the server refuses the creation.
         """
         attributes = {"illustration": illustration} if illustration else None
@@ -1155,6 +1341,7 @@ class ApplicationState:
             turn_based=turn_based,
             attributes=attributes,
             factory_template_id=factory_template_id or None,
+            game_factory_values=game_factory_values,
         )
         if game_id:
             self.config.add_created_game(self.username, game_id)
@@ -1392,13 +1579,17 @@ class ApplicationState:
         return None
 
     # ------------------------------------------------------------------ #
-    # Player creation templates
+    # Player and game creation templates
     # ------------------------------------------------------------------ #
-    def factory_template(self, template_id: str) -> PlayerTemplate:
-        """Reads the complete definition of a player creation template.
+    def factory_template(
+        self, template_id: str, kind: TemplateKind = TemplateKind.PLAYER
+    ) -> PlayerTemplate:
+        """Reads the complete definition of a player or game creation template.
 
         Args:
             template_id (str): The identifier of the template.
+            kind (TemplateKind): The kind of the template. Defaults to a
+                player creation template.
 
         Returns:
             PlayerTemplate: The template, with its options.
@@ -1407,21 +1598,24 @@ class ApplicationState:
             ValueError: If the identifier is empty.
             ServerCommunicationError: If the server refuses the request.
         """
-        return self.session.get_factory_template(template_id)
+        return self.session.get_factory_template(template_id, kind=kind)
 
     def save_factory_template(
         self,
         template_id: str | None,
         name: str,
         options: list[OptionDefinition],
+        kind: TemplateKind = TemplateKind.PLAYER,
     ) -> str:
-        """Creates a player creation template, or replaces an existing one.
+        """Creates a player or game creation template, or replaces one.
 
         Args:
             template_id (str | None): The identifier of the template to
                 replace, or `None` to create a new template.
             name (str): The name of the template.
             options (list[OptionDefinition]): The complete list of options.
+            kind (TemplateKind): The kind of the template. Defaults to a
+                player creation template.
 
         Returns:
             str: The identifier of the template.
@@ -1436,24 +1630,30 @@ class ApplicationState:
             raise ValueError("A template name is required to save a template.")
         if template_id:
             self.session.update_factory_template(
-                template_id, name=name, options=options
+                template_id, name=name, options=options, kind=kind
             )
         else:
-            template_id = self.session.create_factory_template(name, options)
+            template_id = self.session.create_factory_template(
+                name, options, kind=kind
+            )
         self._refresh_factory_templates()
         return template_id
 
-    def delete_factory_template(self, template_id: str) -> None:
-        """Deletes a player creation template.
+    def delete_factory_template(
+        self, template_id: str, kind: TemplateKind = TemplateKind.PLAYER
+    ) -> None:
+        """Deletes a player or game creation template.
 
         Args:
             template_id (str): The identifier of the template.
+            kind (TemplateKind): The kind of the template. Defaults to a
+                player creation template.
 
         Raises:
             ValueError: If the identifier is empty.
             ServerCommunicationError: If the server refuses the deletion.
         """
-        self.session.delete_factory_template(template_id)
+        self.session.delete_factory_template(template_id, kind=kind)
         self._refresh_factory_templates()
 
     # ------------------------------------------------------------------ #
@@ -1576,6 +1776,8 @@ class ApplicationState:
                     group.name,
                     group.games_count,
                     group.requires_password,
+                    group.has_game_factory,
+                    group.game_factory_template_id,
                 )
                 for group in self.groups
             ),
@@ -1606,6 +1808,7 @@ class ApplicationState:
             ),
             self.server_config,
             tuple(self.factory_templates),
+            tuple(self.game_factory_templates),
         )
 
     # ------------------------------------------------------------------ #
@@ -1623,8 +1826,11 @@ class ApplicationState:
         """Applies the notifications that only update the cached data.
 
         A `GAME_FACTORY_UPDATED` notification gives the new values taken in
-        a game whose player creation form is open: they are stored, without
-        any request to the server, for the form to update its choices.
+        a game whose player creation form is open, and a
+        `GAME_CREATION_FACTORY_UPDATED` notification the new values taken by
+        the games of a group whose game creation form is open: they are
+        stored, without any request to the server, for the form to update its
+        choices.
 
         Args:
             messages (list[dict[str, Any]]): The notifications received.
@@ -1635,27 +1841,56 @@ class ApplicationState:
         """
         reload = False
         for message in messages:
-            if message.get("type") != FACTORY_UPDATE_NOTIFICATION:
+            kind = message.get("type")
+            if kind == FACTORY_UPDATE_NOTIFICATION:
+                if self._store_exclusions(
+                    message, "game_id", self.__factory_exclusions
+                ):
+                    self.factory_revision += 1
+            elif kind == GAME_CREATION_FACTORY_UPDATE_NOTIFICATION:
+                if self._store_exclusions(
+                    message, "group_id", self.__group_factory_exclusions
+                ):
+                    self.group_factory_revision += 1
+            else:
                 reload = True
-                continue
-            payload = message.get("payload")
-            if not isinstance(payload, dict):
-                continue
-            game_id = payload.get("game_id")
-            options = payload.get("options")
-            if not isinstance(game_id, str) or not isinstance(options, list):
-                continue
-            known = self.__factory_exclusions.setdefault(game_id, {})
-            for option in options:
-                if not isinstance(option, dict):
-                    continue
-                option_id = option.get("option_id")
-                exclusions = option.get("exclusions")
-                if isinstance(option_id, str) and isinstance(exclusions, list):
-                    known[option_id] = tuple(
-                        item
-                        for item in exclusions
-                        if isinstance(item, (bool, int, float, str))
-                    )
-            self.factory_revision += 1
         return reload
+
+    @staticmethod
+    def _store_exclusions(
+        message: dict[str, Any],
+        identifier_field: str,
+        cache: dict[str, dict[str, tuple[OptionValue, ...]]],
+    ) -> bool:
+        """Stores the values taken announced by a factory notification.
+
+        Args:
+            message (dict[str, Any]): The notification received.
+            identifier_field (str): The field of the payload holding the
+                identifier of the game or of the group.
+            cache (dict[str, dict[str, tuple[OptionValue, ...]]]): The values
+                taken, indexed by game or group then by option identifier.
+
+        Returns:
+            bool: `True` when the notification was well-formed and stored.
+        """
+        payload = message.get("payload")
+        if not isinstance(payload, dict):
+            return False
+        owner_id = payload.get(identifier_field)
+        options = payload.get("options")
+        if not isinstance(owner_id, str) or not isinstance(options, list):
+            return False
+        known = cache.setdefault(owner_id, {})
+        for option in options:
+            if not isinstance(option, dict):
+                continue
+            option_id = option.get("option_id")
+            exclusions = option.get("exclusions")
+            if isinstance(option_id, str) and isinstance(exclusions, list):
+                known[option_id] = tuple(
+                    item
+                    for item in exclusions
+                    if isinstance(item, (bool, int, float, str))
+                )
+        return True

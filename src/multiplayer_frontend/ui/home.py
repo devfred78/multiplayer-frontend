@@ -18,7 +18,13 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import AccessLevel, GameAction, GameState, ParticipationRole, UserRole
+from ..constants import (
+    AccessLevel,
+    GameAction,
+    GameState,
+    ParticipationRole,
+    UserRole,
+)
 from ..models import (
     DiscoveredServer,
     GameSummary,
@@ -52,9 +58,14 @@ from .components import (
     message_dialog,
     render_avatar,
 )
+from .game_form import GameFactoryFields
 from .player_form import PlayerForm
 
 logger = logging.getLogger(__name__)
+
+# Value of the drop-down list of the game creation templates keeping the
+# current template of a group, whose name is not known.
+KEEP_CURRENT_TEMPLATE = "__current__"
 
 # Translation key of the button performing each game action.
 ACTION_LABELS: dict[GameActionKind, str] = {
@@ -497,6 +508,38 @@ class HomeArea:
                 state.config.group_illustration(group.group_id),
             )
 
+            game_template: ui.select | None = None
+            initial_template = ""
+            if state.supports_game_factory:
+                template_options = self._game_template_options()
+                if group.game_factory_template_id in template_options:
+                    initial_template = group.game_factory_template_id or ""
+                elif group.has_game_factory:
+                    # The template of the group was deleted, or the server
+                    # does not tell which one it is: the group keeps its copy.
+                    initial_template = KEEP_CURRENT_TEMPLATE
+                    template_options = {
+                        KEEP_CURRENT_TEMPLATE: state.translate(
+                            "group.game_template_current"
+                        ),
+                        **template_options,
+                    }
+                ui.separator()
+                game_template = ui.select(
+                    options=template_options,
+                    value=initial_template,
+                    label=state.translate("group.game_template_field"),
+                ).classes("w-full")
+                if group.games_count > 0:
+                    game_template.disable()
+                    ui.label(state.translate("group.game_template_locked")).classes(
+                        "text-xs text-orange-700"
+                    )
+                else:
+                    ui.label(state.translate("group.game_template_hint")).classes(
+                        "text-xs text-gray-500"
+                    )
+
             ui.separator()
             ui.label(state.translate("group.ban_user")).classes(
                 "text-sm text-gray-600"
@@ -539,6 +582,15 @@ class HomeArea:
                         group.group_id, illustration.value
                     )
                     ui.notify(state.translate("group.illustration_saved"))
+                if (
+                    game_template is not None
+                    and game_template.enabled
+                    and game_template.value != initial_template
+                    and game_template.value != KEEP_CURRENT_TEMPLATE
+                ):
+                    await self._change_game_template(
+                        group, game_template.value or None
+                    )
                 if ban_target.value:
                     state.config.ban_user(group.group_id, ban_target.value)
                     ui.notify(
@@ -600,6 +652,41 @@ class HomeArea:
                         state.translate("common.save"), on_click=apply
                     ).props("color=primary")
         dialog.open()
+
+    async def _change_game_template(
+        self, group: GroupSummary, template_id: str | None
+    ) -> None:
+        """Replaces or removes the game creation template of a group.
+
+        Args:
+            group (GroupSummary): The managed group.
+            template_id (str | None): The template to apply, or `None` to
+                remove the template of the group.
+        """
+        state = self.__state
+        group_password: str | None = None
+        if state.group_requires_password(group.group_id):
+            group_password = await ask_password(
+                state, state.translate("group.password_prompt", name=group.name)
+            )
+            if group_password is None:
+                return
+        succeeded, _ = await guarded(
+            state,
+            lambda: state.set_group_game_factory(
+                group.group_id, template_id, group_password
+            ),
+            failure_key="group.game_template_failed",
+        )
+        if succeeded:
+            ui.notify(
+                state.translate(
+                    "group.game_template_updated"
+                    if template_id
+                    else "group.game_template_removed"
+                ),
+                type="positive",
+            )
 
     # ------------------------------------------------------------------ #
     # Games
@@ -1041,7 +1128,13 @@ class HomeArea:
         self.render()
 
     def _render_new_game_form(self) -> None:
-        """Draws the area holding the options of a new game."""
+        """Draws the area holding the options of a new game.
+
+        When the chosen group was created with a game creation template, the
+        standard fields are replaced by the fields built from the options of
+        that template, the illustration of the game excepted: the server only
+        keeps the values of the template when it creates the game.
+        """
         state = self.__state
         orphan_allowed = (
             state.server_config is None or state.server_config.orphan_games_allowed
@@ -1051,15 +1144,22 @@ class HomeArea:
         }
         if orphan_allowed:
             options[""] = state.translate("new_game.no_group")
+        # The form of the template of the chosen group, once read, and a
+        # counter telling apart the successive readings of the forms.
+        current: dict[str, Any] = {"fields": None, "loading": 0}
 
         with ui.column().classes("mf-panel w-full gap-2"):
             ui.label(state.translate("new_game.title")).classes("text-lg font-medium")
-            with ui.row().classes("gap-3 flex-wrap items-end"):
-                group = ui.select(
-                    options=options,
-                    value=next(iter(options), ""),
-                    label=state.translate("new_game.group"),
-                ).classes("w-64")
+            group = ui.select(
+                options=options,
+                value=next(iter(options), ""),
+                label=state.translate("new_game.group"),
+                on_change=lambda event: load_form(event.value or ""),
+            ).classes("w-64")
+            standard = ui.column().classes("w-full gap-2")
+            factory_area = ui.column().classes("w-full gap-2")
+            factory_area.set_visibility(False)
+            with standard, ui.row().classes("gap-3 flex-wrap items-end"):
                 name = ui.input(label=state.translate("new_game.name")).classes("w-64")
                 password = ui.input(
                     label=(
@@ -1100,22 +1200,149 @@ class HomeArea:
                         )
                     }
                 )
-                template = ui.select(
-                    options=template_options,
-                    value="",
-                    label=state.translate("new_game.player_template"),
-                ).classes("w-64")
-                ui.label(state.translate("new_game.player_template_hint")).classes(
-                    "text-xs text-gray-500"
-                )
+                with standard:
+                    template = ui.select(
+                        options=template_options,
+                        value="",
+                        label=state.translate("new_game.player_template"),
+                    ).classes("w-64")
+                    ui.label(state.translate("new_game.player_template_hint")).classes(
+                        "text-xs text-gray-500"
+                    )
             illustration = ImagePicker(
                 state,
                 state.translate("new_game.illustration"),
                 state.assets.illustrations,
             )
 
+            def uses_game_form(group_id: str) -> bool:
+                """Tells whether the games of a group are created from a form.
+
+                Args:
+                    group_id (str): The identifier of the chosen group.
+
+                Returns:
+                    bool: `True` when the group holds a game creation form.
+                """
+                chosen = state.group(group_id) if group_id else None
+                return (
+                    chosen is not None
+                    and chosen.has_game_factory
+                    and state.supports_game_factory
+                )
+
+            def show_retry(message_key: str, group_id: str) -> None:
+                """Replaces the form of the template by a retry button.
+
+                Args:
+                    message_key (str): The translation key of the message
+                        explaining why the form is not displayed.
+                    group_id (str): The identifier of the chosen group.
+                """
+                factory_area.clear()
+                with factory_area:
+                    ui.label(state.translate(message_key)).classes(
+                        "text-sm text-orange-700"
+                    )
+                    ui.button(
+                        state.translate("game_form.load"),
+                        icon="refresh",
+                        on_click=lambda: load_form(group_id),
+                    ).props("outline dense")
+
+            async def load_form(group_id: str) -> None:
+                """Reads the form of the chosen group and displays it.
+
+                Args:
+                    group_id (str): The identifier of the chosen group, `""`
+                        for an orphan game.
+                """
+                current["loading"] += 1
+                reading = current["loading"]
+                current["fields"] = None
+                factory_area.clear()
+                if not uses_game_form(group_id):
+                    factory_area.set_visibility(False)
+                    standard.set_visibility(True)
+                    return
+                standard.set_visibility(False)
+                factory_area.set_visibility(True)
+                group_password: str | None = None
+                if state.group_requires_password(group_id):
+                    chosen = state.group(group_id)
+                    group_password = await ask_password(
+                        state,
+                        state.translate(
+                            "group.password_prompt",
+                            name=chosen.name if chosen is not None else group_id,
+                        ),
+                    )
+                    if group_password is None:
+                        if reading == current["loading"]:
+                            show_retry("game_form.password_required", group_id)
+                        return
+                with factory_area:
+                    ui.label(state.translate("game_form.loading")).classes(
+                        "text-sm text-gray-500"
+                    )
+                succeeded, factory = await guarded(
+                    state,
+                    lambda: state.group_game_factory(group_id, group_password),
+                    failure_key="game_form.read_failed",
+                )
+                if reading != current["loading"]:
+                    # Another group was chosen meanwhile.
+                    return
+                if not succeeded:
+                    show_retry("game_form.unavailable", group_id)
+                    return
+                factory_area.clear()
+                with factory_area:
+                    current["fields"] = GameFactoryFields(state, factory)
+
+            async def create_from_form() -> None:
+                """Creates the game from the form of the template of its group."""
+                fields: GameFactoryFields | None = current["fields"]
+                if fields is None:
+                    ui.notify(state.translate("game_form.not_ready"), type="warning")
+                    return
+                values = fields.values()
+                if values is None:
+                    return
+                group_id = group.value or ""
+                chosen = state.group(group_id)
+                title = fields.game_name()
+                succeeded, _ = await guarded(
+                    state,
+                    lambda: state.create_game(
+                        # The server names the game from the form: the name
+                        # sent alongside is only required by the protocol.
+                        title or (chosen.name if chosen is not None else group_id),
+                        group_id=group_id,
+                        illustration=illustration.value,
+                        game_factory_values=values,
+                    ),
+                    failure_key="new_game.failed",
+                )
+                if succeeded:
+                    ui.notify(
+                        state.translate("new_game.created", name=title)
+                        if title
+                        else state.translate("new_game.created_from_form"),
+                        type="positive",
+                    )
+                    self.__show_new_game = False
+                    self.__on_change()
+                    return
+                # A value may have been taken meanwhile: the form is read again
+                # so that it shows the values still available.
+                await load_form(group_id)
+
             async def create() -> None:
                 """Creates the game with the values of the area."""
+                if uses_game_form(group.value or ""):
+                    await create_from_form()
+                    return
                 title = (name.value or "").strip()
                 if not title:
                     ui.notify(state.translate("new_game.name_required"), type="warning")
@@ -1172,6 +1399,8 @@ class HomeArea:
             ui.button(
                 state.translate("common.create"), on_click=create
             ).props("color=primary")
+            if uses_game_form(group.value or ""):
+                ui.timer(0, lambda: load_form(group.value or ""), once=True)
 
     def _render_new_group_form(self) -> None:
         """Draws the area holding the options of a new group."""
@@ -1198,6 +1427,16 @@ class HomeArea:
             ui.label(state.translate("new_group.administrators_hint")).classes(
                 "text-xs text-gray-500"
             )
+            game_template: ui.select | None = None
+            if state.supports_game_factory and state.game_factory_templates:
+                game_template = ui.select(
+                    options=self._game_template_options(),
+                    value="",
+                    label=state.translate("new_group.game_template"),
+                ).classes("w-64")
+                ui.label(state.translate("new_group.game_template_hint")).classes(
+                    "text-xs text-gray-500"
+                )
             illustration = ImagePicker(
                 state,
                 state.translate("new_group.illustration"),
@@ -1212,12 +1451,16 @@ class HomeArea:
                         state.translate("new_group.name_required"), type="warning"
                     )
                     return
+                template_id = (
+                    game_template.value or None if game_template is not None else None
+                )
                 succeeded, group_id = await guarded(
                     state,
                     lambda: state.create_group(
                         title,
                         password=password.value or None,
                         illustration=illustration.value,
+                        game_factory_template_id=template_id,
                     ),
                     failure_key="new_group.failed",
                 )
@@ -1240,6 +1483,26 @@ class HomeArea:
             ui.button(
                 state.translate("common.create"), on_click=create
             ).props("color=primary")
+
+    def _game_template_options(self) -> dict[str, str]:
+        """Returns the choices of a drop-down list of game creation templates.
+
+        Returns:
+            dict[str, str]: The "None" choice, under the empty value, then the
+            game creation templates of the server sorted by name, indexed by
+            identifier.
+        """
+        state = self.__state
+        options: dict[str, str] = {"": state.translate("new_group.no_game_template")}
+        options.update(
+            {
+                item.template_id: item.name
+                for item in sorted(
+                    state.game_factory_templates, key=lambda item: item.name.lower()
+                )
+            }
+        )
+        return options
 
     # ------------------------------------------------------------------ #
     # Miscellaneous

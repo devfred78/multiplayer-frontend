@@ -2,8 +2,9 @@
 
 The area is a fixed-size sidebar offering the modes of the main area. The
 choices depend on the role of the connected user: the "User management",
-"Player creation template" and "Server settings" modes are reserved to a
-server administrator, the second one to a server offering the templates.
+"Player creation template", "Game creation template" and "Server settings"
+modes are reserved to a server administrator, the two template modes to a
+server offering the matching templates.
 """
 
 import logging
@@ -23,6 +24,7 @@ MODE_ICONS: dict[MainAreaMode, str] = {
     MainAreaMode.HOME: "home",
     MainAreaMode.USER_MANAGEMENT: "manage_accounts",
     MainAreaMode.PLAYER_TEMPLATES: "assignment_ind",
+    MainAreaMode.GAME_TEMPLATES: "dashboard_customize",
     MainAreaMode.SERVER_SETTINGS: "settings",
 }
 
@@ -31,6 +33,7 @@ MODE_LABELS: dict[MainAreaMode, str] = {
     MainAreaMode.HOME: "menu.home",
     MainAreaMode.USER_MANAGEMENT: "menu.user_management",
     MainAreaMode.PLAYER_TEMPLATES: "menu.player_templates",
+    MainAreaMode.GAME_TEMPLATES: "menu.game_templates",
     MainAreaMode.SERVER_SETTINGS: "menu.server_settings",
 }
 
@@ -62,7 +65,9 @@ class MenuArea:
                 "text-lg font-medium text-gray-700"
             )
             for mode in menu_entries(
-                state.access_level, player_templates=state.supports_player_factory
+                state.access_level,
+                player_templates=state.supports_player_factory,
+                game_templates=state.supports_game_factory,
             ):
                 button = ui.button(
                     state.translate(MODE_LABELS[mode]),

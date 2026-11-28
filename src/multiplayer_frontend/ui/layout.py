@@ -14,7 +14,7 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import NOTIFICATION_PERIOD, REFRESH_PERIOD, MainAreaMode
+from ..constants import NOTIFICATION_PERIOD, REFRESH_PERIOD, MainAreaMode, TemplateKind
 from ..state import ApplicationState
 from .components import STYLE_SHEET, guarded, operation_in_progress
 from .connection import ConnectionArea
@@ -90,6 +90,10 @@ class PageView:
                 self.__users = UsersArea(self.state, self.render)
             elif self.state.mode is MainAreaMode.PLAYER_TEMPLATES:
                 self.__templates = TemplatesArea(self.state, self.render)
+            elif self.state.mode is MainAreaMode.GAME_TEMPLATES:
+                self.__templates = TemplatesArea(
+                    self.state, self.render, kind=TemplateKind.GAME
+                )
             else:
                 self.__home = HomeArea(self.state, self.render)
 
@@ -110,8 +114,9 @@ class PageView:
         )
         if shutdown:
             ui.notify(state.translate("connect.server_shutdown"), type="warning")
-        # The values taken in a game only concern an open player creation
-        # form, which reads them from the state by itself.
+        # The values taken in a game, or by the games of a group, only concern
+        # an open player or game creation form, which reads them from the
+        # state by itself.
         if state.apply_notifications(messages):
             await self._refresh_and_redraw()
 

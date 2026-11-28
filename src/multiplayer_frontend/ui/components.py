@@ -13,7 +13,7 @@ from typing import Any
 from nicegui import run, ui
 
 from ..assets import AssetLibrary
-from ..constants import GameColor
+from ..constants import GameColor, TemplateKind
 from ..exceptions import FrontendError
 from ..models import GameSummary, GroupSummary
 from ..state import ApplicationState
@@ -696,8 +696,9 @@ def group_square(
     """Draws the square representing a group.
 
     The square shows the name of the group at the top, a padlock when the
-    group is password-protected, its illustration in the centre and its
-    number of games at the bottom.
+    group is password-protected, a template pictogram when its games are
+    created from a game creation template, its illustration in the centre and
+    its number of games at the bottom.
 
     Args:
         state (ApplicationState): The state providing the images and texts.
@@ -713,6 +714,16 @@ def group_square(
         if group.requires_password:
             with ui.element("div").classes("mf-square-lock"):
                 ui.icon("lock").tooltip(state.translate("group.password_protected"))
+        if group.has_game_factory:
+            template_name = state.template_name(
+                TemplateKind.GAME, group.game_factory_template_id
+            )
+            with ui.element("div").classes("mf-square-marker"):
+                ui.icon("dashboard_customize").tooltip(
+                    state.translate("group.game_template_named", name=template_name)
+                    if template_name
+                    else state.translate("group.game_template")
+                )
         illustration = state.assets.illustration_url(
             state.config.group_illustration(group.group_id)
         )

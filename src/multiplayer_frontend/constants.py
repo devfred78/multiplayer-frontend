@@ -195,6 +195,7 @@ class MainAreaMode(StrEnum):
     HOME = "home"
     USER_MANAGEMENT = "user_management"
     PLAYER_TEMPLATES = "player_templates"
+    GAME_TEMPLATES = "game_templates"
     SERVER_SETTINGS = "server_settings"
 
 
@@ -267,10 +268,68 @@ NAME_OPTION_KINDS = (OptionKind.TEXT, OptionKind.LIST)
 # Optional protocol feature offering the player creation templates.
 FEATURE_PLAYER_FACTORY = "player_factory"
 
+# Optional protocol feature offering the game creation templates.
+FEATURE_GAME_FACTORY = "game_factory"
+
+
+class TemplateKind(StrEnum):
+    """Kind of a creation template held by the multiplayer server.
+
+    The values are the ones of the `factory_type` field of the
+    `FACTORY_TEMPLATE_*` messages of the protocol.
+    """
+
+    PLAYER = "player_factory"
+    GAME = "game_factory"
+
+
+class GameAttribute(StrEnum):
+    """Attribute of a game an option of a game creation template may target.
+
+    The values are the ones of the `attribute` field of an option of a game
+    creation template.
+    """
+
+    NAME = "name"
+    PASSWORD = "password"
+    MIN_PLAYERS = "min_players"
+    MAX_PLAYERS = "max_players"
+    MAX_OBSERVERS = "max_observers"
+    TURN_BASED = "turn_based"
+    PLAYER_FACTORY_TEMPLATE = "player_factory_template"
+    OBSERVER_PASSWORD = "observer_password"
+
+
+# Option types accepted by each attribute of a game. The numbers of players
+# and of spectators additionally require an integer option.
+GAME_ATTRIBUTE_KINDS: dict[GameAttribute, tuple[OptionKind, ...]] = {
+    GameAttribute.NAME: (OptionKind.TEXT, OptionKind.LIST),
+    GameAttribute.PASSWORD: (OptionKind.TEXT,),
+    GameAttribute.MIN_PLAYERS: (OptionKind.RANGE,),
+    GameAttribute.MAX_PLAYERS: (OptionKind.RANGE,),
+    GameAttribute.MAX_OBSERVERS: (OptionKind.RANGE,),
+    GameAttribute.TURN_BASED: (OptionKind.CHECK,),
+    GameAttribute.PLAYER_FACTORY_TEMPLATE: (OptionKind.TEXT, OptionKind.LIST),
+    GameAttribute.OBSERVER_PASSWORD: (OptionKind.TEXT,),
+}
+
 # Runtime constants a text option may use in its default value.
 TEXT_RUNTIME_CONSTANTS = (
     "%%USERNAME%%",
     "%%GAMENAME%%",
+    "%%SERVERNAME%%",
+    "%%CLIENTADDRESS%%",
+    "%%SERVERADDRESS%%",
+    "%%CURRENT_TIME%%",
+    "%%RANDOM_NUMBER%%",
+)
+
+# Runtime constants a text option of a game creation template may use in its
+# default value: no game exists yet when it is evaluated, so `%%GAMENAME%%`
+# is replaced by the name of the group.
+GAME_TEXT_RUNTIME_CONSTANTS = (
+    "%%USERNAME%%",
+    "%%GROUPNAME%%",
     "%%SERVERNAME%%",
     "%%CLIENTADDRESS%%",
     "%%SERVERADDRESS%%",
@@ -336,6 +395,8 @@ class Command(StrEnum):
     GROUP_SUBSCRIBE = "GROUP_SUBSCRIBE"
     GROUP_UNSUBSCRIBE = "GROUP_UNSUBSCRIBE"
     GROUP_PASSWORD_SET = "GROUP_PASSWORD_SET"
+    GROUP_FACTORY_GET = "GROUP_FACTORY_GET"
+    GROUP_FACTORY_SET = "GROUP_FACTORY_SET"
     SERVER_INFO_GET = "SERVER_INFO_GET"
     SERVER_CONFIG_GET = "SERVER_CONFIG_GET"
     SERVER_CONFIG_SET = "SERVER_CONFIG_SET"
@@ -351,10 +412,15 @@ WATCHED_NOTIFICATIONS = (
     "GROUP_GAME_UPDATED",
     "GAME_STATE_CHANGED",
     "GAME_FACTORY_UPDATED",
+    "GAME_CREATION_FACTORY_UPDATED",
 )
 
 # Notification type announcing that the values taken in a game changed.
 FACTORY_UPDATE_NOTIFICATION = "GAME_FACTORY_UPDATED"
+
+# Notification type announcing that the values taken by the games of a group
+# changed.
+GAME_CREATION_FACTORY_UPDATE_NOTIFICATION = "GAME_CREATION_FACTORY_UPDATED"
 
 # Subdirectories of the images directory.
 AVATARS_DIR_NAME = "avatars"

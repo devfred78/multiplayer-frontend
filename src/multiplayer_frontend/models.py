@@ -292,12 +292,20 @@ class GroupSummary:
         games_count (int): The number of games belonging to the group.
         requires_password (bool): Whether a password is required to access
             the group.
+        has_game_factory (bool): Whether the games of the group are created
+            through a form built from a game creation template.
+        game_factory_template_id (str | None): The identifier of the game
+            creation template the form of the group was built from, or `None`
+            when the group has no such form or the server does not tell it.
+            The template may have been modified or deleted since then.
     """
 
     group_id: str
     name: str
     games_count: int = 0
     requires_password: bool = False
+    has_game_factory: bool = False
+    game_factory_template_id: str | None = None
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> GroupSummary:
@@ -310,11 +318,18 @@ class GroupSummary:
         Returns:
             GroupSummary: The built snapshot.
         """
+        has_game_factory = bool(payload.get("has_game_factory", False))
         return cls(
             group_id=_as_str(payload.get("group_id")),
             name=_as_str(payload.get("name")),
             games_count=_as_int(payload.get("games_count")),
             requires_password=bool(payload.get("requires_password", False)),
+            has_game_factory=has_game_factory,
+            game_factory_template_id=(
+                _as_str(payload.get("game_factory_template_id")) or None
+                if has_game_factory
+                else None
+            ),
         )
 
 
@@ -642,12 +657,15 @@ class PlayerRecord:
 
 @dataclass(frozen=True)
 class OptionDefinition:
-    """A player customisation option of a player creation template.
+    """An option of a player creation template or of a game creation template.
 
     The options of a template, and the copies of those options held by the
-    player factory of a game, share this representation. The value chosen
-    for an option when a player is created is stored in the player, at the
-    place given by `target` and `attribute`.
+    player factory of a game or by the game factory of a group, share this
+    representation. The value chosen for an option when a player (or a game)
+    is created is stored in it, at the place given by `target` and
+    `attribute`. For a game creation template, `attribute` names an
+    attribute of the game (see `GameAttribute`), and `unicity` applies to the
+    games of a group.
 
     Attributes:
         kind (OptionKind): The type of the option.
@@ -779,7 +797,7 @@ class OptionDefinition:
 
 @dataclass(frozen=True)
 class TemplateSummary:
-    """A player creation template published by the multiplayer server.
+    """A player or game creation template published by the multiplayer server.
 
     Attributes:
         template_id (str): The unique identifier of the template.
@@ -811,7 +829,9 @@ class TemplateSummary:
 
 @dataclass(frozen=True)
 class PlayerTemplate:
-    """The complete definition of a player creation template.
+    """The complete definition of a player or game creation template.
+
+    Both kinds of templates share the same representation in the protocol.
 
     Attributes:
         template_id (str): The unique identifier of the template.
@@ -912,15 +932,63 @@ class GameFactory:
         Returns:
             GameFactory: The built snapshot.
         """
-        options = payload.get("options")
         return cls(
             game_id=_as_str(payload.get("game_id")),
             factory_id=_as_str(payload.get("factory_id")),
-            options=tuple(
-                FactoryOption.from_payload(item)
-                for item in options
-                if isinstance(item, dict)
-            )
-            if isinstance(options, list)
-            else (),
+            options=_factory_options(payload.get("options")),
         )
+
+
+@dataclass(frozen=True)
+class GroupGameFactory:
+    """The game factory of a group, describing its game creation form.
+
+    Attributes:
+        group_id (str): The identifier of the group.
+        factory_id (str): The identifier of the factory.
+        template_id (str | None): The identifier of the game creation
+            template the factory was built from, or `None` when the server
+            does not tell it. The template may have been modified or deleted
+            since then.
+        options (tuple[FactoryOption, ...]): The options of the factory, in
+            their order of definition.
+    """
+
+    group_id: str
+    factory_id: str = ""
+    template_id: str | None = None
+    options: tuple[FactoryOption, ...] = ()
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> GroupGameFactory:
+        """Builds a group game factory from a response payload.
+
+        Args:
+            payload (dict[str, Any]): The payload of a
+                `GROUP_FACTORY_GET_RESPONSE` message.
+
+        Returns:
+            GroupGameFactory: The built snapshot.
+        """
+        return cls(
+            group_id=_as_str(payload.get("group_id")),
+            factory_id=_as_str(payload.get("factory_id")),
+            template_id=_as_str(payload.get("template_id")) or None,
+            options=_factory_options(payload.get("options")),
+        )
+
+
+def _factory_options(options: Any) -> tuple[FactoryOption, ...]:
+    """Converts the options of a factory read from a response payload.
+
+    Args:
+        options (Any): The raw `options` array of the payload.
+
+    Returns:
+        tuple[FactoryOption, ...]: The options, in their order of definition.
+    """
+    if not isinstance(options, list):
+        return ()
+    return tuple(
+        FactoryOption.from_payload(item) for item in options if isinstance(item, dict)
+    )
