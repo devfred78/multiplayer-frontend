@@ -18,6 +18,12 @@ from typing import Any
 
 from . import constants
 from .assets import AssetLibrary
+from .avatar_upload import (
+    UploadedAvatar,
+    UserAvatarStore,
+    is_uploaded_avatar,
+    parse_reference,
+)
 from .config import FrontendConfig
 from .constants import (
     FACTORY_UPDATE_NOTIFICATION,
@@ -60,6 +66,7 @@ class ApplicationState:
         config (FrontendConfig): The stored characteristics of the frontend.
         translator (Translator): The provider of the localised texts.
         assets (AssetLibrary): The available avatars and illustrations.
+        avatar_store (UserAvatarStore): The images uploaded by the users.
         session (FrontendSession): The dialogue with the multiplayer server.
         mode (MainAreaMode): The mode currently selected in the menu area.
         groups (list[GroupSummary]): The groups published by the server.
@@ -123,6 +130,7 @@ class ApplicationState:
             translator if translator is not None else Translator(self.config.language)
         )
         self.assets: AssetLibrary = assets if assets is not None else AssetLibrary()
+        self.avatar_store: UserAvatarStore = UserAvatarStore(self.assets.root)
         self.session: FrontendSession = (
             session if session is not None else FrontendSession()
         )
@@ -349,6 +357,62 @@ class ApplicationState:
             available.
         """
         return self.config.account_avatar(self.username) or self.assets.default_avatar
+
+    def _apply_avatar(
+        self,
+        username: str | None,
+        avatar: str | None,
+        upload: UploadedAvatar | None = None,
+    ) -> None:
+        """Stores the avatar chosen for an account.
+
+        An uploaded image is written under the UUID of the account and
+        replaces the file previously stored for it. When the account goes back
+        to a catalog avatar, its uploaded image is removed as well, so that no
+        unused file is left on the disk.
+
+        Args:
+            username (str | None): The account concerned.
+            avatar (str | None): The avatar value chosen in the interface. It
+                is ignored when an image was uploaded.
+            upload (UploadedAvatar | None): The image uploaded for the
+                account, when one was selected. Defaults to `None`.
+
+        Raises:
+            AvatarUploadError: If the uploaded image is invalid or cannot be
+                written.
+        """
+        previous = self.config.account_avatar(username)
+        if upload is not None:
+            avatar = self.avatar_store.store(
+                upload,
+                self.config.account_uuid(username),
+                previous,
+                self.config.max_avatar_file_size,
+            )
+        elif is_uploaded_avatar(avatar) and avatar != previous:
+            parsed = parse_reference(avatar)
+            owner = parsed[0] if parsed is not None else None
+            path = self.avatar_store.path(avatar)
+            if owner is not None and path is not None:
+                # An image inherited from another account, typically the guest
+                # creating their own account, must belong to the new account.
+                content_type = (
+                    "image/jpeg" if path.suffix == ".jpg" else "image/png"
+                )
+                copied = UploadedAvatar(
+                    path.name, content_type, path.read_bytes()
+                )
+                avatar = self.avatar_store.store(
+                    copied,
+                    self.config.account_uuid(username),
+                    previous,
+                    self.config.max_avatar_file_size,
+                )
+        elif avatar is not None and is_uploaded_avatar(previous):
+            self.avatar_store.delete(previous)
+        if avatar:
+            self.config.set_account_avatar(username, avatar)
 
     def group_password(self, group_id: str) -> str | None:
         """Returns the password already accepted for a group.
@@ -580,6 +644,7 @@ class ApplicationState:
         email: str | None = None,
         language: str | None = None,
         avatar: str | None = None,
+        avatar_upload: UploadedAvatar | None = None,
         role: UserRole | None = None,
     ) -> str:
         """Creates a user account and stores its interface customisations.
@@ -598,6 +663,9 @@ class ApplicationState:
                 Defaults to `None`.
             avatar (str | None): The avatar chosen for the account. Defaults
                 to `None`.
+            avatar_upload (UploadedAvatar | None): An image uploaded as the
+                avatar of the account, when one was selected. It takes
+                precedence over `avatar`. Defaults to `None`.
             role (UserRole | None): The role of the account, which only a
                 server administrator may choose. When `None`, the server
                 applies the `PLAYER` role. Defaults to `None`.
@@ -614,8 +682,7 @@ class ApplicationState:
         )
         if language:
             self.config.set_account_language(created, language, select=False)
-        if avatar:
-            self.config.set_account_avatar(created, avatar)
+        self._apply_avatar(created, avatar, avatar_upload)
         if self.access_level >= AccessLevel.ADMIN:
             # The administrator sees the list of every account: show the new one.
             self._refresh_accounts()
@@ -628,6 +695,7 @@ class ApplicationState:
         email: str | None = None,
         language: str | None = None,
         avatar: str | None = None,
+        avatar_upload: UploadedAvatar | None = None,
     ) -> None:
         """Updates the profile of the authenticated user.
 
@@ -639,16 +707,20 @@ class ApplicationState:
             email (str | None): The new email address. Defaults to `None`.
             language (str | None): The new language. Defaults to `None`.
             avatar (str | None): The new avatar. Defaults to `None`.
+            avatar_upload (UploadedAvatar | None): An image uploaded as the
+                new avatar, when one was selected. It takes precedence over
+                `avatar`. Defaults to `None`.
 
         Raises:
             ServerCommunicationError: If the server refuses the update.
+            AvatarUploadError: If the uploaded image is invalid or cannot be
+                written.
         """
         if password or email:
             self.session.update_profile(password=password or None, email=email or None)
         if language:
             self.set_language(language)
-        if avatar:
-            self.config.set_account_avatar(self.username, avatar)
+        self._apply_avatar(self.username, avatar, avatar_upload)
 
     def update_account(
         self,
@@ -658,6 +730,7 @@ class ApplicationState:
         role: UserRole | None = None,
         language: str | None = None,
         avatar: str | None = None,
+        avatar_upload: UploadedAvatar | None = None,
     ) -> None:
         """Updates any account, on behalf of a server administrator.
 
@@ -673,11 +746,16 @@ class ApplicationState:
                 keeps the current one.
             language (str | None): The new language. Defaults to `None`.
             avatar (str | None): The new avatar. Defaults to `None`.
+            avatar_upload (UploadedAvatar | None): An image uploaded as the
+                new avatar, when one was selected. It takes precedence over
+                `avatar`. Defaults to `None`.
 
         Raises:
             ValueError: If the administrator tries to change their own role,
                 which could leave the server without any administrator.
             ServerCommunicationError: If the server refuses the update.
+            AvatarUploadError: If the uploaded image is invalid or cannot be
+                written.
         """
         if role is not None and username == self.username and role != self.role:
             raise ValueError("A server administrator cannot change their own role.")
@@ -690,8 +768,7 @@ class ApplicationState:
                 self.set_language(language)
             else:
                 self.config.set_account_language(username, language, select=False)
-        if avatar:
-            self.config.set_account_avatar(username, avatar)
+        self._apply_avatar(username, avatar, avatar_upload)
         self._refresh_accounts()
 
     def delete_account(self, username: str) -> None:
@@ -710,6 +787,11 @@ class ApplicationState:
                 account.
         """
         self.session.delete_account(username)
+        section = self.config.data.get("accounts", {})
+        details = section.get(username) if isinstance(section, dict) else None
+        identifier = details.get("uuid") if isinstance(details, dict) else None
+        if isinstance(identifier, str):
+            self.avatar_store.delete_user(identifier)
         self.config.forget_account(username)
         self._refresh_accounts()
 

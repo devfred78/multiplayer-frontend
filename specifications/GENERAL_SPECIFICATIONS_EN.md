@@ -75,7 +75,13 @@ Images are located in the `images/` directory. Player avatars are in the `avatar
 
 ### Avatar organization
 
-The `avatars` directory contains the `manifest.json` file, the `avatar_default.svg` file, and the `masters`, `backgrounds`, and `characters` directories.
+The `avatars` directory contains the `manifest.json` file, the `avatar_default.svg` file, and the `masters`, `backgrounds`, `characters` and `users` directories.
+
+#### `users` directory
+
+This directory holds the personal images uploaded by the users. Each account has a subdirectory named after its UUID: the frontend assigns that UUID on the first upload and keeps it in `frontend.json`, since the server protocol exposes no identifier for accounts. The file is named `avatar.jpg` or `avatar.png` according to its actual format, and the value stored in `frontend.json` is `users/<UUID>/avatar.jpg` (or `.png`).
+
+An accepted image is square, in JPEG or PNG format, and does not exceed the maximum size fixed by the administrator in the settings (10 MB by default; this is a local setting stored in `frontend.json`). Uploading a new image deletes the previous one, even when its extension changes. Choosing a catalog avatar or deleting the account also removes the uploaded image that is no longer needed.
 
 #### `avatar_default.svg` file
 
@@ -328,12 +334,12 @@ When the user moves the mouse over this area, it expands downward to display the
 > - Password confirmation
 > - Email (optional)
 > - A drop-down list for choosing the user's language
-> - An "Avatar" button for choosing the user's avatar
+> - An "Avatar" button for choosing the user's avatar, either from the catalog backgrounds and characters or by uploading a personal square JPEG or PNG image
 > - A "Save changes" button for saving changes made to the input fields:
 >     - The new password is sent to the multiplayer server
 >     - The new email address is sent to the multiplayer server
 >     - The new language is saved in the `frontend.json` file
->     - The new avatar is saved in the `frontend.json` file
+>     - The new avatar is saved in the `frontend.json` file; when an image was uploaded, it is written to `images/avatars/users/<UUID>/` and replaces the previous image
 
 #### Main area in "Home" mode
 
@@ -605,9 +611,10 @@ The following settings may be configured:
 - Allowing or forbidding access to a game as a player with a `BASE`-level connection
 - Allowing or forbidding access to a game as a spectator with a `BASE`-level connection
 - Making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default)
+- Maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend.json`
 - A `Save` button for saving the changes
 
-All these changes must be sent to the multiplayer server to take effect. They are not saved at the server level.
+All the server changes must be sent to the multiplayer server to take effect. The maximum avatar size is only recorded in the `frontend.json` file.
 The server configuration state displayed on this page is retrieved from the multiplayer server.
 
 ### User authentication and account management

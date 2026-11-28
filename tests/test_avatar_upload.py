@@ -1,0 +1,348 @@
+"""Tests of the avatars uploaded by the users.
+
+The images are written in a temporary directory, so no test changes the
+images shipped with the project.
+"""
+
+import io
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from conftest import (
+    ADMIN_PASSWORD,
+    ADMIN_USERNAME,
+    ServerHandle,
+    notified,
+    press,
+    unique_name,
+)
+from nicegui import ElementFilter, ui
+from nicegui.elements.upload import Upload
+from nicegui.elements.upload_files import SmallFileUpload
+from nicegui.testing.user import User
+from PIL import Image
+
+from multiplayer_frontend.assets import AssetLibrary
+from multiplayer_frontend.avatar_upload import (
+    UploadedAvatar,
+    UserAvatarStore,
+    is_uploaded_avatar,
+    parse_reference,
+    validate_avatar,
+)
+from multiplayer_frontend.config import FrontendConfig
+from multiplayer_frontend.constants import (
+    DEFAULT_MAX_AVATAR_FILE_SIZE,
+    IMAGES_URL_PREFIX,
+)
+from multiplayer_frontend.exceptions import AvatarUploadError
+from multiplayer_frontend.i18n import Translator
+from multiplayer_frontend.state import ApplicationState
+
+IDENTIFIER = "12345678-1234-5678-1234-567812345678"
+REFERENCE = f"users/{IDENTIFIER}/avatar.png"
+LARGE_LIMIT = 10 * 1024 * 1024
+
+
+def image_bytes(image_format: str = "PNG", size: tuple[int, int] = (32, 32)) -> bytes:
+    """Builds the bytes of a small image.
+
+    Args:
+        image_format (str): The format of the image. Defaults to `"PNG"`.
+        size (tuple[int, int]): Its dimensions. Defaults to `(32, 32)`.
+
+    Returns:
+        bytes: The encoded image.
+    """
+    buffer = io.BytesIO()
+    Image.new("RGB", size, (110, 130, 150)).save(buffer, image_format)
+    return buffer.getvalue()
+
+
+def upload(image_format: str = "PNG", size: tuple[int, int] = (32, 32)) -> UploadedAvatar:
+    """Builds an uploaded image.
+
+    Args:
+        image_format (str): The format of the image. Defaults to `"PNG"`.
+        size (tuple[int, int]): Its dimensions. Defaults to `(32, 32)`.
+
+    Returns:
+        UploadedAvatar: The image to validate or store.
+    """
+    content_type = "image/jpeg" if image_format == "JPEG" else "image/png"
+    return UploadedAvatar("picture.png", content_type, image_bytes(image_format, size))
+
+
+def test_square_jpeg_and_png_images_are_accepted() -> None:
+    """Both accepted formats are recognized and named after their format."""
+    assert validate_avatar(upload("PNG"), LARGE_LIMIT) == "avatar.png"
+    assert validate_avatar(upload("JPEG"), LARGE_LIMIT) == "avatar.jpg"
+
+
+def test_invalid_images_are_refused() -> None:
+    """The format, the proportions and the size of the image are checked."""
+    with pytest.raises(AvatarUploadError) as error:
+        validate_avatar(upload("GIF"), LARGE_LIMIT)
+    assert error.value.reason_key == "account.upload_format"
+
+    with pytest.raises(AvatarUploadError) as error:
+        validate_avatar(upload("PNG", (32, 16)), LARGE_LIMIT)
+    assert error.value.reason_key == "account.upload_not_square"
+
+    with pytest.raises(AvatarUploadError) as error:
+        validate_avatar(upload(), 10)
+    assert error.value.reason_key == "account.upload_too_large"
+
+    with pytest.raises(AvatarUploadError) as error:
+        validate_avatar(UploadedAvatar("empty.png", "image/png", b""), LARGE_LIMIT)
+    assert error.value.reason_key == "account.upload_empty"
+
+
+def test_the_avatar_is_stored_under_the_uuid_of_the_user(tmp_path: Path) -> None:
+    """The image is written in a directory named after the user UUID."""
+    store = UserAvatarStore(tmp_path)
+    reference = store.store(upload("PNG"), IDENTIFIER, None, LARGE_LIMIT)
+
+    assert reference == REFERENCE
+    assert (store.users_dir / IDENTIFIER / "avatar.png").read_bytes() == image_bytes()
+    assert store.path(reference) == store.users_dir / IDENTIFIER / "avatar.png"
+
+
+def test_replacing_an_avatar_removes_the_previous_file(tmp_path: Path) -> None:
+    """A new image deletes the former one, even when its format changes."""
+    store = UserAvatarStore(tmp_path)
+    first = store.store(upload("PNG"), IDENTIFIER, None, LARGE_LIMIT)
+    directory = store.users_dir / IDENTIFIER
+
+    second = store.store(upload("JPEG"), IDENTIFIER, first, LARGE_LIMIT)
+
+    assert second == f"users/{IDENTIFIER}/avatar.jpg"
+    assert sorted(path.name for path in directory.iterdir()) == ["avatar.jpg"]
+    store.delete(second)
+    assert not directory.exists()
+
+
+def test_only_valid_references_are_used(tmp_path: Path) -> None:
+    """A malformed or unknown reference does not lead outside the images."""
+    store = UserAvatarStore(tmp_path)
+    assert is_uploaded_avatar(REFERENCE)
+    assert not is_uploaded_avatar("avatar_default.svg")
+    assert parse_reference("users/../avatar.png") is None
+    assert parse_reference("users/not-a-uuid/avatar.png") is None
+    assert store.path("users/not-a-uuid/avatar.png") is None
+
+    store.delete("users/../avatar.png")
+    store.delete_user("not-a-uuid")
+    assert not store.users_dir.exists()
+
+
+def test_the_configuration_keeps_the_uuid_and_the_size_limit(
+    config_path: Path,
+) -> None:
+    """The identifier of an account and the limit survive a restart."""
+    config = FrontendConfig(config_path)
+    assert config.max_avatar_file_size == DEFAULT_MAX_AVATAR_FILE_SIZE
+
+    identifier = config.account_uuid("alice")
+    assert config.account_uuid("alice") == identifier
+    assert config.account_uuid("bob") != identifier
+    config.max_avatar_file_size = 1024
+
+    reopened = FrontendConfig(config_path)
+    assert reopened.account_uuid("alice") == identifier
+    assert reopened.max_avatar_file_size == 1024
+    with pytest.raises(ValueError):
+        config.max_avatar_file_size = 0
+
+
+def test_the_asset_library_resolves_uploaded_avatars(tmp_path: Path) -> None:
+    """An uploaded image has a URL usable by the interface."""
+    library = AssetLibrary(tmp_path)
+    path = library.root / "avatars" / REFERENCE
+    path.parent.mkdir(parents=True)
+    path.write_bytes(image_bytes())
+
+    expected = f"{IMAGES_URL_PREFIX}/avatars/{REFERENCE}"
+    assert library.uploaded_avatar_url(REFERENCE) == expected
+    assert library.avatar_urls(REFERENCE) == (None, expected)
+    assert library.avatar_url(REFERENCE) == expected
+    assert library.uploaded_avatar_url("users/unknown/avatar.png") is None
+
+
+def test_switching_back_to_a_catalog_avatar_removes_the_upload(
+    tmp_path: Path, config_path: Path, translator: Translator
+) -> None:
+    """Choosing another avatar frees the image previously uploaded."""
+    state = ApplicationState(
+        config=FrontendConfig(config_path),
+        translator=translator,
+        assets=AssetLibrary(tmp_path),
+    )
+    state.update_profile(avatar_upload=upload("PNG"))
+    reference = state.config.account_avatar(None)
+    assert reference is not None and is_uploaded_avatar(reference)
+    assert state.avatar_store.path(reference) is not None
+
+    # An update that says nothing about avatars keeps the uploaded one.
+    state.update_profile(language="fr")
+    assert state.config.account_avatar(None) == reference
+    assert state.avatar_store.path(reference) is not None
+
+    state.update_profile(avatar="background/001:character/001")
+
+    assert state.config.account_avatar(None) == "background/001:character/001"
+    assert state.avatar_store.path(reference) is None
+
+
+def test_deleting_an_account_removes_its_uploaded_avatar(
+    tmp_path: Path,
+    config_path: Path,
+    translator: Translator,
+    running_server: ServerHandle,
+) -> None:
+    """The image of a deleted account does not stay on the disk."""
+    state = ApplicationState(
+        config=FrontendConfig(config_path),
+        translator=translator,
+        assets=AssetLibrary(tmp_path),
+    )
+    state.connect(running_server.host, running_server.port)
+    state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    username = unique_name("avatar")
+    state.create_account(username, "secret", avatar_upload=upload("PNG"))
+    reference = state.config.account_avatar(username)
+    assert reference is not None and is_uploaded_avatar(reference)
+    assert state.avatar_store.path(reference) is not None
+
+    state.delete_account(username)
+
+    assert state.config.account_avatar(username) is None
+    assert state.avatar_store.path(reference) is None
+    assert not state.avatar_store.user_directory(
+        state.config.account_uuid(username)
+    ).exists()
+
+
+def test_an_inherited_uploaded_avatar_belongs_to_the_new_account(
+    tmp_path: Path,
+    config_path: Path,
+    translator: Translator,
+    running_server: ServerHandle,
+) -> None:
+    """A guest's image is not shared with the account they create."""
+    state = ApplicationState(
+        config=FrontendConfig(config_path),
+        translator=translator,
+        assets=AssetLibrary(tmp_path),
+    )
+    state.update_profile(avatar_upload=upload("PNG"))
+    guest_reference = state.config.account_avatar(None)
+    assert guest_reference is not None
+
+    state.connect(running_server.host, running_server.port)
+    state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    username = unique_name("inherited")
+    state.create_account(username, "secret", avatar=guest_reference)
+
+    reference = state.config.account_avatar(username)
+    assert reference is not None and reference != guest_reference
+    assert state.avatar_store.path(reference) is not None
+    assert state.avatar_store.path(guest_reference) is not None
+
+    state.delete_account(username)
+    assert state.avatar_store.path(guest_reference) is not None
+
+
+async def test_the_profile_window_saves_an_uploaded_image(
+    ui_user: User,
+    ui_state: ApplicationState,
+    running_server: ServerHandle,
+    tmp_path: Path,
+) -> None:
+    """A user may upload an image from the avatar picker of the profile."""
+    ui_state.assets = AssetLibrary(tmp_path)
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("connection.edit_profile"))
+    await press(ui_user, ui_state.translate("account.choose_avatar"))
+    with ui_user:
+        uploader = [
+            element
+            for element in ElementFilter(kind=Upload, only_visible=True)
+        ][-1]
+        await uploader.handle_uploads(
+            [
+                SmallFileUpload(
+                    name="me.png",
+                    content_type="image/png",
+                    _data=image_bytes(),
+                )
+            ]
+        )
+    await notified(ui_user, ui_state.translate("account.upload_ready"))
+    await press(ui_user, ui_state.translate("profile.save_changes"))
+    await notified(ui_user, ui_state.translate("profile.saved"))
+
+    reference = ui_state.config.account_avatar(ADMIN_USERNAME)
+    assert reference is not None and is_uploaded_avatar(reference)
+    assert ui_state.avatar_store.path(reference) is not None
+
+
+async def test_an_invalid_upload_is_refused_by_the_picker(
+    ui_user: User, ui_state: ApplicationState
+) -> None:
+    """A non-square image is not accepted and no file is written."""
+    from multiplayer_frontend.ui.components import AvatarPicker
+
+    await ui_user.open("/")
+    with ui_user:
+        picker = AvatarPicker(ui_state, ui_state.translate("account.choose_avatar"))
+        await picker._on_upload(
+            SimpleNamespace(
+                file=SmallFileUpload(
+                    name="wide.png",
+                    content_type="image/png",
+                    _data=image_bytes("PNG", (32, 16)),
+                )
+            )
+        )
+        assert picker.upload is None
+        assert not ui_state.avatar_store.users_dir.exists()
+
+
+async def test_the_settings_change_the_maximum_size(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The administrator may change the limit without changing the server."""
+    from conftest import fill
+
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    from multiplayer_frontend.constants import MainAreaMode
+
+    ui_state.mode = MainAreaMode.SERVER_SETTINGS
+    await ui_user.open("/")
+
+    await fill(ui_user, ui_state.translate("settings.avatar_max_size"), 3)
+    await press(ui_user, ui_state.translate("common.save"))
+    await notified(ui_user, ui_state.translate("settings.saved"))
+
+    assert ui_state.config.max_avatar_file_size == 3 * 1024 * 1024
+
+
+async def test_the_uploader_shows_the_configured_size(
+    ui_user: User, ui_state: ApplicationState
+) -> None:
+    """The hint of the upload zone uses the limit stored by the frontend."""
+    from multiplayer_frontend.ui.components import AvatarPicker
+
+    ui_state.config.max_avatar_file_size = 2 * 1024 * 1024
+    await ui_user.open("/")
+    with ui_user:
+        AvatarPicker(ui_state, ui_state.translate("account.choose_avatar"))
+        labels = [element.text for element in ElementFilter(kind=ui.label)]
+    assert ui_state.translate("account.upload_hint", size=2) in labels

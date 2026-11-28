@@ -188,6 +188,7 @@ class UsersArea:
                         role=chosen if chosen != account.role else None,
                         language=language.value,
                         avatar=avatar.value,
+                        avatar_upload=avatar.upload,
                     ),
                     failure_key="users.update_failed",
                 )

@@ -24,6 +24,26 @@ class AvatarGenerationError(FrontendError):
     """Raised when avatar generation, validation or manifest building fails."""
 
 
+class AvatarUploadError(FrontendError):
+    """Raised when an image uploaded as a user avatar cannot be used.
+
+    Attributes:
+        reason_key (str): The key of the localised message explaining the
+            failure, looked up in the translation catalogues by the interface.
+    """
+
+    def __init__(self, message: str, reason_key: str = "account.upload_failed"):
+        """Initializes the exception.
+
+        Args:
+            message (str): The explanatory message, in English.
+            reason_key (str): The key of the localised message to display.
+                Defaults to `"account.upload_failed"`.
+        """
+        super().__init__(message)
+        self.reason_key: str = reason_key
+
+
 class ServerCommunicationError(FrontendError):
     """Raised when an exchange with the multiplayer server fails.
 

@@ -228,6 +228,7 @@ class ConnectionArea:
                         email=(email.value or "").strip() or None,
                         language=language.value,
                         avatar=avatar.value,
+                        avatar_upload=avatar.upload,
                     ),
                     failure_key="profile.update_failed",
                 )
@@ -323,6 +324,7 @@ def open_account_dialog(
                     email=(email.value or "").strip() or None,
                     language=language.value,
                     avatar=avatar.value,
+                    avatar_upload=avatar.upload,
                     role=UserRole(role.value) if role is not None else None,
                 ),
                 failure_key="account.creation_failed",

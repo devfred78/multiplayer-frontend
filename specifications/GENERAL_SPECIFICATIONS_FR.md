@@ -74,7 +74,13 @@ Les images se situent dans le répertoire `images/`. Les avatars des joueurs son
 
 ### Organisation des avatars
 
-Le répertoire `avatars` contient le fichier `manifest.json`, le fichier `avatar_default.svg`, ainsi que les répertoires `masters`, `backgrounds`, et `characters`.
+Le répertoire `avatars` contient le fichier `manifest.json`, le fichier `avatar_default.svg`, ainsi que les répertoires `masters`, `backgrounds`, `characters` et `users`.
+
+#### Répertoire `users`
+
+Ce répertoire contient les images personnelles téléversées par les utilisateurs. Chaque compte dispose d'un sous-répertoire dont le nom est l'UUID qui lui est associé ; le frontend attribue cet UUID au compte lors du premier téléversement et le conserve dans `frontend.json`, le protocole du serveur n'exposant pas d'identifiant pour les comptes. Le fichier est nommé `avatar.jpg` ou `avatar.png` selon son format réel. La valeur enregistrée dans `frontend.json` est `users/<UUID>/avatar.jpg` (ou `.png`).
+
+Une image acceptée est carrée, au format JPEG ou PNG, et ne dépasse pas la taille maximale fixée par l'administrateur dans les paramètres du serveur (10 Mo par défaut, réglage local enregistré dans `frontend.json`). Le téléversement d'une nouvelle image supprime la précédente, y compris lorsqu'elle utilisait une autre extension. Le choix d'un avatar du catalogue, comme la suppression du compte, supprime également l'image téléversée devenue inutile.
 
 #### Fichier `avatar_default.svg`
 
@@ -328,12 +334,12 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
 > - Confirmation du mot de passe
 > - e-mail (optionnel)
 > - Une liste déroulante permettant de choisir la langue de l'utilisateur. 
-> - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur.
+> - Un bouton "Avatar" permettant de choisir l'avatar de l'utilisateur, soit parmi les arrière-plans et personnages du catalogue, soit en téléversant une image personnelle carrée au format JPEG ou PNG.
 > - Un bouton "Enregistrer les modifications", qui permet de sauvegarder les modifications apportées aux champs de saisie:
 >     - Le nouveau mot de passe est transmis au serveur multiplayer
 >     - Le nouvel e-mail est transmis au serveur multiplayer
 >     - La nouvelle langue est sauvegardée dans le fichier `frontend.json`
->     - Le nouvel avatar est sauvegardé dans le fichier `frontend.json`
+>     - Le nouvel avatar est sauvegardé dans le fichier `frontend.json` ; lorsqu'une image a été téléversée, celle-ci est écrite dans `images/avatars/users/<UUID>/` et remplace l'image précédente.
 
 #### Zone principale en mode "Accueil"
 
@@ -606,9 +612,10 @@ Les paramètres suivants peuvent être configurés:
 - Autorisation / Interdiction d'accès à une partie en tant que joueur avec une connexion de niveau `BASE`
 - Autorisation / Interdiction d'accès à une partie en tant qu'observateur avec une connexion de niveau `BASE`
 - Visibilité des participants (joueurs et observateurs) des parties par tous, ou uniquement par les administrateurs du serveur, les administrateurs du groupe de chaque partie et le créateur de chaque partie (par défaut)
+- Taille maximale d'un avatar téléversé, en mégaoctets (10 par défaut) : ce réglage est local au frontend et est enregistré dans `frontend.json`
 - Un bouton `Enregistrer` pour enregistrer les modifications
 
-Toutes ces modifications doivent être transmises au serveur multiplayer pour être prises en compte. Elles ne sont pas sauvegardées au niveau du serveur.
+Toutes les modifications du serveur doivent être transmises au serveur multiplayer pour être prises en compte. La taille maximale des avatars est, elle, enregistrée uniquement dans le fichier `frontend.json`.
 L'état de la configuration du serveur, telle qu'affichée sur cette page, est récupérée depuis le serveur multiplayer.
 
 ### Authentification et gestion des comptes utilisateurs

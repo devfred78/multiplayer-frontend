@@ -15,7 +15,7 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import AccessLevel
+from ..constants import BYTES_PER_MB, AccessLevel
 from ..models import ServerConfig
 from ..state import ApplicationState
 from .components import guarded
@@ -100,6 +100,16 @@ class SettingsArea:
                 "text-xs text-gray-500"
             )
 
+            max_avatar_size = ui.number(
+                label=state.translate("settings.avatar_max_size"),
+                value=state.config.max_avatar_file_size / BYTES_PER_MB,
+                min=1,
+                format="%d",
+            ).classes("w-full")
+            ui.label(state.translate("settings.avatar_max_size_hint")).classes(
+                "text-xs text-gray-500"
+            )
+
             registration = ui.checkbox(
                 state.translate("settings.user_registration"),
                 value=config.user_registration_enabled,
@@ -127,6 +137,19 @@ class SettingsArea:
 
             async def save() -> None:
                 """Sends the modified settings to the multiplayer server."""
+                try:
+                    typed_size = int(max_avatar_size.value)
+                except (TypeError, ValueError):
+                    typed_size = 0
+                if typed_size < 1:
+                    ui.notify(
+                        state.translate("settings.avatar_max_size_invalid"),
+                        type="warning",
+                    )
+                    return
+                size_changed = (
+                    typed_size * BYTES_PER_MB != state.config.max_avatar_file_size
+                )
                 changes: dict[str, Any] = {}
                 typed_name = (name.value or "").strip()
                 if typed_name and typed_name != state.server_display_name:
@@ -172,17 +195,22 @@ class SettingsArea:
                     if bool(field.value) != current:
                         changes[key] = bool(field.value)
 
-                if not changes:
+                if not changes and not size_changed:
                     ui.notify(
                         state.translate("settings.nothing_to_save"), type="warning"
                     )
                     return
 
-                succeeded, _ = await guarded(
-                    state,
-                    lambda: state.save_server_settings(**changes),
-                    failure_key="settings.failed",
-                )
+                if changes:
+                    succeeded, _ = await guarded(
+                        state,
+                        lambda: state.save_server_settings(**changes),
+                        failure_key="settings.failed",
+                    )
+                else:
+                    succeeded = True
+                if succeeded and size_changed:
+                    state.config.max_avatar_file_size = typed_size * BYTES_PER_MB
                 if succeeded and state.is_connected:
                     ui.notify(state.translate("settings.saved"), type="positive")
                 elif succeeded:

@@ -4,6 +4,8 @@ The frontend stores in this file everything that must survive a restart and
 that the multiplayer server does not manage: the set of available languages,
 the language chosen by the user, the last server the frontend was connected
 to, and the user interface customisations of each account (language, avatar).
+It also keeps the identifier given to each account for the storage of its
+uploaded avatar, and the maximum size allowed for such an image.
 
 The file also holds the pieces of information the protocol does not expose but
 that the user interface needs, namely the illustration chosen for a group or a
@@ -16,11 +18,13 @@ import logging
 import os
 import tempfile
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
 from .constants import (
     CONFIG_VERSION,
+    DEFAULT_MAX_AVATAR_FILE_SIZE,
     DEFAULT_SERVER_HOST,
     DEFAULT_SERVER_PORT,
     config_path,
@@ -93,6 +97,7 @@ class FrontendConfig:
             "version": CONFIG_VERSION,
             "available_languages": list(DEFAULT_AVAILABLE_LANGUAGES),
             "language": DEFAULT_LANGUAGE,
+            "max_avatar_file_size": DEFAULT_MAX_AVATAR_FILE_SIZE,
             "server": {
                 "host": DEFAULT_SERVER_HOST,
                 "port": DEFAULT_SERVER_PORT,
@@ -328,6 +333,64 @@ class FrontendConfig:
             )
         self.__data["language"] = code
         self._touch()
+
+    # ------------------------------------------------------------------ #
+    # Uploaded avatars
+    # ------------------------------------------------------------------ #
+    @property
+    def max_avatar_file_size(self) -> int:
+        """The maximum size, in bytes, of an image uploaded as an avatar.
+
+        Returns:
+            int: The configured limit, or the default of 10 MiB when the stored
+            value is missing or invalid.
+        """
+        size = self.__data.get("max_avatar_file_size")
+        if isinstance(size, int) and not isinstance(size, bool) and size > 0:
+            return size
+        return DEFAULT_MAX_AVATAR_FILE_SIZE
+
+    @max_avatar_file_size.setter
+    def max_avatar_file_size(self, size: int) -> None:
+        """Changes the maximum size allowed for an uploaded avatar.
+
+        Args:
+            size (int): The new limit, in bytes.
+
+        Raises:
+            ValueError: If the limit is not a positive integer.
+        """
+        if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+            raise ValueError(f"Invalid maximum avatar size: {size!r}.")
+        self.__data["max_avatar_file_size"] = size
+        self._touch()
+
+    def account_uuid(self, username: str | None) -> str:
+        """Returns the identifier used to store the avatar of an account.
+
+        The multiplayer protocol does not expose such an identifier, so the
+        frontend assigns one to each account when it needs it and keeps it in
+        the configuration. The identifier is stable across restarts and never
+        changes for an account.
+
+        Args:
+            username (str | None): The account name, or `None` for an
+                unauthenticated user.
+
+        Returns:
+            str: The UUID of the account, as a canonical string.
+        """
+        section = self._account(username)
+        identifier = section.get("uuid")
+        if isinstance(identifier, str):
+            try:
+                return str(uuid.UUID(identifier))
+            except ValueError:
+                logger.warning("Ignoring the invalid UUID %r of an account.", identifier)
+        created = str(uuid.uuid4())
+        section["uuid"] = created
+        self._touch()
+        return created
 
     # ------------------------------------------------------------------ #
     # Server connection

@@ -19,6 +19,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from .avatar_upload import is_uploaded_avatar, relative_path
 from .constants import (
     AVATAR_VARIANT_SIZES,
     AVATARS_DIR_NAME,
@@ -376,21 +377,44 @@ class AssetLibrary:
 
         return None, None
 
+    def uploaded_avatar_url(self, reference: str | None) -> str | None:
+        """Returns the URL of an avatar uploaded by a user.
+
+        Args:
+            reference (str | None): The reference of the uploaded image.
+
+        Returns:
+            str | None: The URL of the image, or `None` when the reference is
+            invalid or the file no longer exists.
+        """
+        relative = relative_path(reference)
+        if relative is None:
+            return None
+        if not (self.root / AVATARS_DIR_NAME / relative).is_file():
+            return None
+        return f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{relative}"
+
     def avatar_urls(
         self, avatar: str | None, size: int = 32
     ) -> tuple[str | None, str | None]:
         """Returns the background and character URLs for a composite avatar.
 
         Args:
-            avatar (str | None): Composite avatar string, SVG name, or legacy avatar name.
+            avatar (str | None): Composite avatar string, SVG name, legacy
+                avatar name, or reference to an uploaded image.
             size (int): Image size in pixels. Defaults to 32.
 
         Returns:
-            tuple[str | None, str | None]: (background_url, character_url).
+            tuple[str | None, str | None]: (background_url, character_url). An
+            uploaded image is returned as the character URL, without a
+            background, since it is a complete illustration.
         """
-        if avatar == DEFAULT_AVATAR_FILE_NAME or avatar == "avatar_default":
-            if self.default_avatar_url:
-                return None, self.default_avatar_url
+        if is_uploaded_avatar(avatar):
+            return None, self.uploaded_avatar_url(avatar)
+
+        default_name = avatar == DEFAULT_AVATAR_FILE_NAME or avatar == "avatar_default"
+        if default_name and self.default_avatar_url:
+            return None, self.default_avatar_url
 
         # If legacy flat image file exists, return (None, avatar_url)
         legacy_names = self._names(AVATARS_DIR_NAME)
@@ -405,18 +429,22 @@ class AssetLibrary:
         return bg_url, char_url
 
     def avatar_url(self, name: str | None, size: int = 32) -> str | None:
-        """Returns the URL of an avatar (character, default SVG, or legacy image).
+        """Returns the URL of an avatar (character, default SVG, legacy image or upload).
 
         Args:
-            name (str | None): The file name or composite key of the avatar.
+            name (str | None): The file name, composite key or uploaded image
+                reference of the avatar.
             size (int): Image size in pixels. Defaults to 32.
 
         Returns:
             str | None: The URL to use in the interface, or `None`.
         """
-        if name == DEFAULT_AVATAR_FILE_NAME or name == "avatar_default":
-            if self.default_avatar_url:
-                return self.default_avatar_url
+        if is_uploaded_avatar(name):
+            return self.uploaded_avatar_url(name) or self.default_avatar_url
+
+        default_name = name == DEFAULT_AVATAR_FILE_NAME or name == "avatar_default"
+        if default_name and self.default_avatar_url:
+            return self.default_avatar_url
 
         legacy_names = self._names(AVATARS_DIR_NAME)
         if legacy_names and (name in legacy_names or not self.characters):

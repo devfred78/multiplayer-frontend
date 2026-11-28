@@ -428,7 +428,24 @@ ILLUSTRATIONS_DIR_NAME = "illustrations"
 MASTERS_DIR_NAME = "masters"
 BACKGROUNDS_DIR_NAME = "backgrounds"
 CHARACTERS_DIR_NAME = "characters"
+USERS_AVATARS_DIR_NAME = "users"
 MANIFEST_FILE_NAME = "manifest.json"
+
+# Prefix of the configuration values referencing an uploaded avatar. The rest
+# of the value is `<user UUID>/<file name>` under `avatars/users/`.
+UPLOADED_AVATAR_PREFIX = "users/"
+
+# Names given to the images uploaded for a user, according to their format.
+UPLOADED_AVATAR_FILE_NAMES = {"JPEG": "avatar.jpg", "PNG": "avatar.png"}
+
+# Formats accepted for an avatar uploaded by a user.
+UPLOADED_AVATAR_FORMATS = ("JPEG", "PNG")
+
+# Number of bytes in one mebibyte, used for the configurable size limit.
+BYTES_PER_MB = 1024 * 1024
+
+# Default maximum size of an avatar uploaded by a user, in bytes (10 MiB).
+DEFAULT_MAX_AVATAR_FILE_SIZE = 10 * BYTES_PER_MB
 
 # Name of the default neutral avatar SVG file.
 DEFAULT_AVATAR_FILE_NAME = "avatar_default.svg"
