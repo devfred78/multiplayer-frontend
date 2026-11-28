@@ -289,6 +289,7 @@ Les choix disponibles dans la zone de menu dépendent du rôle de l'utilisateur 
 - Accueil
 - Gestion des utilisateurs (`ADMIN` uniquement)
 - Modèle de création de joueur (`ADMIN` uniquement, lorsque le serveur propose les modèles de création de joueur, c'est-à-dire la fonctionnalité `player_factory` de la révision 2.1 du protocole)
+- Modèle de création de partie (`ADMIN` uniquement, lorsque le serveur propose les modèles de création de partie, c'est-à-dire la fonctionnalité `game_factory` de la révision 2.1 du protocole)
 - Réglages serveur (`ADMIN` uniquement)
 
 #### Zone de connexion
@@ -345,6 +346,7 @@ L'organisation de la zone principale dépend du niveau d'accès du client, ainsi
 Les groupes sont représentés sous forme d'un carré de couleur bleue, avec:
 - En haut du carré au centre, le nom du groupe.
 - En haut du carré à gauche, un cadenas si le groupe est protégé par un mot de passe.
+- En haut du carré à droite, un pictogramme de modèle si le groupe a été créé avec un modèle de création de partie (champ `has_game_factory` de la liste des groupes).
 - En bas du carré, le nombre de parties dans le groupe.
 - Au centre du carré, une illustration représentant le groupe (image de 64 pixels par défaut).
 
@@ -405,6 +407,17 @@ Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs
 > - Mettre en pause la partie en cours: la partie est interrompue momentanément.
 > - Reprendre la partie en cours: la partie est reprise après une interruption.
 
+###### Création d'une partie dans un groupe doté d'un modèle de création de partie
+
+Lorsque le groupe choisi dans la zone de création d'une partie (bouton `Nouvelle partie`) a été créé avec un modèle de création de partie, c'est-à-dire qu'il est doté d'une factory de parties (objet `GameFactory` de la bibliothèque `multiplayer`), le formulaire de création s'adapte aux options de cette factory, que le frontend récupère auprès du serveur (requête `GROUP_FACTORY_GET`) dès que le groupe est sélectionné :
+- Chaque option visible de la factory est présentée par un champ construit selon son type (case à cocher, nombre, liste de choix ou champ de texte), accompagné de sa description et pré-rempli avec la valeur proposée par le serveur. Les options marquées comme cachées sont absentes du formulaire, et le serveur leur attribue leur valeur proposée.
+- Les champs standards du formulaire qui correspondent à un attribut de la partie pris en charge par une option de la factory (nom de la partie, mot de passe, nombre de joueurs minimum, nombre de joueurs maximum, nombre d'observateurs maximum, modèle de création de joueur) sont remplacés par le champ de cette option. Les champs standards qui ne sont pas pris en charge par la factory (par exemple l'illustration de la partie) restent proposés.
+- Pour une option désignant le modèle de création de joueur de la partie, les choix sont présentés sous le nom des modèles de création de joueur, et non sous leur identifiant.
+- Pour une option à valeur unique, les valeurs déjà prises par les autres parties du groupe sont retirées des listes de choix et refusées par les autres champs ; le formulaire est mis à jour en direct lorsque des parties sont ajoutées au groupe ou en sont retirées (notification `GAME_CREATION_FACTORY_UPDATED`), et l'utilisateur est averti lorsqu'une valeur qu'il avait choisie vient d'être prise.
+- Le bouton `Créer` crée la partie et l'ajoute au groupe en une seule opération, en transmettant les valeurs présentées à l'utilisateur, y compris les valeurs proposées qu'il n'a pas modifiées (champ `game_factory_values` de la requête `GAME_CREATE`). Si le serveur refuse la création (valeur déjà prise, valeur invalide, plus aucune valeur disponible pour une option), son message d'erreur est affiché à côté de l'option concernée, et le formulaire est rafraîchi.
+
+Lorsque le groupe choisi n'est pas doté de modèle de création de partie, ou lorsque la partie est créée sans groupe, le formulaire standard est affiché sans changement.
+
 ##### Frontend non connecté au serveur multiplayer
 
 Les éléments suivants sont affichés:
@@ -439,7 +452,7 @@ Il s'agit du niveau d'accès au serveur sans authentification. Il permet aux uti
 - Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
 Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
-- Choix du groupe
+- Choix du groupe (si le groupe choisi a été créé avec un modèle de création de partie, les champs suivants s'adaptent aux options de ce modèle : voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »)
 - Nom de la partie
 - Mot de passe (optionnel)
 - Illustration de la partie (optionnel)
@@ -458,7 +471,7 @@ Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisa
 - Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
 Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
-- Choix du groupe
+- Choix du groupe (si le groupe choisi a été créé avec un modèle de création de partie, les champs suivants s'adaptent aux options de ce modèle : voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »)
 - Nom de la partie
 - Mot de passe (optionnel)
 - Illustration de la partie (optionnel)
@@ -477,7 +490,7 @@ Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisa
 - Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
 Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
-- Choix du groupe
+- Choix du groupe (si le groupe choisi a été créé avec un modèle de création de partie, les champs suivants s'adaptent aux options de ce modèle : voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »)
 - Nom de la partie
 - Mot de passe (optionnel)
 - Illustration de la partie (optionnel)
@@ -497,7 +510,7 @@ Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisa
 - Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
 Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
-- Choix du groupe
+- Choix du groupe (si le groupe choisi a été créé avec un modèle de création de partie, les champs suivants s'adaptent aux options de ce modèle : voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »)
 - Nom de la partie
 - Mot de passe (optionnel)
 - Illustration de la partie (optionnel)
@@ -512,7 +525,10 @@ Un clic sur le bouton `Nouveau groupe` ouvre une zone où sont affichées les op
 - Mot de passe (optionnel)
 - Illustration du groupe (optionnel)
 - Adminstrateurs du groupe: liste à choix multiples parmi les utilisateurs du serveur (par défaut: l'utilisateur administrateur qui crée le groupe)
+- Modèle de création de partie (optionnel, proposé lorsque le serveur offre la fonctionnalité `game_factory` et définit au moins un modèle de création de partie): liste déroulante des modèles de création de partie du serveur, présentés par leur nom, avec le choix "Aucun" par défaut
 - Un bouton `Créer` pour créer le groupe
+
+> Le modèle de création de partie choisi est transmis au serveur lors de la création du groupe (champ `game_factory_template_id` de la requête `GROUP_CREATE`). Le groupe reçoit alors une factory de parties construite à partir d'une copie des options du modèle : une modification ou une suppression ultérieure du modèle est sans effet sur le groupe. Toutes les parties créées ensuite dans ce groupe le sont au travers du formulaire construit à partir de ces options (voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »). Dans cette version du frontend, le modèle de création de partie d'un groupe ne peut être choisi qu'à la création du groupe.
 
 #### Zone principale en mode "Gestion des utilisateurs"
 
@@ -542,6 +558,33 @@ La fenêtre d'édition d'un modèle comporte le nom du modèle et la liste de se
 - Une valeur par défaut (optionnelle, la première valeur disponible étant retenue sinon), pouvant utiliser les constantes d'exécution de la bibliothèque `multiplayer` (`%%USERNAME%%`, `%%RANDOM_NUMBER%%`, `%%RANDOM_CHOICE%%`...)
 
 La cohérence de chaque option est contrôlée par le frontend avant l'envoi du modèle ; les autres règles (utilisation des constantes d'exécution, valeur par défaut hors des valeurs possibles...) sont contrôlées par le serveur multiplayer, dont le message d'erreur est alors affiché.
+
+#### Zone principale en mode "Modèle de création de partie"
+
+Ce mode, accessible uniquement par l'administrateur du serveur, permet de gérer les modèles de création de partie du serveur (objets `GameFactoryTemplate` de la bibliothèque `multiplayer`). Il est accessible en cliquant sur le bouton `Modèle de création de partie` dans la zone de menu, qui n'est proposé que si le serveur offre cette fonctionnalité. Un modèle définit les options du formulaire que remplit chaque utilisateur créant une partie dans un groupe créé à partir de ce modèle (voir la création d'un groupe, et la création d'une partie dans un groupe doté d'un modèle de création de partie). Ce mode fonctionne de la même manière que le mode "Modèle de création de joueur", et affiche:
+- Un bouton `Nouveau modèle`, qui ouvre la fenêtre d'édition d'un modèle vide.
+- La liste des modèles de création de partie du serveur, avec leur nombre d'options. Chaque modèle de la liste propose:
+  - Un bouton `Modifier`, qui ouvre la fenêtre d'édition du modèle. Les modifications ne concernent que les groupes créés ensuite à partir du modèle.
+  - Un bouton `Supprimer`, qui supprime le modèle après confirmation. Les groupes déjà créés à partir du modèle conservent leur formulaire de création de partie.
+
+La fenêtre d'édition d'un modèle comporte le nom du modèle et la liste de ses options, qui peuvent être ajoutées, retirées et réordonnées. Chaque option comporte:
+- Son type: case à cocher, nombre, liste de choix ou texte
+- Son nom, qui devient la clé sous laquelle la valeur est rangée dans l'état statique ou dynamique de la partie (deux options ne peuvent donc pas porter le même nom)
+- L'emplacement de sa valeur dans la partie: un attribut de la partie, son état statique ou son état dynamique. Les attributs de la partie proposés, et les types d'option qu'ils acceptent, sont les suivants:
+  - Nom de la partie: texte ou liste
+  - Nombre de joueurs minimum, nombre de joueurs maximum, nombre d'observateurs maximum: nombre entier (minimum, maximum et incrément entiers)
+  - Tour par tour: case à cocher
+  - Modèle de création de joueur de la partie: texte ou liste. Pour une liste, les choix possibles sont sélectionnés parmi les modèles de création de joueur du serveur, présentés par leur nom ; c'est l'identifiant du modèle qui est transmis au serveur.
+  - Mot de passe de la partie, mot de passe des observateurs: texte
+  
+  Un même attribut de la partie ne peut être associé qu'à une seule option du modèle.
+- Une case à cocher indiquant si une même valeur ne peut être portée que par une seule partie du groupe (la valeur redevient disponible dès que la partie qui la porte est retirée du groupe)
+- Une case à cocher "option cachée" (décochée par défaut) indiquant si l'option est masquée du formulaire de création de partie. Cette case n'est disponible que pour les options rangées dans l'état statique ou dynamique de la partie, le serveur l'ignorant pour les attributs de la partie.
+- Une description (optionnelle)
+- Les paramètres propres à son type: minimum, maximum et incrément pour un nombre ; choix possibles (un par ligne) pour une liste
+- Une valeur par défaut (optionnelle, la première valeur disponible étant retenue sinon), pouvant utiliser les constantes d'exécution de la bibliothèque `multiplayer` (`%%USERNAME%%`, `%%GROUPNAME%%`, `%%RANDOM_NUMBER%%`, `%%RANDOM_CHOICE%%`...). La constante `%%GAMENAME%%` est remplacée par une chaîne vide, aucune partie n'existant encore au moment de l'évaluation. Pour une option à valeur unique associée au nom de la partie, il est recommandé d'utiliser une valeur par défaut variable, par exemple `Partie_%%RANDOM_NUMBER%%`.
+
+La cohérence de chaque option (compatibilité entre le type de l'option et l'attribut de la partie choisi, attribut associé à plusieurs options, valeurs entières pour les nombres de joueurs et d'observateurs...) est contrôlée par le frontend avant l'envoi du modèle ; les autres règles (utilisation des constantes d'exécution, valeur par défaut hors des valeurs possibles...) sont contrôlées par le serveur multiplayer, dont le message d'erreur est alors affiché. Les modèles de création de partie sont échangés avec le serveur au travers des requêtes `FACTORY_TEMPLATE_*` du protocole, avec le type de modèle `game_factory`.
 
 #### Zone principale en mode "Réglages du serveur"
 

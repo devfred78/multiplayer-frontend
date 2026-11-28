@@ -289,6 +289,7 @@ The choices available in the menu area depend on the role of the connected user.
 - Home
 - User management (`ADMIN` only)
 - Player creation template (`ADMIN` only, when the server offers the player creation templates, that is to say the `player_factory` feature of the revision 2.1 of the protocol)
+- Game creation template (`ADMIN` only, when the server offers the game creation templates, that is to say the `game_factory` feature of the revision 2.1 of the protocol)
 - Server settings (`ADMIN` only)
 
 #### Connection area
@@ -345,6 +346,7 @@ The organization of the main area depends on the client's access level and the a
 Groups are represented as blue squares with:
 - The group name at the top center of the square.
 - A padlock at the top left of the square if the group is password-protected.
+- A template pictogram at the top right of the square if the group was created with a game creation template (`has_game_factory` field of the group list).
 - The number of games in the group at the bottom of the square.
 - An illustration representing the group in the center of the square (64-pixel image by default).
 
@@ -404,6 +406,17 @@ Clicking a game opens an area below where the game's players and spectators are 
 > - Pause the current game: the game is interrupted temporarily.
 > - Resume the current game: the game resumes after an interruption.
 
+###### Creating a game in a group with a game creation template
+
+When the group chosen in the game creation area (`New game` button) was created with a game creation template, that is to say it holds a game factory (`GameFactory` object of the `multiplayer` library), the creation form adapts to the options of this factory, which the frontend retrieves from the server (`GROUP_FACTORY_GET` request) as soon as the group is selected:
+- Each visible option of the factory is presented by a field built according to its type (checkbox, number, list of choices or text field), along with its description, and pre-filled with the value proposed by the server. The options marked as hidden are left out of the form, and the server gives them their proposed value.
+- The standard fields of the form matching an attribute of the game handled by an option of the factory (game name, password, minimum number of players, maximum number of players, maximum number of spectators, player creation template) are replaced by the field of this option. The standard fields not handled by the factory (for example the game illustration) are still offered.
+- For an option holding the player creation template of the game, the choices are presented under the name of the player creation templates, not under their identifier.
+- For an option with a unique value, the values already taken by the other games of the group are left out of the lists of choices and refused by the other fields; the form is updated live when games are added to or removed from the group (`GAME_CREATION_FACTORY_UPDATED` notification), and the user is warned when a value they chose has just been taken.
+- The `Create` button creates the game and adds it to the group in a single operation, sending the values presented to the user, including the proposed values they did not change (`game_factory_values` field of the `GAME_CREATE` request). When the server refuses the creation (value already taken, invalid value, no available value left for an option), its error message is displayed next to the option concerned, and the form is refreshed.
+
+When the chosen group has no game creation template, or when the game is created without a group, the standard form is displayed unchanged.
+
 ##### Frontend not connected to the multiplayer server
 
 The following elements are displayed:
@@ -438,7 +451,7 @@ This is the unauthenticated server access level. It allows users to browse the s
 - A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
 Clicking the `New game` button opens an area displaying the options for creating a new game:
-- Group selection
+- Group selection (when the chosen group was created with a game creation template, the following fields adapt to the options of this template: see "Creating a game in a group with a game creation template")
 - Game name
 - Password (optional)
 - Game illustration (optional)
@@ -457,7 +470,7 @@ This is the server access level authenticated as a user with the `PLAYER` role. 
 - A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
 Clicking the `New game` button opens an area displaying the options for creating a new game:
-- Group selection
+- Group selection (when the chosen group was created with a game creation template, the following fields adapt to the options of this template: see "Creating a game in a group with a game creation template")
 - Game name
 - Password (optional)
 - Game illustration (optional)
@@ -476,7 +489,7 @@ This is the server access level authenticated as a user with the `GROUP_ADMIN` r
 - A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
 Clicking the `New game` button opens an area displaying the options for creating a new game:
-- Group selection
+- Group selection (when the chosen group was created with a game creation template, the following fields adapt to the options of this template: see "Creating a game in a group with a game creation template")
 - Game name
 - Password (optional)
 - Game illustration (optional)
@@ -496,7 +509,7 @@ This is the server access level authenticated as a user with the `ADMIN` role. A
 - A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
 Clicking the `New game` button opens an area displaying the options for creating a new game:
-- Group selection
+- Group selection (when the chosen group was created with a game creation template, the following fields adapt to the options of this template: see "Creating a game in a group with a game creation template")
 - Game name
 - Password (optional)
 - Game illustration (optional)
@@ -511,7 +524,10 @@ Clicking the `New group` button opens an area displaying the options for creatin
 - Password (optional)
 - Group illustration (optional)
 - Group administrators: a multiple-choice list of the server's users (by default, the administrator user who creates the group)
+- Game creation template (optional, offered when the server provides the `game_factory` feature and defines at least one game creation template): a drop-down list of the game creation templates of the server, presented by their name, with the "None" choice by default
 - A `Create` button for creating the group
+
+> The chosen game creation template is sent to the server when the group is created (`game_factory_template_id` field of the `GROUP_CREATE` request). The group then receives a game factory built from a copy of the options of the template: a later change or deletion of the template has no effect on the group. All the games created afterwards in this group are created through the form built from these options (see "Creating a game in a group with a game creation template"). In this version of the frontend, the game creation template of a group can only be chosen when the group is created.
 
 #### Main area in "User management" mode
 
@@ -541,6 +557,33 @@ The editing window of a template holds the name of the template and the list of 
 - A default value (optional, the first available value being used otherwise), which may use the runtime constants of the `multiplayer` library (`%%USERNAME%%`, `%%RANDOM_NUMBER%%`, `%%RANDOM_CHOICE%%`...)
 
 The consistency of each option is checked by the frontend before the template is sent; the other rules (use of the runtime constants, default value outside the possible values...) are checked by the multiplayer server, whose error message is then displayed.
+
+#### Main area in "Game creation template" mode
+
+This mode, only available to the server administrator, manages the game creation templates of the server (`GameFactoryTemplate` objects of the `multiplayer` library). It is reached by clicking the `Game creation template` button of the menu area, which is only offered when the server provides this feature. A template defines the options of the form filled by each user creating a game in a group created from this template (see the creation of a group, and the creation of a game in a group with a game creation template). This mode works the same way as the "Player creation template" mode, and displays:
+- A `New template` button, opening the editing window of an empty template.
+- The list of the game creation templates of the server, with their number of options. Each template of the list offers:
+  - An `Edit` button, opening the editing window of the template. The changes only apply to the groups created from the template afterwards.
+  - A `Delete` button, deleting the template after confirmation. The groups already created from the template keep their game creation form.
+
+The editing window of a template holds the name of the template and the list of its options, which can be added, removed and reordered. Each option has:
+- Its type: checkbox, number, list of choices or text
+- Its name, which becomes the key under which the value is stored in the static or dynamic state of the game (two options therefore cannot share the same name)
+- Where its value is stored in the game: an attribute of the game, its static state or its dynamic state. The attributes of the game offered, and the option types they accept, are the following:
+  - Game name: text or list
+  - Minimum number of players, maximum number of players, maximum number of spectators: integer number (integer minimum, maximum and increment)
+  - Turn-based: checkbox
+  - Player creation template of the game: text or list. For a list, the possible choices are selected among the player creation templates of the server, presented by their name; the identifier of the template is what is sent to the server.
+  - Game password, spectator password: text
+
+  A given attribute of the game can only be associated with a single option of the template.
+- A checkbox telling whether a value may only be held by a single game of the group (the value becomes available again as soon as the game holding it is removed from the group)
+- A "hidden option" checkbox (unchecked by default) telling whether the option is hidden from the game creation form. This checkbox is only available for the options stored in the static or dynamic state of the game, as the server ignores it for the attributes of the game.
+- A description (optional)
+- The parameters of its type: minimum, maximum and increment for a number; possible choices (one per line) for a list
+- A default value (optional, the first available value being used otherwise), which may use the runtime constants of the `multiplayer` library (`%%USERNAME%%`, `%%GROUPNAME%%`, `%%RANDOM_NUMBER%%`, `%%RANDOM_CHOICE%%`...). The `%%GAMENAME%%` constant is replaced by an empty string, as no game exists yet when it is evaluated. For an option with a unique value associated with the game name, a variable default value is recommended, for example `Game_%%RANDOM_NUMBER%%`.
+
+The consistency of each option (compatibility between the type of the option and the chosen attribute of the game, attribute associated with several options, integer values for the numbers of players and spectators...) is checked by the frontend before the template is sent; the other rules (use of the runtime constants, default value outside the possible values...) are checked by the multiplayer server, whose error message is then displayed. The game creation templates are exchanged with the server through the `FACTORY_TEMPLATE_*` requests of the protocol, with the `game_factory` template type.
 
 #### Main area in "Server settings" mode
 
