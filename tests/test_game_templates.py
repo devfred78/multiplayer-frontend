@@ -18,6 +18,7 @@ from conftest import (
     fill,
     notified,
     press,
+    tick,
     unique_name,
     value_of,
     wait_for_button,
@@ -51,6 +52,7 @@ from multiplayer_frontend.viewmodel import (
     game_attributes,
     game_form_value_problem,
     is_player_template_option,
+    kind_for_attribute,
     menu_entries,
     option_targets,
     template_choice_labels,
@@ -175,7 +177,7 @@ def test_every_option_type_may_give_its_value_to_a_game() -> None:
 
 
 def test_an_option_of_a_game_template_is_converted() -> None:
-    """An option of a game template names its attribute and is never hidden."""
+    """An option of a game template names its attribute and may be hidden."""
     option = build_option(
         OptionDraft(
             kind=OptionKind.RANGE,
@@ -191,9 +193,17 @@ def test_an_option_of_a_game_template_is_converted() -> None:
     )
 
     assert option.attribute == "max_players"
-    assert option.hide is False
+    assert option.hide is True
     assert option.to_payload()["attribute"] == "max_players"
+    assert option.to_payload()["hide"] is True
     assert build_option(draft_from_option(option), template=TemplateKind.GAME) == option
+
+
+def test_choosing_an_attribute_switches_the_type_of_the_option() -> None:
+    """An attribute refusing the current type imposes a type it accepts."""
+    assert kind_for_attribute(GameAttribute.TURN_BASED, OptionKind.TEXT) is OptionKind.CHECK
+    assert kind_for_attribute("max_players", OptionKind.TEXT) is OptionKind.RANGE
+    assert kind_for_attribute(GameAttribute.NAME, OptionKind.LIST) is OptionKind.LIST
 
 
 @pytest.mark.parametrize(
@@ -474,6 +484,83 @@ async def test_a_game_template_is_created_from_the_editor(
         ("Title", "name")
     ]
     assert ui_state.factory_templates == []
+
+
+async def test_the_editor_imposes_hidden_attributes_on_the_games(
+    ui_user: User,
+    ui_state: ApplicationState,
+    running_server: ServerHandle,
+) -> None:
+    """Hidden options impose the turn-based character and the player count."""
+    _admin(ui_state, running_server)
+    ui_state.mode = MainAreaMode.GAME_TEMPLATES
+    await ui_user.open("/")
+    name = unique_name("game-template")
+
+    await press(ui_user, ui_state.translate("templates.create"))
+    await fill(ui_user, ui_state.translate("templates.name"), name)
+    await press(ui_user, ui_state.translate("templates.add_option"))
+    await fill(ui_user, ui_state.translate("option.name"), "Turns")
+    await fill(
+        ui_user, ui_state.translate("option.target"), OptionTarget.ATTRIBUTE.value
+    )
+    await fill(
+        ui_user,
+        ui_state.translate("game_option.attribute"),
+        GameAttribute.TURN_BASED.value,
+    )
+    # The option became a checkbox, whose default value is now offered.
+    assert await value_of(ui_user, ui_state.translate("option.kind")) == "CHECK"
+    await fill(ui_user, ui_state.translate("option.default"), "true")
+    await tick(ui_user, ui_state.translate("option.hide"))
+    await press(ui_user, ui_state.translate("common.save"))
+    await notified(ui_user, ui_state.translate("templates.saved", name=name))
+
+    created = next(item for item in ui_state.game_factory_templates if item.name == name)
+    template = ui_state.factory_template(created.template_id, TemplateKind.GAME)
+    assert [
+        (option.kind, option.attribute, option.default, option.hide)
+        for option in template.options
+    ] == [(OptionKind.CHECK, "turn_based", True, True)]
+
+    hidden_seats = OptionDefinition(
+        kind=OptionKind.RANGE,
+        name="Seats",
+        min_value=2,
+        max_value=2,
+        default=2,
+        hide=True,
+        target=OptionTarget.ATTRIBUTE,
+        attribute=GameAttribute.MAX_PLAYERS.value,
+    )
+    ui_state.save_factory_template(
+        created.template_id,
+        name,
+        [*template.options, TITLE, hidden_seats],
+        TemplateKind.GAME,
+    )
+    group_id = ui_state.create_group(
+        unique_name("group"), game_factory_template_id=created.template_id
+    )
+    ui_state.mode = MainAreaMode.HOME
+    await press(ui_user, ui_state.translate("menu.home"))
+    await press(ui_user, ui_state.translate("home.new_game"))
+    await fill(ui_user, ui_state.translate("new_game.group"), group_id)
+    await ui_user.should_see(ui_state.translate("game_form.intro"))
+
+    labels = _visible_labels(ui_user)
+    assert "Title" in labels and "Seats" not in labels
+    await fill(ui_user, "Title", "Imposed")
+    await press(ui_user, ui_state.translate("common.create"))
+    await notified(ui_user, ui_state.translate("new_game.created", name="Imposed"))
+
+    game = next(
+        game
+        for game in running_server.server._games.values()
+        if game.name == "Imposed"
+    )
+    assert game.turn_based is True
+    assert game._max_players == 2
 
 
 async def test_a_group_is_created_with_a_game_template(

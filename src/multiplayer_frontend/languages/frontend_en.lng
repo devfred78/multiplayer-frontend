@@ -350,7 +350,7 @@
   "game_option.target_static": "The static state of the game",
   "game_option.target_dynamic": "The dynamic state of the game",
   "game_option.unicity": "Unique value in the group",
-  "game_option.hide_attribute": "An option giving its value to an attribute of the game cannot be hidden.",
+  "game_option.hide_hint": "A hidden option is left out of the game creation form: every game of the group receives its default value (or its first available value), which the creator of the game cannot change.",
   "game_option.player_templates": "Player creation templates offered",
   "game_option.no_player_template": "No player creation template is defined on this server.",
   "game_option.no_default_template": "No default template",

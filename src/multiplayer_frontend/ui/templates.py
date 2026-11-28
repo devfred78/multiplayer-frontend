@@ -47,6 +47,7 @@ from ..viewmodel import (
     draft_from_option,
     game_attribute_label_key,
     game_attributes,
+    kind_for_attribute,
     option_kind_label_key,
     option_target_label_key,
     option_targets,
@@ -400,12 +401,14 @@ class TemplateEditor:
                     ),
                 ).classes("w-56")
                 if self._for_games and draft.target is OptionTarget.ATTRIBUTE:
+                    # Every attribute is offered: choosing one that does not
+                    # accept the current type switches the type of the option.
                     ui.select(
                         options={
                             attribute.value: state.translate(
                                 game_attribute_label_key(attribute)
                             )
-                            for attribute in game_attributes(draft.kind)
+                            for attribute in GameAttribute
                         },
                         value=draft.attribute,
                         label=state.translate("game_option.attribute"),
@@ -429,10 +432,8 @@ class TemplateEditor:
                         edited, "hide", bool(event.value)
                     ),
                 )
-                if self._for_games and draft.target is OptionTarget.ATTRIBUTE:
-                    # The server ignores the setting for an attribute of a game.
-                    hide.disable()
-                    hide.tooltip(state.translate("game_option.hide_attribute"))
+                if self._for_games:
+                    hide.tooltip(state.translate("game_option.hide_hint"))
             ui.input(
                 label=(
                     f"{state.translate('option.description')} "
@@ -642,7 +643,6 @@ class TemplateEditor:
         draft.target = target
         if self._for_games:
             if target is OptionTarget.ATTRIBUTE:
-                draft.hide = False
                 accepted = game_attributes(draft.kind)
                 if accepted and draft.attribute not in accepted:
                     draft.attribute = accepted[0].value
@@ -653,7 +653,9 @@ class TemplateEditor:
 
         Choosing or leaving the player creation template of the game changes
         the meaning of the choices and of the default value, so they are
-        forgotten.
+        forgotten. Choosing an attribute that does not accept the type of the
+        option switches the option to a type it accepts, forgetting the
+        parameters of the former type.
 
         Args:
             draft (OptionDraft): The edited option.
@@ -665,6 +667,11 @@ class TemplateEditor:
         if template_attribute in (value, draft.attribute):
             draft.choices = []
             draft.default = ""
+        kind = kind_for_attribute(value, draft.kind)
+        if kind is not draft.kind:
+            draft.kind = kind
+            draft.default = ""
+            draft.choices = []
         draft.attribute = value
         self._render_options()
 

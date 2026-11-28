@@ -350,7 +350,7 @@
   "game_option.target_static": "L'état statique de la partie",
   "game_option.target_dynamic": "L'état dynamique de la partie",
   "game_option.unicity": "Valeur unique dans le groupe",
-  "game_option.hide_attribute": "Une option donnant sa valeur à un attribut de la partie ne peut pas être cachée.",
+  "game_option.hide_hint": "Une option cachée est absente du formulaire de création de partie : chaque partie du groupe reçoit sa valeur par défaut (ou sa première valeur disponible), que le créateur de la partie ne peut pas modifier.",
   "game_option.player_templates": "Modèles de création de joueur proposés",
   "game_option.no_player_template": "Aucun modèle de création de joueur n'est défini sur ce serveur.",
   "game_option.no_default_template": "Aucun modèle par défaut",

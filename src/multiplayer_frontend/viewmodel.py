@@ -599,6 +599,28 @@ def game_attributes(kind: OptionKind) -> tuple[GameAttribute, ...]:
     )
 
 
+def kind_for_attribute(attribute: GameAttribute | str, kind: OptionKind) -> OptionKind:
+    """Returns the type an option must have to give its value to an attribute.
+
+    The editor offers every attribute of a game, whatever the type already
+    chosen for the option: choosing an attribute that does not accept that
+    type switches the option to the first type the attribute accepts, for
+    example a number for the maximum number of players.
+
+    Args:
+        attribute (GameAttribute | str): The chosen attribute of the game.
+        kind (OptionKind): The current type of the option.
+
+    Returns:
+        OptionKind: The current type when the attribute accepts it, the first
+        type accepted by the attribute otherwise.
+    """
+    accepted = GAME_ATTRIBUTE_KINDS.get(GameAttribute(attribute), ())
+    if not accepted or kind in accepted:
+        return kind
+    return accepted[0]
+
+
 def game_attribute_label_key(attribute: GameAttribute | str) -> str:
     """Returns the translation key naming an attribute of a game.
 
@@ -706,10 +728,10 @@ def build_option(
     default value outside the possible values, are checked by the server.
 
     For a game creation template, the type of an option giving its value to
-    an attribute of the game must suit that attribute, the numbers of
-    players and of spectators must be integers, and such an option is never
-    hidden, since the server ignores that setting for the attributes of a
-    game.
+    an attribute of the game must suit that attribute, and the numbers of
+    players and of spectators must be integers. Such an option may be
+    hidden: the attribute of every game of the group then receives the value
+    proposed by the server, which the creator of the game cannot change.
 
     Args:
         draft (OptionDraft): The typed option.
@@ -736,13 +758,11 @@ def build_option(
             index,
         )
     attribute: str | None = None
-    hide = draft.hide
     if draft.target is OptionTarget.ATTRIBUTE:
         if template is TemplateKind.GAME:
             if draft.attribute not in game_attributes(draft.kind):
                 raise OptionDraftError("game_templates.error_attribute", index)
             attribute = draft.attribute
-            hide = False
         else:
             attribute = PLAYER_NAME_ATTRIBUTE
 
@@ -794,7 +814,7 @@ def build_option(
         step=step,
         choices=choices,
         unicity=draft.unicity,
-        hide=hide,
+        hide=draft.hide,
         target=draft.target,
         attribute=attribute,
     )
