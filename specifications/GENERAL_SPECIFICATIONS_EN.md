@@ -384,6 +384,8 @@ The square's color depends on the game's state:
 - Orange: the game is in progress and no spectator may join
 - Red: the game is over, but players may still view the game
 
+> Finished games are hidden by default. Every authenticated user can display them with the "Show finished games" switch at the top of the window, and the choice is remembered for their account. A user connected at the `BASE` level has no switch, and finished games are never displayed.
+
 Clicking a game opens an area below where the game's players and spectators are displayed, as well as the minimum number of players required to start the game when there is one, along with the actions possible according to the permissions granted by the server at the `BASE` level and according to the game's state:
 - `Play`: join the game as a player
 - `Spectate`: join the game as a spectator

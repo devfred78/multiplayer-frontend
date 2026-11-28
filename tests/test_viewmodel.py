@@ -37,7 +37,9 @@ from multiplayer_frontend.viewmodel import (
     participation_marker_key,
     participation_role_label_key,
     role_label_key,
+    show_finished_games_switch,
     show_server_info_area,
+    visible_games,
     visible_groups,
 )
 
@@ -198,6 +200,24 @@ def test_the_server_information_area_needs_a_connection() -> None:
     """The server information area is hidden while not connected."""
     assert show_server_info_area(False) is False
     assert show_server_info_area(True) is True
+
+
+@pytest.mark.parametrize(
+    ("level", "expected"),
+    [
+        (AccessLevel.OPEN, False),
+        (AccessLevel.BASE, False),
+        (AccessLevel.PLAYER, True),
+        (AccessLevel.GROUP_ADMIN, True),
+        (AccessLevel.ADMIN, True),
+    ],
+)
+def test_the_finished_games_switch_is_for_connected_authenticated_users(
+    level: AccessLevel, expected: bool
+) -> None:
+    """Only authenticated users connected to a server get the switch."""
+    assert show_finished_games_switch(False, level) is False
+    assert show_finished_games_switch(True, level) is expected
 
 
 @pytest.mark.parametrize(
@@ -396,6 +416,16 @@ def test_the_orphan_games_are_the_ones_of_no_group() -> None:
     games = [game("game-1"), game("game-2"), game("game-3")]
 
     assert orphan_games(games, ("game-2",)) == [game("game-1"), game("game-3")]
+
+
+def test_finished_games_are_hidden_unless_the_user_asks_for_them() -> None:
+    """Finished games are filtered out while the switch is off."""
+    pending = game("game-1")
+    finished = game("game-2", state=GameState.FINISHED)
+    games = [pending, finished, game("game-3")]
+
+    assert visible_games(games, False) == [pending, games[2]]
+    assert visible_games(games, True) is games
 
 
 def test_a_waiting_game_offers_to_play_and_to_spectate() -> None:

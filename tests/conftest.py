@@ -541,6 +541,20 @@ async def tick(user: User, text: str) -> None:
     UserInteraction(user, {target}, None).click()
 
 
+async def toggle_switch(user: User, text: str) -> None:
+    """Clicks the switch whose text is exactly a label.
+
+    Args:
+        user (User): The simulated user.
+        text (str): The text of the switch.
+    """
+    target = await _newest(
+        lambda: [element for element in _visible(user, ui.switch) if element.text == text],
+        f"switch '{text}'",
+    )
+    UserInteraction(user, {target}, None).click()
+
+
 async def fill(user: User, label: str, value: object) -> None:
     """Replaces the value of the input field whose label is a text.
 

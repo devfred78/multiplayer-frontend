@@ -515,6 +515,30 @@ class FrontendConfig:
         self._account(username)["avatar"] = avatar
         self._touch()
 
+    def account_show_finished_games(self, username: str | None) -> bool:
+        """Whether an account chose to display the finished games.
+
+        Args:
+            username (str | None): The account name, or `None` for an
+                unauthenticated user.
+
+        Returns:
+            bool: `True` when the account enabled the display of finished
+            games, `False` by default.
+        """
+        return self._account_view(username).get("show_finished_games") is True
+
+    def set_account_show_finished_games(self, username: str | None, show: bool) -> None:
+        """Stores the choice of an account about displaying finished games.
+
+        Args:
+            username (str | None): The account name, or `None` for an
+                unauthenticated user.
+            show (bool): Whether finished games must be displayed.
+        """
+        self._account(username)["show_finished_games"] = show
+        self._touch()
+
     def created_games(self, username: str | None) -> tuple[str, ...]:
         """Returns the identifiers of the games created by an account.
 

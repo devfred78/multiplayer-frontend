@@ -46,6 +46,7 @@ from ..viewmodel import (
     home_sections,
     participation_marker_key,
     participation_role_label_key,
+    visible_games,
 )
 from .components import (
     ImagePicker,
@@ -168,7 +169,7 @@ class HomeArea:
             if sections.orphan_games:
                 self._render_games(
                     "home.orphan_games",
-                    state.orphan_games,
+                    visible_games(state.orphan_games, state.show_finished_games),
                     warn_if_approximate=True,
                 )
 
@@ -379,7 +380,9 @@ class HomeArea:
             ui.label(state.translate("group.opened", name=group.name)).classes(
                 "font-medium"
             )
-            games = state.games_of_group(group.group_id)
+            games = visible_games(
+                state.games_of_group(group.group_id), state.show_finished_games
+            )
             if not games:
                 ui.label(state.translate("home.no_game")).classes(
                     "text-sm text-gray-500"

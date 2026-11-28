@@ -133,6 +133,7 @@
   "home.no_group": "Aucun groupe n'est disponible sur ce serveur.",
   "home.no_game": "Aucune partie n'est disponible.",
   "home.access_level": "Niveau d'accès : {level}",
+  "home.show_finished_games": "Afficher les parties terminées",
 
   "group.games_count": "Parties : {count}",
   "group.password_protected": "Ce groupe est protégé par un mot de passe.",

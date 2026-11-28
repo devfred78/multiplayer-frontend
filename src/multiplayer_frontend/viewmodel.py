@@ -239,6 +239,22 @@ def show_server_info_area(is_connected: bool) -> bool:
     return is_connected
 
 
+def show_finished_games_switch(is_connected: bool, level: AccessLevel) -> bool:
+    """Whether the switch showing the finished games is displayed.
+
+    The switch is offered to every authenticated user, but never to a guest
+    connected at the `BASE` level or to a disconnected frontend.
+
+    Args:
+        is_connected (bool): Whether the frontend is connected to a server.
+        level (AccessLevel): The current access level of the frontend.
+
+    Returns:
+        bool: `True` when the switch must be displayed.
+    """
+    return is_connected and level >= AccessLevel.PLAYER
+
+
 def home_sections(
     level: AccessLevel,
     is_connected: bool,
@@ -458,6 +474,21 @@ def orphan_games(
     """
     identifiers = set(grouped_ids)
     return [game for game in games if game.game_id not in identifiers]
+
+
+def visible_games(games: list[GameSummary], show_finished: bool) -> list[GameSummary]:
+    """Filters out the finished games unless the user asked to see them.
+
+    Args:
+        games (list[GameSummary]): The games to display.
+        show_finished (bool): Whether finished games must be kept.
+
+    Returns:
+        list[GameSummary]: The games to display, in their original order.
+    """
+    if show_finished:
+        return games
+    return [game for game in games if not game.is_finished]
 
 
 def visible_groups(

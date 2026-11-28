@@ -323,6 +323,40 @@ def test_a_profile_update_reaches_the_server_and_the_configuration(
     connected_state.login(username, "second")
 
 
+def test_a_basic_profile_never_shows_finished_games(
+    connected_state: ApplicationState,
+) -> None:
+    """A guest connected at the BASE level has no choice about finished games."""
+    assert connected_state.access_level is AccessLevel.BASE
+    assert connected_state.finished_games_switch_visible is False
+    assert connected_state.show_finished_games is False
+
+    connected_state.set_show_finished_games(True)
+
+    assert connected_state.show_finished_games is False
+
+
+def test_the_choice_of_showing_finished_games_is_kept_for_an_account(
+    connected_state: ApplicationState,
+) -> None:
+    """Only authenticated users choose, and the choice survives a logout."""
+    username = unique_name("player")
+    connected_state.create_account(username, "secret")
+    connected_state.login(username, "secret")
+
+    assert connected_state.finished_games_switch_visible is True
+    assert connected_state.show_finished_games is False
+
+    connected_state.set_show_finished_games(True)
+    assert connected_state.show_finished_games is True
+    assert connected_state.config.account_show_finished_games(username) is True
+
+    connected_state.logout()
+    assert connected_state.show_finished_games is False
+    connected_state.login(username, "secret")
+    assert connected_state.show_finished_games is True
+
+
 def test_logging_out_goes_back_to_the_basic_level(
     admin_state: ApplicationState,
 ) -> None:

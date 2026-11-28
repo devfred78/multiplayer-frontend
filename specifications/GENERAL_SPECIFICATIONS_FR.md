@@ -384,6 +384,8 @@ La couleur du carré dépend de l'état de la partie:
 - Orange: la partie est en cours de jeu, et aucun observateur ne peut rejoindre la partie
 - Rouge: la partie est terminée, mais les joueurs peuvent toujours voir la partie
 
+> Les parties terminées sont masquées par défaut. Tout utilisateur authentifié peut les afficher avec l'interrupteur « Afficher les parties terminées » en haut de la fenêtre, et le choix est mémorisé pour son compte. Un utilisateur connecté au niveau BASE n'a pas d'interrupteur, et les parties terminées ne sont jamais affichées.
+
 Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs et les observateurs de la partie, le nombre minimum de joueurs requis pour démarrer la partie lorsqu'il y en a un, ainsi que les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
 - `Jouer`: rejoindre la partie en tant que joueur
 - `Observer`: rejoindre la partie en tant qu'observateur

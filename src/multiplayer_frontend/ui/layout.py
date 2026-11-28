@@ -18,6 +18,7 @@ from ..constants import NOTIFICATION_PERIOD, REFRESH_PERIOD, MainAreaMode, Templ
 from ..state import ApplicationState
 from .components import STYLE_SHEET, guarded, operation_in_progress
 from .connection import ConnectionArea
+from .finished_games import FinishedGamesArea
 from .home import HomeArea
 from .menu import MenuArea
 from .server_info import ServerInfoArea
@@ -50,6 +51,9 @@ class PageView:
                 self.__server_info: ServerInfoArea = ServerInfoArea(
                     state, self.render
                 )
+                self.__finished_games: FinishedGamesArea = FinishedGamesArea(
+                    state, self.render
+                )
                 self.__connection: ConnectionArea = ConnectionArea(state, self.render)
             with ui.row().classes("w-full items-start gap-4 no-wrap"):
                 self.__menu: MenuArea = MenuArea(state, self.render)
@@ -71,6 +75,7 @@ class PageView:
     def render(self) -> None:
         """Redraws every area of the window."""
         self.__server_info.render()
+        self.__finished_games.render()
         self.__connection.render()
         self.__menu.render()
         self.render_main()

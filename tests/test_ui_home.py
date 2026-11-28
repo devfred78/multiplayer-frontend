@@ -20,6 +20,7 @@ from conftest import (
     notified,
     press,
     shows_button,
+    toggle_switch,
     unique_name,
     value_of,
     wait_for_button,
@@ -957,6 +958,8 @@ async def test_the_management_window_follows_the_state_of_the_game(
     ui_state.join_game(game_id, ParticipationRole.PLAYER)
     ui_state.control_game(game_id, GameAction.START)
     await ui_user.open("/")
+    # Keep the game visible once it is stopped, to check its commands then.
+    await toggle_switch(ui_user, ui_state.translate("home.show_finished_games"))
     start = ui_state.translate("game.start")
     pause = ui_state.translate("game.pause")
     resume = ui_state.translate("game.resume")
@@ -1013,3 +1016,71 @@ async def test_a_refused_game_action_is_reported(
     await press(ui_user, ui_state.translate("game.start"))
 
     await notified(ui_user, failure(ui_state, "game.control_failed"))
+
+
+# ---------------------------------------------------------------------- #
+# Finished games
+# ---------------------------------------------------------------------- #
+def _create_finished_game(
+    ui_state: ApplicationState, running_server: ServerHandle
+) -> str:
+    """Creates a finished orphan game, authenticated as the administrator.
+
+    Args:
+        ui_state (ApplicationState): The state displayed by the browser.
+        running_server (ServerHandle): The running multiplayer server.
+
+    Returns:
+        str: The name of the finished game.
+    """
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, max_players=2)
+    ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    ui_state.control_game(game_id, GameAction.START)
+    ui_state.control_game(game_id, GameAction.STOP)
+    assert _game_state(ui_state, game_id) is GameState.FINISHED
+    return name
+
+
+async def test_a_basic_profile_has_no_switch_and_hides_finished_games(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A guest never gets the switch and never sees finished games."""
+    name = _create_finished_game(ui_state, running_server)
+    ui_state.logout()
+    await ui_user.open("/")
+
+    await ui_user.should_not_see(ui_state.translate("home.show_finished_games"))
+    await ui_user.should_not_see(name)
+    assert ui_state.show_finished_games is False
+
+
+async def test_an_authenticated_profile_hides_finished_games_by_default(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Authenticated users get a switch, initially off, hiding finished games."""
+    name = _create_finished_game(ui_state, running_server)
+    await ui_user.open("/")
+
+    await ui_user.should_see(ui_state.translate("home.show_finished_games"))
+    await ui_user.should_not_see(name)
+    assert ui_state.show_finished_games is False
+
+
+async def test_the_switch_shows_and_hides_finished_games(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Turning the switch on reveals finished games, off hides them again."""
+    name = _create_finished_game(ui_state, running_server)
+    await ui_user.open("/")
+    label = ui_state.translate("home.show_finished_games")
+
+    await toggle_switch(ui_user, label)
+    await ui_user.should_see(name)
+    assert ui_state.show_finished_games is True
+
+    await toggle_switch(ui_user, label)
+    await ui_user.should_not_see(name)
+    assert ui_state.show_finished_games is False

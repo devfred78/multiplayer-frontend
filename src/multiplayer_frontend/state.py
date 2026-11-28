@@ -48,7 +48,7 @@ from .models import (
     UserAccount,
 )
 from .session import FrontendSession
-from .viewmodel import visible_groups
+from .viewmodel import show_finished_games_switch, visible_groups
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +218,43 @@ class ApplicationState:
             bool: `True` when a connection is open.
         """
         return self.session.is_connected
+
+    @property
+    def finished_games_switch_visible(self) -> bool:
+        """Whether the switch showing the finished games is displayed.
+
+        Returns:
+            bool: `True` for an authenticated user connected to a server.
+        """
+        return show_finished_games_switch(self.is_connected, self.access_level)
+
+    @property
+    def show_finished_games(self) -> bool:
+        """Whether the finished games must be displayed.
+
+        Authenticated users choose it with the switch at the top of the
+        window. A `BASE` profile never displays finished games, even when the
+        preference was enabled for an account before logging out.
+
+        Returns:
+            bool: `True` when finished games must be shown.
+        """
+        return self.finished_games_switch_visible and (
+            self.config.account_show_finished_games(self.username)
+        )
+
+    def set_show_finished_games(self, show: bool) -> None:
+        """Stores the choice made with the switch showing finished games.
+
+        The choice is kept for the current account. It is ignored when no
+        switch is offered, so that a `BASE` profile cannot enable it.
+
+        Args:
+            show (bool): Whether finished games must be displayed.
+        """
+        if not self.finished_games_switch_visible:
+            return
+        self.config.set_account_show_finished_games(self.username, show)
 
     @property
     def supports_player_factory(self) -> bool:
@@ -1766,6 +1803,7 @@ class ApplicationState:
             self.is_connected,
             self.access_level,
             self.username,
+            self.show_finished_games,
             self.translator.language,
             self.mode,
             self.server_display_name,

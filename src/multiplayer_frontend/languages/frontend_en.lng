@@ -133,6 +133,7 @@
   "home.no_group": "No group is available on this server.",
   "home.no_game": "No game is available.",
   "home.access_level": "Access level: {level}",
+  "home.show_finished_games": "Show finished games",
 
   "group.games_count": "Games: {count}",
   "group.password_protected": "This group is password-protected.",
