@@ -84,6 +84,14 @@
   "account.upload_format": "The image must be a JPEG or PNG file.",
   "account.upload_not_square": "The image must be square.",
   "account.upload_failed": "The uploaded image could not be used.",
+
+  "crop.title": "Choose the part of the image to keep",
+  "crop.hint": "Move the square frame and resize it from its bottom-right corner. The preview on the right shows the resulting avatar.",
+  "crop.original": "Original image",
+  "crop.result": "Result",
+  "crop.validate": "Apply",
+  "crop.cancel": "Cancel",
+
   "account.created": "The account '{username}' has been created.",
   "account.password_mismatch": "The password and its confirmation do not match.",
   "account.missing_credentials": "A user name and a password are required.",

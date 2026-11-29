@@ -447,6 +447,12 @@ BYTES_PER_MB = 1024 * 1024
 # Default maximum size of an avatar uploaded by a user, in bytes (10 MiB).
 DEFAULT_MAX_AVATAR_FILE_SIZE = 10 * BYTES_PER_MB
 
+# Dimension, in pixels, of the square image produced by a crop.
+AVATAR_OUTPUT_SIZE = 512
+
+# Directory holding the original images while they are being cropped.
+CROP_STAGING_DIR_NAME = ".staging"
+
 # Name of the default neutral avatar SVG file.
 DEFAULT_AVATAR_FILE_NAME = "avatar_default.svg"
 

@@ -8,6 +8,7 @@ list, and the confirmation window opened before a sensitive action.
 
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from nicegui import run, ui
@@ -19,6 +20,7 @@ from ..exceptions import AvatarUploadError, FrontendError
 from ..models import GameSummary, GroupSummary
 from ..state import ApplicationState
 from ..viewmodel import format_capacity, game_state_label_key
+from .image_crop import CropDialog
 
 logger = logging.getLogger(__name__)
 
@@ -378,6 +380,7 @@ class AvatarPicker:
         self.__state: ApplicationState = state
         self.__on_change: Callable[[str], None] | None = on_change
         self.upload: UploadedAvatar | None = None
+        self.__staged_path: Path | None = None
         self.__large_bg: ui.image | None = None
         self.__large_char: ui.image | None = None
         assets = state.assets
@@ -537,10 +540,11 @@ class AvatarPicker:
                             )
 
     async def _on_upload(self, event: Any) -> None:
-        """Accepts an image and shows it in the previews.
+        """Accepts an image and opens the window used to crop it.
 
-        The image is only validated here: it is written to the disk when the
-        window holding the picker is saved.
+        The original image is temporarily written to the disk; the window
+        deletes that file when it closes, whether the crop is validated or
+        cancelled. Only the cropped image is kept as the avatar choice.
 
         Args:
             event (Any): The NiceGUI upload event holding the image.
@@ -553,15 +557,45 @@ class AvatarPicker:
         )
         try:
             validate_avatar(upload, self.__state.config.max_avatar_file_size)
+            staged_path = self.__state.avatar_store.stage(upload)
         except AvatarUploadError as exc:
             ui.notify(self.__state.translate(exc.reason_key), type="negative")
             return
-        self.upload = upload
+        self.upload = None
+        self.__staged_path = staged_path
+        try:
+            CropDialog(
+                self.__state,
+                upload,
+                staged_path,
+                self._accept_crop,
+                self._cancel_crop,
+            )
+        except Exception:
+            self.__state.avatar_store.discard(staged_path)
+            self.__staged_path = None
+            raise
+
+    def _accept_crop(self, cropped: UploadedAvatar) -> None:
+        """Keeps the cropped image as the avatar choice.
+
+        Args:
+            cropped (UploadedAvatar): The image produced by the crop window.
+        """
+        self.upload = cropped
+        self.__staged_path = None
         ui.notify(self.__state.translate("account.upload_ready"), type="positive")
         self._fill_panel()
         self._update_previews()
         if self.__on_change is not None:
             self.__on_change(self.value)
+
+    def _cancel_crop(self) -> None:
+        """Gives up the upload and restores the previous avatar choice."""
+        self.upload = None
+        self.__staged_path = None
+        self._fill_panel()
+        self._update_previews()
 
     def _on_rejected(self, event: Any) -> None:
         """Reports an image refused by the uploader before it arrives.

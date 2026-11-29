@@ -27,6 +27,7 @@ from PIL import Image, UnidentifiedImageError
 
 from .constants import (
     AVATARS_DIR_NAME,
+    CROP_STAGING_DIR_NAME,
     UPLOADED_AVATAR_FILE_NAMES,
     UPLOADED_AVATAR_FORMATS,
     UPLOADED_AVATAR_PREFIX,
@@ -230,6 +231,71 @@ class UserAvatarStore:
             ValueError: If the UUID is malformed.
         """
         return self.users_dir / str(uuid.UUID(user_uuid))
+
+    @property
+    def staging_dir(self) -> Path:
+        """The directory holding the original images being cropped."""
+        return self.users_dir / CROP_STAGING_DIR_NAME
+
+    def stage(self, upload: UploadedAvatar) -> Path:
+        """Writes an original image to disk while it is being cropped.
+
+        The file is temporary: `discard` removes it once the crop window is
+        closed, whether the user validated or cancelled it.
+
+        Args:
+            upload (UploadedAvatar): The image to keep temporarily.
+
+        Returns:
+            Path: The path of the temporary file.
+
+        Raises:
+            AvatarUploadError: If the file cannot be written.
+        """
+        directory = self.staging_dir
+        directory.mkdir(parents=True, exist_ok=True)
+        temporary_path: str | None = None
+        try:
+            handle, temporary_path = tempfile.mkstemp(
+                dir=str(directory), prefix="original-", suffix=".img"
+            )
+            with os.fdopen(handle, "wb") as stream:
+                stream.write(upload.data)
+        except OSError as exc:
+            logger.exception("Cannot stage an uploaded avatar.")
+            if temporary_path is not None and os.path.exists(temporary_path):
+                try:
+                    os.remove(temporary_path)
+                except OSError:
+                    logger.warning("Cannot remove '%s'.", temporary_path)
+            raise AvatarUploadError(
+                f"Cannot stage the uploaded avatar: {exc}", "account.upload_failed"
+            ) from exc
+        return Path(temporary_path)
+
+    def discard(self, path: Path | None) -> None:
+        """Removes an original image once the crop operation is over.
+
+        Args:
+            path (Path | None): The temporary file to remove, if any.
+        """
+        if path is not None:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                logger.warning("Cannot remove the original image '%s'.", path)
+        self._remove_empty_directory(self.staging_dir)
+
+    def read(self, path: Path) -> bytes:
+        """Reads a staged original image.
+
+        Args:
+            path (Path): The path returned by `stage`.
+
+        Returns:
+            bytes: The content of the image.
+        """
+        return path.read_bytes()
 
     def store(
         self,

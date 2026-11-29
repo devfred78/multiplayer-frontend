@@ -39,6 +39,7 @@ from multiplayer_frontend.constants import (
 from multiplayer_frontend.exceptions import AvatarUploadError
 from multiplayer_frontend.i18n import Translator
 from multiplayer_frontend.state import ApplicationState
+from multiplayer_frontend.ui.image_crop import CropArea, CropDialog, crop_image
 
 IDENTIFIER = "12345678-1234-5678-1234-567812345678"
 REFERENCE = f"users/{IDENTIFIER}/avatar.png"
@@ -72,6 +73,27 @@ def upload(image_format: str = "PNG", size: tuple[int, int] = (32, 32)) -> Uploa
     """
     content_type = "image/jpeg" if image_format == "JPEG" else "image/png"
     return UploadedAvatar("picture.png", content_type, image_bytes(image_format, size))
+
+
+def two_color_image() -> bytes:
+    """Builds a square image with a red half and a blue half."""
+    source = Image.new("RGB", (64, 64), "red")
+    source.paste(Image.new("RGB", (32, 64), "blue"), (32, 0))
+    buffer = io.BytesIO()
+    source.save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def test_the_crop_keeps_only_the_selected_square() -> None:
+    """The result is a zoom of the area inside the frame, not of the whole image."""
+    result = crop_image(two_color_image(), CropArea(32, 0, 32), "PNG", size=16)
+    cropped = Image.open(io.BytesIO(result))
+    assert cropped.size == (16, 16)
+    assert cropped.getpixel((0, 0)) == (0, 0, 255)
+
+    # An area running outside the image is brought back inside it.
+    clamped = crop_image(two_color_image(), CropArea(60, 0, 32), "PNG", size=16)
+    assert Image.open(io.BytesIO(clamped)).getpixel((8, 8)) == (0, 0, 255)
 
 
 def test_square_jpeg_and_png_images_are_accepted() -> None:
@@ -254,6 +276,61 @@ def test_an_inherited_uploaded_avatar_belongs_to_the_new_account(
     assert state.avatar_store.path(guest_reference) is not None
 
 
+async def test_cancelling_the_crop_deletes_the_original_image(
+    ui_user: User, ui_state: ApplicationState, tmp_path: Path
+) -> None:
+    """Closing the crop window with Cancel removes the staged original."""
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    original = upload("PNG")
+    staged = ui_state.avatar_store.stage(original)
+    accepted: list[UploadedAvatar | None] = []
+    await ui_user.open("/")
+    with ui_user:
+        CropDialog(
+            ui_state,
+            original,
+            staged,
+            lambda cropped: accepted.append(cropped),
+            lambda: accepted.append(None),
+        )
+    await ui_user.should_see(ui_state.translate("crop.title"))
+    await press(ui_user, ui_state.translate("crop.cancel"))
+
+    assert accepted == [None]
+    assert not staged.exists()
+    assert not ui_state.avatar_store.staging_dir.exists()
+
+
+async def test_validating_the_crop_keeps_the_cropped_image(
+    ui_user: User, ui_state: ApplicationState, tmp_path: Path
+) -> None:
+    """Validating returns a square avatar and removes the staged original."""
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    original = UploadedAvatar("half.png", "image/png", two_color_image())
+    staged = ui_state.avatar_store.stage(original)
+    accepted: list[UploadedAvatar] = []
+    await ui_user.open("/")
+    with ui_user:
+        dialog = CropDialog(
+            ui_state,
+            original,
+            staged,
+            lambda cropped: accepted.append(cropped),
+            lambda: None,
+        )
+        dialog._on_crop(SimpleNamespace(args={"x": 32, "y": 0, "size": 32}))
+    await ui_user.should_see(ui_state.translate("crop.title"))
+    await press(ui_user, ui_state.translate("crop.validate"))
+
+    assert dialog.area == CropArea(32, 0, 32)
+    assert len(accepted) == 1
+    assert accepted[0].content_type == "image/png"
+    assert Image.open(io.BytesIO(accepted[0].data)).size == (512, 512)
+    assert Image.open(io.BytesIO(accepted[0].data)).getpixel((0, 0)) == (0, 0, 255)
+    assert not staged.exists()
+    assert not ui_state.avatar_store.staging_dir.exists()
+
+
 async def test_the_profile_window_saves_an_uploaded_image(
     ui_user: User,
     ui_state: ApplicationState,
@@ -283,7 +360,11 @@ async def test_the_profile_window_saves_an_uploaded_image(
                 )
             ]
         )
+    await ui_user.should_see(ui_state.translate("crop.title"))
+    assert list(ui_state.avatar_store.staging_dir.iterdir())
+    await press(ui_user, ui_state.translate("crop.validate"))
     await notified(ui_user, ui_state.translate("account.upload_ready"))
+    assert not ui_state.avatar_store.staging_dir.exists()
     await press(ui_user, ui_state.translate("profile.save_changes"))
     await notified(ui_user, ui_state.translate("profile.saved"))
 
@@ -293,11 +374,12 @@ async def test_the_profile_window_saves_an_uploaded_image(
 
 
 async def test_an_invalid_upload_is_refused_by_the_picker(
-    ui_user: User, ui_state: ApplicationState
+    ui_user: User, ui_state: ApplicationState, tmp_path: Path
 ) -> None:
     """A non-square image is not accepted and no file is written."""
     from multiplayer_frontend.ui.components import AvatarPicker
 
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
     await ui_user.open("/")
     with ui_user:
         picker = AvatarPicker(ui_state, ui_state.translate("account.choose_avatar"))

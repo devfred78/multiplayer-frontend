@@ -84,6 +84,14 @@
   "account.upload_format": "L'image doit être au format JPEG ou PNG.",
   "account.upload_not_square": "L'image doit être carrée.",
   "account.upload_failed": "L'image téléversée n'a pas pu être utilisée.",
+
+  "crop.title": "Choisir la partie de l'image à conserver",
+  "crop.hint": "Déplacez le cadre carré et redimensionnez-le depuis son coin inférieur droit. L'aperçu de droite montre l'avatar obtenu.",
+  "crop.original": "Image d'origine",
+  "crop.result": "Résultat",
+  "crop.validate": "Valider",
+  "crop.cancel": "Annuler",
+
   "account.created": "Le compte « {username} » a été créé.",
   "account.password_mismatch": "Le mot de passe et sa confirmation sont différents.",
   "account.missing_credentials": "Un nom d'utilisateur et un mot de passe sont obligatoires.",
