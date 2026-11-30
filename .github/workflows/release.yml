@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Simulate the release without creation'
+        required: false
+        default: false
+        type: boolean
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+
+jobs:
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Junie CLI
+        run: curl -fsSL https://raw.githubusercontent.com/JetBrains/junie/main/install.sh | bash
+
+      - name: Generate Release Description with Junie
+        id: prepare_release
+        env:
+          JUNIE_API_KEY: ${{ secrets.JUNIE_API_KEY }}
+        run: |
+          # Get the previous tag
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 "${{ env.RELEASE_TAG }}^" 2>/dev/null || echo "")
+
+          if [ -z "$PREVIOUS_TAG" ]; then
+            TASK="Acting as a technical writer, generate a professional release description in English for the first release ${{ env.RELEASE_TAG }}. Focus exclusively on the main features, architecture, and purpose of the project. Do NOT mention that you are generating this text or analyzing the code. OUTPUT ONLY the final content starting directly with '### Summary'."
+          else
+            TASK="Acting as a technical writer, analyze the commits between $PREVIOUS_TAG and ${{ env.RELEASE_TAG }}. Generate professional release notes in English. Summarize new features, improvements, and bug fixes for the end user. Do NOT include meta-comments about your analysis process (e.g., 'Analyzed X commits') or mentions of yourself. OUTPUT ONLY the final content starting directly with '### Summary'."
+          fi
+
+          # Run Junie to generate the description
+          junie --auth "$JUNIE_API_KEY" --task "$TASK" > raw_output.txt
+
+          # Clean ANSI escape sequences and non-printable characters
+          # 1. Remove ANSI escape codes (more comprehensive pattern)
+          # 2. Remove other non-printable characters except newlines and tabs
+          sed -r "s/\x1B\[([0-9]{1,3}(;[0-9]{1,3})*)?[mGK]//g" raw_output.txt | tr -cd '\11\12\15\40-\176' > cleaned_output.txt
+
+          # Junie output may contain logs, we keep extraction to get only the description
+          if grep -q "### Summary" cleaned_output.txt; then
+            # Extract content starting from the first markdown header
+            # And stop before ### Verification if it exists
+            sed -n '/### Summary/,$p' cleaned_output.txt | sed '/### Verification/,$d' > release_description.txt
+          elif grep -q "TASK RESULT:" cleaned_output.txt; then
+            sed -n '/TASK RESULT:/,$p' cleaned_output.txt | sed '1d' | sed -r "s/\x1B\[([0-9]{1,3}(;[0-9]{1,3})*)?[mGK]//g" | sed '/### Verification/,$d' > release_description.txt
+          else
+            sed '/### Verification/,$d' cleaned_output.txt > release_description.txt
+          fi
+
+          # Final check: if the file is still empty or too short, use a fallback
+          if [ ! -s release_description.txt ]; then
+             echo "Release $GITHUB_REF_NAME" > release_description.txt
+          fi
+
+          # Determine if it is a pre-release (version starts with 0)
+          # Tag is usually vX.Y.Z, so we check if the part after 'v' starts with '0.'
+          VERSION_NAME=${RELEASE_TAG#v}
+          if [[ $VERSION_NAME == 0.* ]]; then
+            echo "is_prerelease=true" >> $GITHUB_OUTPUT
+            echo "Version $VERSION_NAME detected as pre-release"
+          else
+            echo "is_prerelease=false" >> $GITHUB_OUTPUT
+            echo "Version $VERSION_NAME detected as stable release"
+          fi
+
+          # Display the description in the logs (especially useful for dry-run)
+          echo "========================================="
+          echo "GENERATED RELEASE DESCRIPTION:"
+          cat release_description.txt
+          echo "========================================="
+
+      - name: Create Release
+        if: github.event.inputs.dry_run != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_description.txt
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: multiplayer-frontend ${{ env.RELEASE_TAG }}
+          prerelease: ${{ steps.prepare_release.outputs.is_prerelease == 'true' }}

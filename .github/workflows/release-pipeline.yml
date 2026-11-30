@@ -1,0 +1,30 @@
+name: Release pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  lint:
+    uses: ./.github/workflows/lint.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  test:
+    needs: lint
+    uses: ./.github/workflows/test.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  release:
+    needs: test
+    uses: ./.github/workflows/release.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+    secrets: inherit
