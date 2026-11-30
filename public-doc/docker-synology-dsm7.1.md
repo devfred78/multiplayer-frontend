@@ -11,10 +11,6 @@ The Docker package in DSM 7.1 has **Container**, **Image**, **Registry** and
 with the graphical "Create container" wizard or from the command line with
 `docker run`. Both methods are described below.
 
-> This file is the English translation of the French guide in `private-doc/`.
-> It lives in `public-doc/`, which is **not** excluded by `.gitignore`, so it
-> is versioned with the source code.
->
 > For a NAS running **DSM 7.2 or later**, use `docker-synology-dsm7.2.md`:
 > the Container Manager package supports Docker Compose projects, which makes
 > updates simpler.

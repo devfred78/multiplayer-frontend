@@ -6,10 +6,6 @@ with the **Container Manager** package (French name: "Gestionnaire de
 conteneurs"). This package replaces the old "Docker" package and adds, among
 other things, **Docker Compose project** management in the interface.
 
-> This file is the English translation of the French guide in `private-doc/`.
-> It lives in `public-doc/`, which is **not** excluded by `.gitignore`, so it
-> is versioned with the source code.
->
 > For a NAS still running **DSM 7.1**, use `docker-synology-dsm7.1.md`: the
 > Docker package in that version has no "Project" tab and requires a different
 > deployment method.
