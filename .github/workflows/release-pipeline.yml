@@ -28,3 +28,10 @@ jobs:
     with:
       release_tag: ${{ github.ref_name }}
     secrets: inherit
+
+  docker:
+    needs: test
+    uses: ./.github/workflows/docker.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+    secrets: inherit
