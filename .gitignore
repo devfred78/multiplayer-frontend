@@ -58,3 +58,5 @@ scripts/frontend.migrated-*.json
 
 # Local configuration and documentation
 private-doc/
+# Public documentation is intentionally tracked by Git.
+!public-doc/

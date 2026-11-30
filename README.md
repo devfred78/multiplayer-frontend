@@ -60,3 +60,7 @@ To build the image locally:
 docker build --build-arg MULTIPLAYER_REF=v3.0.1 -t multiplayer-frontend .
 ```
 
+Detailed English installation guides for Synology NAS are available in
+`public-doc/`: `docker-synology-dsm7.1.md` (DSM 7.1, Docker package) and
+`docker-synology-dsm7.2.md` (DSM 7.2, Container Manager).
+
