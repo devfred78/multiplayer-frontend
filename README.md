@@ -5,9 +5,12 @@ Web interface to access a server created by the `multiplayer` library.
 ## Docker
 
 A container image is published to `ghcr.io/devfred78/multiplayer-frontend` on
-every release. The frontend listens on port 8080 inside the container and
-connects to a **separate** multiplayer server; `127.0.0.1` therefore never
-designates the game server from inside the container.
+every release. It is built against the latest published release of the
+`multiplayer` library (a specific tag can be requested with the
+`multiplayer_ref` input when running the Docker workflow manually). The
+frontend listens on port 8080 inside the container and connects to a
+**separate** multiplayer server; `127.0.0.1` therefore never designates the
+game server from inside the container.
 
 ```sh
 docker run --detach --name multiplayer-frontend \
@@ -54,7 +57,8 @@ can be overridden individually with `MULTIPLAYER_FRONTEND_SERVER_CONFIG`,
 Keep the whole `/data` directory between updates: it also holds the images,
 including uploaded avatars.
 
-To build the image locally:
+To build the image locally against a specific `multiplayer` version (the
+Dockerfile default is used when the argument is omitted):
 
 ```sh
 docker build --build-arg MULTIPLAYER_REF=v3.0.1 -t multiplayer-frontend .

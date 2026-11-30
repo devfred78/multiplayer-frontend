@@ -17,8 +17,10 @@ ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never
 
-# Pin the dependency: change this value (or pass --build-arg) to build against
-# another tag or commit of https://github.com/devfred78/multiplayer.
+# CI passes the latest published release (or an explicitly requested ref) as
+# a build argument. This default only applies to local builds made without
+# --build-arg; change it to build against another tag or commit of
+# https://github.com/devfred78/multiplayer.
 ARG MULTIPLAYER_REF=v3.0.1
 
 RUN apt-get update \
