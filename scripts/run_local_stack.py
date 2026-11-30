@@ -5,7 +5,7 @@ discoverable on the local network and offers the default `admin` / `admin`
 account. Its data is persisted by default in the `multiplayer.json` file next
 to this script: the file is created with an empty structure when absent, and
 its structure is validated before its content is loaded otherwise. The
-frontend is started next, with its `frontend.json` file also next to this
+frontend is started next, with its configuration files also next to this
 script by default, and the default web browser is opened on its page once it
 accepts connections. Both processes are stopped when the
 script is interrupted (Ctrl+C) or when one of them exits.
@@ -48,7 +48,8 @@ SERVER_SCRIPT = Path(__file__).resolve().parent / "run_test_server.py"
 # Default JSON file persisting the data of the multiplayer server.
 DEFAULT_PERSISTENCE_FILE = Path(__file__).resolve().parent / "multiplayer.json"
 
-# Default `frontend.json` file persisting the data of the frontend.
+# Default path of the frontend configuration (the three files are derived
+# from it; a former single `frontend.json` is migrated automatically).
 DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / CONFIG_FILE_NAME
 
 # Period, in seconds, between two checks of a listening port.
@@ -105,8 +106,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--config",
         type=Path,
         default=DEFAULT_CONFIG_FILE,
-        help="path of the frontend.json file of the frontend (default: next to "
-        "this script)",
+        help="path of the server configuration file of the frontend "
+        "(default: next to this script)",
     )
     parser.add_argument(
         "--no-browser", action="store_true", help="do not open the web browser"

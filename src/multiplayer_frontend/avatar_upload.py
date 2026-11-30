@@ -6,7 +6,7 @@ configuration only stores a short reference to it, of the form
 of the frontend keeps using the same avatar value as before.
 
 The multiplayer protocol does not provide an identifier for an account: the
-frontend generates a UUID for it and remembers it in `frontend.json` (see
+frontend generates a UUID for it and remembers it in `frontend-data.json` (see
 `FrontendConfig.account_uuid`). Uploading a new image removes the previous
 one, so a user never leaves several copies of an avatar on the disk.
 """

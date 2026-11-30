@@ -42,8 +42,11 @@ RUN uv sync --frozen --no-dev --no-editable
 # Runtime stage
 #
 # /data holds everything that must survive an update of the image:
-#   /data/frontend.json  frontend configuration, including the server choice
-#   /data/images         illustrations and user-uploaded avatars
+#   /data/frontend-server.json    connection to the multiplayer server
+#   /data/frontend-settings.json  local preferences
+#   /data/frontend-data.json      accounts, groups and games
+#   /data/images/                 illustrations and user-uploaded avatars
+# A former single /data/frontend.json is migrated and archived on start-up.
 # The entrypoint seeds /data/images from the read-only /app/images on first
 # start, so a fresh volume still contains the default assets.
 # ---------------------------------------------------------------------------
@@ -51,7 +54,9 @@ FROM python:3.14-slim-bookworm AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:${PATH}" \
-    MULTIPLAYER_FRONTEND_CONFIG=/data/frontend.json \
+    MULTIPLAYER_FRONTEND_SERVER_CONFIG=/data/frontend-server.json \
+    MULTIPLAYER_FRONTEND_SETTINGS_CONFIG=/data/frontend-settings.json \
+    MULTIPLAYER_FRONTEND_DATA_CONFIG=/data/frontend-data.json \
     MULTIPLAYER_FRONTEND_IMAGES=/data/images \
     UI_PORT=8080 \
     LOG_LEVEL=INFO

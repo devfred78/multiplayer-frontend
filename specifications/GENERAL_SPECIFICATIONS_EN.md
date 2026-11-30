@@ -79,9 +79,9 @@ The `avatars` directory contains the `manifest.json` file, the `avatar_default.s
 
 #### `users` directory
 
-This directory holds the personal images uploaded by the users. Each account has a subdirectory named after its UUID: the frontend assigns that UUID on the first upload and keeps it in `frontend.json`, since the server protocol exposes no identifier for accounts. The file is named `avatar.jpg` or `avatar.png` according to its actual format, and the value stored in `frontend.json` is `users/<UUID>/avatar.jpg` (or `.png`).
+This directory holds the personal images uploaded by the users. Each account has a subdirectory named after its UUID: the frontend assigns that UUID on the first upload and keeps it in `frontend-data.json`, since the server protocol exposes no identifier for accounts. The file is named `avatar.jpg` or `avatar.png` according to its actual format, and the value stored in `frontend-data.json` is `users/<UUID>/avatar.jpg` (or `.png`).
 
-An accepted image is in JPEG or PNG format, square or not, and does not exceed the maximum size fixed by the administrator in the settings (10 MB by default; this is a local setting stored in `frontend.json`). Right after the upload, a cropping window opens: it shows the original image with a movable and resizable square frame (the frame always stays square). The avatar image is generated only when the user applies, so moving the frame stays responsive. The `Apply` and `Cancel` buttons end the operation. The original image, temporarily written to the frontend file system, is deleted in every case at the end of the operation; only the cropped image is kept as the avatar. Uploading a new image deletes the previous one, even when its extension changes. Choosing a catalog avatar or deleting the account also removes the uploaded image that is no longer needed.
+An accepted image is in JPEG or PNG format, square or not, and does not exceed the maximum size fixed by the administrator in the settings (10 MB by default; this is a local setting stored in `frontend-settings.json`). Right after the upload, a cropping window opens: it shows the original image with a movable and resizable square frame (the frame always stays square). The avatar image is generated only when the user applies, so moving the frame stays responsive. The `Apply` and `Cancel` buttons end the operation. The original image, temporarily written to the frontend file system, is deleted in every case at the end of the operation; only the cropped image is kept as the avatar. Uploading a new image deletes the previous one, even when its extension changes. Choosing a catalog avatar or deleting the account also removes the uploaded image that is no longer needed.
 
 #### `avatar_default.svg` file
 
@@ -208,7 +208,7 @@ The `manifest.json` file aggregates all information needed to produce and assign
 
 Communication between multiplayer-frontend and the multiplayer server uses the [protocol defined in the multiplayer library documentation](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). This protocol is implemented in the objects of the `client` module of the multiplayer library, particularly in the `GameClient` class. Using this module is therefore required to develop multiplayer-frontend.
 
-Frontend characteristics are saved in the `frontend.json` file, which is a JSON file containing an object with the frontend's characteristics. The file is read when the frontend starts (or created if it does not exist), and updated whenever the characteristics are modified. The rest of this document specifies which characteristics are saved.
+Frontend characteristics are saved in three JSON files: `frontend-server.json` holds the connection to the multiplayer server, `frontend-settings.json` holds the local preferences and `frontend-data.json` holds the accounts, groups and games. Each file is read when the frontend starts (or created if it does not exist), and updated whenever the characteristics it holds are modified. A former single `frontend.json` file is migrated automatically into these three files and archived. The rest of this document specifies which characteristics are saved.
 
 ## Functional specifications
 
@@ -262,11 +262,11 @@ The user interface is available in the following languages:
 - English
 - French
 
-The set of available languages is saved in the `frontend.json` file.
+The set of available languages is saved in the `frontend-settings.json` file.
 
 For each language, user interface texts are saved in a JSON file whose name follows the `frontend_<language>.lng` format.
 
-The default language is English. Once connected, the user may choose their language. This choice is saved in the `frontend.json` file. On the next connection, the user interface is automatically displayed in the selected language.
+The default language is English. Once connected, the user may choose their language. This choice is saved in the `frontend-settings.json` file. On the next connection, the user interface is automatically displayed in the selected language.
 
 ### User interface
 
@@ -319,7 +319,7 @@ When the user moves the mouse over this area, it expands downward to display the
 > - Password confirmation
 > - Email (optional)
 > - A drop-down list for choosing the user's language. Each item in this list is displayed with a small flag followed by the language name in the user's current language. For example, for English, the flag is the English flag and the language name is "English" if the user is currently configured in English, or "Anglais" if the user is currently configured in French.
-> - An "Avatar" button allowing the user to choose their avatar. When this button is pressed, a highlighted rectangular area is displayed with 2 sub-areas, allowing the user to choose the background on the one hand, and the character on the other hand, through a set of thumbnails. There is also a preview area allowing visualization of the background + character result, in a larger format than the thumbnails of the 2 selection areas, each time the user selects, by clicking on a thumbnail, a background or a character. This choice is saved in the `frontend.json` file.
+> - An "Avatar" button allowing the user to choose their avatar. When this button is pressed, a highlighted rectangular area is displayed with 2 sub-areas, allowing the user to choose the background on the one hand, and the character on the other hand, through a set of thumbnails. There is also a preview area allowing visualization of the background + character result, in a larger format than the thumbnails of the 2 selection areas, each time the user selects, by clicking on a thumbnail, a background or a character. This choice is saved in the `frontend-data.json` file.
 
 - If the user is connected:
      - The user's name
@@ -338,8 +338,8 @@ When the user moves the mouse over this area, it expands downward to display the
 > - A "Save changes" button for saving changes made to the input fields:
 >     - The new password is sent to the multiplayer server
 >     - The new email address is sent to the multiplayer server
->     - The new language is saved in the `frontend.json` file
->     - The new avatar is saved in the `frontend.json` file; when an image was uploaded, it is written to `images/avatars/users/<UUID>/` and replaces the previous image
+>     - The new language is saved in the `frontend-settings.json` file
+>     - The new avatar is saved in the `frontend-data.json` file; when an image was uploaded, it is written to `images/avatars/users/<UUID>/` and replaces the previous image
 
 #### Main area in "Home" mode
 
@@ -444,12 +444,12 @@ The following elements are displayed:
      - Search for a server on the local network
 
 Clicking the `Connect` button attempts to connect the frontend to the multiplayer server using the values entered in the input fields and the checkbox.
-- If the connection succeeds, the frontend is connected to the multiplayer server. This information is saved in the `frontend.json` file so it can be used when the frontend restarts to reconnect directly to the multiplayer server.
+- If the connection succeeds, the frontend is connected to the multiplayer server. This information is saved in the `frontend-server.json` file so it can be used when the frontend restarts to reconnect directly to the multiplayer server.
 - If the connection fails, the frontend displays an error message indicating the reason for the failure.
 
 Clicking the `Search for a server on the local network` button attempts to find a multiplayer server on the local network using the automatic discovery function.
 - If at least one server is found, a window appears with the names of the servers found, their addresses, their ports, and whether or not they are TLS 1.3 secured. Clicking a server's row attempts to connect the frontend to that server. If a password is required, a second window appears to ask the user for the password.
-     - If the connection succeeds, the frontend is connected to the multiplayer server. This information is saved in the `frontend.json` file so it can be used when the frontend restarts to reconnect directly to the multiplayer server.
+     - If the connection succeeds, the frontend is connected to the multiplayer server. This information is saved in the `frontend-server.json` file so it can be used when the frontend restarts to reconnect directly to the multiplayer server.
      - If the connection fails, the frontend displays an error message indicating the reason for the failure.
 - If no server is found after one minute, the frontend displays a message indicating that no server was found.
 
@@ -611,10 +611,10 @@ The following settings may be configured:
 - Allowing or forbidding access to a game as a player with a `BASE`-level connection
 - Allowing or forbidding access to a game as a spectator with a `BASE`-level connection
 - Making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default)
-- Maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend.json`
+- Maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend-settings.json`
 - A `Save` button for saving the changes
 
-All the server changes must be sent to the multiplayer server to take effect. The maximum avatar size is only recorded in the `frontend.json` file.
+All the server changes must be sent to the multiplayer server to take effect. The maximum avatar size is only recorded in the `frontend-settings.json` file.
 The server configuration state displayed on this page is retrieved from the multiplayer server.
 
 ### User authentication and account management
@@ -627,4 +627,4 @@ User accounts are managed and stored by the multiplayer server. More specificall
 
 This information is **not stored** by the frontend. Therefore, authentication requires the frontend to query the multiplayer server to verify that the login information is valid. Similarly, changes made to the password and email address must be sent to the multiplayer server to take effect.
 
-However, the frontend stores user customization details for the user interface, such as the language and avatar. This information is stored in the `frontend.json` file. The unique account name is used to distinguish the customization details for each account.
+However, the frontend stores user customization details for the user interface, such as the language and avatar. This information is stored in the `frontend-data.json` file. The unique account name is used to distinguish the customization details for each account.

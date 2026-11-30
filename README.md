@@ -31,12 +31,28 @@ The frontend is then available at `http://<docker-host>:8080/`.
 | `UI_PORT` | `8080` | Port the embedded web server listens on |
 | `LOG_LEVEL` | `INFO` | Console log level |
 
-Only the variables that are set are written to `frontend.json`; all other
-preferences are preserved. `/data` stores `frontend.json` and the images
-directory (including uploaded avatars), so it must be kept between updates.
-When no server variable is provided, the server can still be selected from the
-interface itself. Server discovery uses multicast and is generally not
-reliable from a container: prefer an explicit `SERVER_HOST`.
+Only the variables that are set are written to the server file; the other
+files are left untouched. When no server variable is provided, the server can
+still be selected from the interface itself. Server discovery uses multicast
+and is generally not reliable from a container: prefer an explicit
+`SERVER_HOST`.
+
+### Configuration files
+
+The frontend persists its data in three JSON files under `/data`:
+
+| File | Content |
+| --- | --- |
+| `frontend-server.json` | Connection to the multiplayer server |
+| `frontend-settings.json` | Language and other local preferences |
+| `frontend-data.json` | Accounts, groups and games |
+
+A former single `frontend.json` is detected at start-up, split into these
+three files and archived as `frontend.json.migrated-<timestamp>`. Their paths
+can be overridden individually with `MULTIPLAYER_FRONTEND_SERVER_CONFIG`,
+`MULTIPLAYER_FRONTEND_SETTINGS_CONFIG` and `MULTIPLAYER_FRONTEND_DATA_CONFIG`.
+Keep the whole `/data` directory between updates: it also holds the images,
+including uploaded avatars.
 
 To build the image locally:
 

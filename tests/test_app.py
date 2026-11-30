@@ -76,7 +76,7 @@ def _close_shared_state() -> None:
 # State
 # ---------------------------------------------------------------------- #
 def test_the_state_is_built_from_the_given_files(
-    config_path: Path, tmp_path: Path
+    config_path: Path, server_config_path: Path, tmp_path: Path
 ) -> None:
     """The state reads the given configuration file and images directory."""
     images = tmp_path / "images"
@@ -86,7 +86,7 @@ def test_the_state_is_built_from_the_given_files(
     built = application.build_state(config_path, images)
 
     assert isinstance(built, ApplicationState)
-    assert built.config.path == config_path
+    assert built.config.path == server_config_path
     assert built.assets.avatars == ("robot.png",)
     assert built.is_connected is False
 
@@ -153,6 +153,8 @@ def test_the_command_line_has_defaults() -> None:
     assert arguments.host == DEFAULT_UI_HOST
     assert arguments.port == DEFAULT_UI_PORT
     assert arguments.config is None
+    assert arguments.settings_config is None
+    assert arguments.data_config is None
     assert arguments.images is None
     assert arguments.no_browser is False
     assert arguments.log_level == "INFO"
@@ -168,6 +170,10 @@ def test_the_command_line_reads_every_option(tmp_path: Path) -> None:
             "9000",
             "--config",
             str(tmp_path / "frontend.json"),
+            "--settings-config",
+            str(tmp_path / "frontend-settings.json"),
+            "--data-config",
+            str(tmp_path / "frontend-data.json"),
             "--images",
             str(tmp_path),
             "--no-browser",
@@ -179,6 +185,8 @@ def test_the_command_line_reads_every_option(tmp_path: Path) -> None:
     assert arguments.host == "0.0.0.0"
     assert arguments.port == 9000
     assert arguments.config == tmp_path / "frontend.json"
+    assert arguments.settings_config == tmp_path / "frontend-settings.json"
+    assert arguments.data_config == tmp_path / "frontend-data.json"
     assert arguments.images == tmp_path
     assert arguments.no_browser is True
     assert arguments.log_level == "debug"

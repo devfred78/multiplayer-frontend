@@ -195,9 +195,27 @@ def config_path(tmp_path: Path) -> Path:
         tmp_path (Path): The temporary directory of the test.
 
     Returns:
-        Path: The path of the `frontend.json` file to use.
+        Path: The path of the primary configuration file to use.
     """
     return tmp_path / "frontend.json"
+
+
+@pytest.fixture
+def server_config_path(config_path: Path) -> Path:
+    """Provides the path of the server connection file."""
+    return config_path.with_name("frontend-server.json")
+
+
+@pytest.fixture
+def settings_config_path(config_path: Path) -> Path:
+    """Provides the path of the local preferences file."""
+    return config_path.with_name("frontend-settings.json")
+
+
+@pytest.fixture
+def data_config_path(config_path: Path) -> Path:
+    """Provides the path of the accounts, groups and games file."""
+    return config_path.with_name("frontend-data.json")
 
 
 @pytest.fixture

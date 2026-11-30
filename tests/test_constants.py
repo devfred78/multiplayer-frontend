@@ -13,22 +13,29 @@ from multiplayer_frontend import constants
 from multiplayer_frontend.constants import (
     CONFIG_FILE_NAME,
     CONFIG_PATH_ENV_VAR,
+    DATA_CONFIG_PATH_ENV_VAR,
     DEFAULT_DISCOVERY_GROUP,
     DEFAULT_DISCOVERY_PORT,
     DEFAULT_SERVER_PORT,
     DISRUPTIVE_REQUEST_TIMEOUT,
     IMAGES_PATH_ENV_VAR,
     REQUEST_TIMEOUT,
+    SERVER_CONFIG_PATH_ENV_VAR,
+    SETTINGS_CONFIG_PATH_ENV_VAR,
     WATCHED_NOTIFICATIONS,
     AccessLevel,
     Command,
     GameState,
     UserRole,
     config_path,
+    data_config_path,
     images_directory,
     languages_directory,
     package_directory,
     project_directory,
+    server_config_path,
+    settings_config_path,
+    split_config_paths,
 )
 
 
@@ -205,7 +212,7 @@ def test_the_current_directory_is_the_fallback_project_directory(
 def test_the_configuration_file_defaults_to_the_current_directory(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The `frontend.json` file is looked for in the current directory."""
+    """The primary configuration file is looked for in the current directory."""
     monkeypatch.delenv(CONFIG_PATH_ENV_VAR, raising=False)
     monkeypatch.chdir(tmp_path)
 
@@ -220,3 +227,46 @@ def test_the_configuration_file_can_be_overridden(
     monkeypatch.setenv(CONFIG_PATH_ENV_VAR, str(target))
 
     assert config_path() == target.resolve()
+
+
+def test_the_three_files_are_derived_from_the_primary_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The current paths are the siblings of the primary path."""
+    monkeypatch.setenv(CONFIG_PATH_ENV_VAR, str(tmp_path / "frontend.json"))
+    for variable in (
+        SERVER_CONFIG_PATH_ENV_VAR,
+        SETTINGS_CONFIG_PATH_ENV_VAR,
+        DATA_CONFIG_PATH_ENV_VAR,
+    ):
+        monkeypatch.delenv(variable, raising=False)
+
+    assert server_config_path() == tmp_path / "frontend-server.json"
+    assert settings_config_path() == tmp_path / "frontend-settings.json"
+    assert data_config_path() == tmp_path / "frontend-data.json"
+
+
+def test_the_three_files_can_be_overridden_individually(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Each file has its own environment override."""
+    for variable, expected in (
+        (SERVER_CONFIG_PATH_ENV_VAR, "server.json"),
+        (SETTINGS_CONFIG_PATH_ENV_VAR, "preferences.json"),
+        (DATA_CONFIG_PATH_ENV_VAR, "data.json"),
+    ):
+        target = tmp_path / expected
+        monkeypatch.setenv(variable, str(target))
+        assert {
+            SERVER_CONFIG_PATH_ENV_VAR: server_config_path,
+            SETTINGS_CONFIG_PATH_ENV_VAR: settings_config_path,
+            DATA_CONFIG_PATH_ENV_VAR: data_config_path,
+        }[variable]() == target
+
+
+def test_splitting_a_server_path_gives_the_same_files(tmp_path: Path) -> None:
+    """A server path and its legacy path resolve to the same four files."""
+    legacy = tmp_path / "frontend.json"
+    server = tmp_path / "frontend-server.json"
+
+    assert split_config_paths(server) == split_config_paths(legacy)

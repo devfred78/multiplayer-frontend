@@ -15,7 +15,7 @@ class FrontendError(Exception):
 class ConfigurationError(FrontendError):
     """Raised when the local frontend configuration cannot be used.
 
-    This covers a `frontend.json` file that cannot be read, parsed or written,
+    This covers a configuration file that cannot be read, parsed or written,
     as well as a language catalogue that cannot be loaded.
     """
 

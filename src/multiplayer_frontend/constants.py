@@ -4,7 +4,7 @@ This module gathers every value shared by the other modules of the frontend:
 the client access levels and user roles defined by the multiplayer protocol,
 the game states and their associated colours, the protocol command names, the
 network defaults and the resolution of the local file system paths (language
-catalogues, images and `frontend.json`).
+catalogues, images and the three configuration files).
 """
 
 import os
@@ -17,14 +17,26 @@ from multiplayer.client import (
     DEFAULT_PORT,
 )
 
-# Name of the file storing the frontend characteristics.
+# Name of the former single file storing every frontend characteristic. It is
+# no longer written, but is still migrated automatically on start-up.
 CONFIG_FILE_NAME = "frontend.json"
 
+# Names of the three files used now: the connection to the multiplayer server,
+# the local preferences and the user data (accounts, groups and games).
+SERVER_CONFIG_FILE_NAME = "frontend-server.json"
+SETTINGS_CONFIG_FILE_NAME = "frontend-settings.json"
+DATA_CONFIG_FILE_NAME = "frontend-data.json"
+
 # Environment variables allowing the user to override the default locations.
+# `CONFIG_PATH_ENV_VAR` is kept for backward compatibility: it designates the
+# primary path from which the three file names are derived.
 CONFIG_PATH_ENV_VAR = "MULTIPLAYER_FRONTEND_CONFIG"
+SERVER_CONFIG_PATH_ENV_VAR = "MULTIPLAYER_FRONTEND_SERVER_CONFIG"
+SETTINGS_CONFIG_PATH_ENV_VAR = "MULTIPLAYER_FRONTEND_SETTINGS_CONFIG"
+DATA_CONFIG_PATH_ENV_VAR = "MULTIPLAYER_FRONTEND_DATA_CONFIG"
 IMAGES_PATH_ENV_VAR = "MULTIPLAYER_FRONTEND_IMAGES"
 
-# Schema version of the `frontend.json` file.
+# Schema version of the configuration files. It is stored in each of them.
 CONFIG_VERSION = 1
 
 # Network defaults, mirrored from the multiplayer library.
@@ -525,15 +537,69 @@ def images_directory() -> Path:
 
 
 def config_path() -> Path:
-    """Returns the path of the `frontend.json` file.
+    """Returns the primary path of the frontend configuration.
 
-    The `MULTIPLAYER_FRONTEND_CONFIG` environment variable takes precedence
-    over the default location, which is the current working directory.
+    This is the legacy `frontend.json` location, kept for backward
+    compatibility. The `MULTIPLAYER_FRONTEND_CONFIG` environment variable
+    takes precedence over the default location, which is the current working
+    directory.
 
     Returns:
-        Path: The absolute path of the frontend configuration file.
+        Path: The absolute path of the primary configuration file.
     """
     override = os.environ.get(CONFIG_PATH_ENV_VAR)
     if override:
         return Path(override).expanduser().resolve()
     return Path.cwd() / CONFIG_FILE_NAME
+
+
+def split_config_paths(path: Path) -> tuple[Path, Path, Path, Path]:
+    """Derives the legacy and the three current configuration paths.
+
+    The given path may be the legacy `frontend.json` or the current
+    `frontend-server.json`: both resolve to the same set of files. Any other
+    name is used as a stem, so `<dir>/settings.json` gives
+    `<dir>/settings-server.json`, `<dir>/settings-settings.json` and
+    `<dir>/settings-data.json`.
+
+    Args:
+        path (Path): One of the configuration paths of a frontend instance.
+
+    Returns:
+        tuple[Path, Path, Path, Path]: The legacy path, then the paths of the
+        server, settings and data files, in that order.
+    """
+    stem = path.stem.removesuffix("-server")
+    return (
+        path.with_name(f"{stem}.json"),
+        path.with_name(f"{stem}-server.json"),
+        path.with_name(f"{stem}-settings.json"),
+        path.with_name(f"{stem}-data.json"),
+    )
+
+
+def _overridden_path(env_var: str, default: Path) -> Path:
+    """Returns an environment override of a configuration path, when set."""
+    override = os.environ.get(env_var)
+    return Path(override).expanduser().resolve() if override else default
+
+
+def server_config_path() -> Path:
+    """Returns the path of the file holding the server connection settings."""
+    return _overridden_path(
+        SERVER_CONFIG_PATH_ENV_VAR, split_config_paths(config_path())[1]
+    )
+
+
+def settings_config_path() -> Path:
+    """Returns the path of the file holding the local preferences."""
+    return _overridden_path(
+        SETTINGS_CONFIG_PATH_ENV_VAR, split_config_paths(config_path())[2]
+    )
+
+
+def data_config_path() -> Path:
+    """Returns the path of the file holding accounts, groups and games."""
+    return _overridden_path(
+        DATA_CONFIG_PATH_ENV_VAR, split_config_paths(config_path())[3]
+    )

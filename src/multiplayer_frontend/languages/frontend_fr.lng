@@ -396,7 +396,7 @@
   "settings.persistence_periodicity": "Périodicité de persistance (en secondes)",
   "settings.persistence_periodicity_hint": "Périodicité en secondes de la sauvegarde automatique (0 pour désactiver).",
   "settings.avatar_max_size": "Taille maximale d'un avatar téléversé (Mo)",
-  "settings.avatar_max_size_hint": "Réglage local du frontend, enregistré dans frontend.json : les images plus grandes sont refusées.",
+  "settings.avatar_max_size_hint": "Réglage local du frontend, enregistré dans le fichier des préférences : les images plus grandes sont refusées.",
   "settings.avatar_max_size_invalid": "Saisissez un nombre de mégaoctets positif.",
   "settings.user_registration": "Autoriser la création de compte",
   "settings.orphan_games": "Autoriser les parties sans groupe",

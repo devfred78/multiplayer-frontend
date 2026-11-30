@@ -1,16 +1,18 @@
-"""Persistence of the frontend characteristics in the `frontend.json` file.
+"""Persistence of the frontend characteristics in three JSON files.
 
-The frontend stores in this file everything that must survive a restart and
-that the multiplayer server does not manage: the set of available languages,
-the language chosen by the user, the last server the frontend was connected
-to, and the user interface customisations of each account (language, avatar).
-It also keeps the identifier given to each account for the storage of its
-uploaded avatar, and the maximum size allowed for such an image.
+The frontend stores everything that must survive a restart and that the
+multiplayer server does not manage. The information is split by nature:
 
-The file also holds the pieces of information the protocol does not expose but
-that the user interface needs, namely the illustration chosen for a group or a
-game, the users banned from a group and the games created or joined by each
-account.
+* the server file holds the connection to the multiplayer server;
+* the settings file holds the local preferences (languages, maximum avatar
+  size);
+* the data file holds the accounts, the groups and the games, including the
+  interface customisations of each account, the identifier used to store its
+  uploaded avatar, and the illustrations and bans the protocol does not
+  expose.
+
+Former versions stored everything in a single `frontend.json` file. It is
+migrated automatically on start-up into the three files and then archived.
 """
 
 import json
@@ -24,10 +26,13 @@ from typing import Any
 
 from .constants import (
     CONFIG_VERSION,
+    DATA_CONFIG_PATH_ENV_VAR,
     DEFAULT_MAX_AVATAR_FILE_SIZE,
     DEFAULT_SERVER_HOST,
     DEFAULT_SERVER_PORT,
-    config_path,
+    SETTINGS_CONFIG_PATH_ENV_VAR,
+    server_config_path,
+    split_config_paths,
 )
 from .exceptions import ConfigurationError
 
@@ -50,38 +55,85 @@ GUEST_KEY = "guest"
 REPLACE_ATTEMPTS = 8
 REPLACE_RETRY_DELAY = 0.01
 
+# Keys written in each file. `version` is duplicated on purpose: every file
+# is self-describing and a mismatch between the three versions is easy to see.
+SERVER_KEYS = ("version", "server")
+SETTINGS_KEYS = ("version", "available_languages", "language", "max_avatar_file_size")
+DATA_KEYS = ("version", "accounts", "groups", "games")
+
 
 class FrontendConfig:
     """Reads, updates and saves the characteristics of the frontend.
 
-    The configuration is loaded when the object is instantiated: the file is
-    read when it exists, and created with default values otherwise. Every
-    modification is written back to the file immediately, so that the state on
-    disk always matches the state of the running frontend.
+    The configuration is loaded when the object is instantiated: each file is
+    read when it exists, and created with default values otherwise. A former
+    single `frontend.json` file is split and archived first. Every
+    modification is written back to the files immediately, so that the state
+    on disk always matches the state of the running frontend.
 
     Attributes:
-        path (Path): The path of the `frontend.json` file.
+        path (Path): The path of the server connection file.
+        settings_path (Path): The path of the local preferences file.
+        data_path (Path): The path of the accounts, groups and games file.
+        legacy_path (Path): The path of the former single file, when present.
     """
 
-    def __init__(self, path: Path | None = None, *, autosave: bool = True):
-        """Initializes the configuration and loads the file.
+    def __init__(
+        self,
+        path: Path | None = None,
+        *,
+        settings_path: Path | None = None,
+        data_path: Path | None = None,
+        autosave: bool = True,
+    ):
+        """Initializes the configuration and loads the files.
 
         Args:
-            path (Path | None): The path of the configuration file. When
+            path (Path | None): The path of the server connection file. A
+                legacy `frontend.json` path is accepted and migrated. When
                 `None`, the path returned by
-                `multiplayer_frontend.constants.config_path` is used.
+                `multiplayer_frontend.constants.server_config_path` is used.
                 Defaults to `None`.
-            autosave (bool): Whether every modification is written to the file
-                immediately. Defaults to `True`.
+            settings_path (Path | None): The path of the preferences file.
+                When `None`, it is derived from `path` or read from the
+                environment. Defaults to `None`.
+            data_path (Path | None): The path of the user data file. When
+                `None`, it is derived from `path` or read from the
+                environment. Defaults to `None`.
+            autosave (bool): Whether every modification is written to the
+                files immediately. Defaults to `True`.
 
         Raises:
-            ConfigurationError: If the file exists but cannot be read or
-                parsed, or if the file cannot be created.
+            ConfigurationError: If a file exists but cannot be read or
+                parsed, or if a file cannot be created.
         """
-        self.path: Path = path if path is not None else config_path()
+        primary = path if path is not None else server_config_path()
+        legacy, server, settings, data = split_config_paths(primary)
+        self.legacy_path: Path = legacy
+        self.path: Path = server
+        self.settings_path: Path = self._override(
+            settings_path, SETTINGS_CONFIG_PATH_ENV_VAR, settings
+        )
+        self.data_path: Path = self._override(data_path, DATA_CONFIG_PATH_ENV_VAR, data)
         self.__autosave: bool = autosave
         self.__data: dict[str, Any] = self._default_data()
         self._load()
+
+    @staticmethod
+    def _override(path: Path | None, env_var: str, default: Path) -> Path:
+        """Returns an explicit path, an environment override or a default."""
+        if path is not None:
+            return path
+        override = os.environ.get(env_var)
+        return Path(override).expanduser().resolve() if override else default
+
+    def _stores(self) -> tuple[tuple[Path, tuple[str, ...]], ...]:
+        """Returns the path and the keys of each stored file, in order."""
+        return (
+            (self.path, SERVER_KEYS),
+            (self.settings_path, SETTINGS_KEYS),
+            (self.data_path, DATA_KEYS),
+        )
 
     # ------------------------------------------------------------------ #
     # Loading and saving
@@ -111,36 +163,123 @@ class FrontendConfig:
         }
 
     def _load(self) -> None:
-        """Loads the configuration file, creating it when it does not exist.
+        """Loads the three files, migrating a former single file first.
 
         Raises:
-            ConfigurationError: If the file cannot be read, parsed or created.
+            ConfigurationError: If a file cannot be read, parsed or created.
         """
-        if not self.path.exists():
-            self.save()
-            return
+        self._migrate_legacy()
+        loaded: dict[str, Any] = {}
+        for file_path, keys in self._stores():
+            loaded.update(self._read_store(file_path, keys))
+        self.__data = self._merged(self._default_data(), loaded)
+        self._drop_obsolete_entries()
 
+    @staticmethod
+    def _read_json(path: Path) -> dict[str, Any]:
+        """Reads a JSON object from a configuration file.
+
+        Args:
+            path (Path): The file to read.
+
+        Returns:
+            dict[str, Any]: The content of the file.
+
+        Raises:
+            ConfigurationError: If the file cannot be read, parsed or does
+                not contain a JSON object.
+        """
         try:
-            raw = self.path.read_text(encoding="utf-8")
-            content = json.loads(raw)
+            content = json.loads(path.read_text(encoding="utf-8"))
         except OSError as exc:
             logger.exception("Cannot read the configuration file.")
             raise ConfigurationError(
-                f"Cannot read the configuration file '{self.path}': {exc}"
+                f"Cannot read the configuration file '{path}': {exc}"
             ) from exc
         except json.JSONDecodeError as exc:
             logger.exception("Cannot parse the configuration file.")
             raise ConfigurationError(
-                f"The configuration file '{self.path}' is not valid JSON: {exc}"
+                f"The configuration file '{path}' is not valid JSON: {exc}"
             ) from exc
-        else:
-            if not isinstance(content, dict):
-                raise ConfigurationError(
-                    f"The configuration file '{self.path}' must contain a JSON "
-                    f"object, got {type(content).__name__}."
-                )
-            self.__data = self._merged(self._default_data(), content)
-            self._drop_obsolete_entries()
+        if not isinstance(content, dict):
+            raise ConfigurationError(
+                f"The configuration file '{path}' must contain a JSON "
+                f"object, got {type(content).__name__}."
+            )
+        return content
+
+    def _read_store(self, path: Path, keys: tuple[str, ...]) -> dict[str, Any]:
+        """Reads one of the three configuration files.
+
+        A missing file is created with the default values of its keys.
+
+        Args:
+            path (Path): The file to read.
+            keys (tuple[str, ...]): The keys belonging to that file.
+
+        Returns:
+            dict[str, Any]: The content of the file, merged with its defaults.
+
+        Raises:
+            ConfigurationError: If the file cannot be read or parsed.
+        """
+        defaults = {
+            key: value for key, value in self._default_data().items() if key in keys
+        }
+        if not path.exists():
+            self._write_store(path, defaults)
+            return defaults
+        return self._merged(defaults, self._read_json(path))
+
+    def _migrate_legacy(self) -> None:
+        """Splits a former `frontend.json` file and archives the original.
+
+        Only the missing files are written, so values explicitly provided by
+        the environment (the server connection in a container) are not
+        overwritten. When all three files already exist, they are left as
+        they are and the legacy file is merely archived.
+        """
+        if not self.legacy_path.exists():
+            return
+
+        content = self._read_json(self.legacy_path)
+        self.__data = self._merged(self._default_data(), content)
+        self._drop_obsolete_entries()
+
+        for file_path, keys in self._stores():
+            if file_path.exists():
+                continue
+            self._write_store(
+                file_path,
+                {key: self.__data[key] for key in keys if key in self.__data},
+            )
+
+        archive = self._archive_path()
+        try:
+            os.replace(self.legacy_path, archive)
+        except OSError as exc:
+            logger.exception("Cannot archive the former configuration file.")
+            raise ConfigurationError(
+                f"Cannot archive the configuration file '{self.legacy_path}': {exc}"
+            ) from exc
+        logger.info(
+            "Migrated '%s' into three files; the original is kept as '%s'.",
+            self.legacy_path,
+            archive,
+        )
+
+    def _archive_path(self) -> Path:
+        """Builds a unique archive name for the former single file."""
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        base = f"{self.legacy_path.stem}.migrated-{stamp}"
+        candidate = self.legacy_path.with_name(base + self.legacy_path.suffix)
+        counter = 1
+        while candidate.exists():
+            candidate = self.legacy_path.with_name(
+                f"{base}-{counter}{self.legacy_path.suffix}"
+            )
+            counter += 1
+        return candidate
 
     def _drop_obsolete_entries(self) -> None:
         """Removes the entries written by former versions of the frontend.
@@ -197,29 +336,43 @@ class FrontendConfig:
         return merged
 
     def save(self) -> None:
-        """Writes the configuration to the file.
+        """Writes the configuration to the three files.
 
-        The file is written atomically, through a temporary file replacing the
-        previous version once complete, so that an interrupted write cannot
-        leave a truncated configuration behind.
+        Each file is written atomically, through a temporary file replacing
+        the previous version once complete, so that an interrupted write
+        cannot leave a truncated configuration behind.
+
+        Raises:
+            ConfigurationError: If a file cannot be written.
+        """
+        for file_path, keys in self._stores():
+            content = {key: self.__data[key] for key in keys if key in self.__data}
+            self._write_store(file_path, content)
+
+    def _write_store(self, path: Path, content: dict[str, Any]) -> None:
+        """Writes one configuration file atomically.
+
+        Args:
+            path (Path): The file to write.
+            content (dict[str, Any]): The keys belonging to that file.
 
         Raises:
             ConfigurationError: If the file cannot be written.
         """
         temporary_path: str | None = None
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
+            path.parent.mkdir(parents=True, exist_ok=True)
             handle, temporary_path = tempfile.mkstemp(
-                dir=str(self.path.parent), prefix=".frontend-", suffix=".json"
+                dir=str(path.parent), prefix=".frontend-", suffix=".json"
             )
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
-                json.dump(self.__data, stream, indent=2, ensure_ascii=False)
+                json.dump(content, stream, indent=2, ensure_ascii=False)
                 stream.write("\n")
-            self._replace(temporary_path)
+            self._replace(temporary_path, path)
         except OSError as exc:
             logger.exception("Cannot write the configuration file.")
             raise ConfigurationError(
-                f"Cannot write the configuration file '{self.path}': {exc}"
+                f"Cannot write the configuration file '{path}': {exc}"
             ) from exc
         else:
             temporary_path = None
@@ -232,14 +385,15 @@ class FrontendConfig:
                         "Cannot remove the temporary file '%s'.", temporary_path
                     )
 
-    def _replace(self, temporary_path: str) -> None:
-        """Replaces the configuration file by a completely written one.
+    def _replace(self, temporary_path: str, target: Path) -> None:
+        """Replaces a configuration file by a completely written one.
 
         An access denied error is retried a few times, since it is usually
         caused by another process holding the file open for a short while.
 
         Args:
             temporary_path (str): The path of the new version of the file.
+            target (Path): The file to replace.
 
         Raises:
             OSError: If the file still cannot be replaced after the last
@@ -248,7 +402,7 @@ class FrontendConfig:
         delay = REPLACE_RETRY_DELAY
         for attempt in range(1, REPLACE_ATTEMPTS + 1):
             try:
-                os.replace(temporary_path, self.path)
+                os.replace(temporary_path, target)
                 return
             except PermissionError:
                 if attempt == REPLACE_ATTEMPTS:
@@ -386,7 +540,9 @@ class FrontendConfig:
             try:
                 return str(uuid.UUID(identifier))
             except ValueError:
-                logger.warning("Ignoring the invalid UUID %r of an account.", identifier)
+                logger.warning(
+                    "Ignoring the invalid UUID %r of an account.", identifier
+                )
         created = str(uuid.uuid4())
         section["uuid"] = created
         self._touch()

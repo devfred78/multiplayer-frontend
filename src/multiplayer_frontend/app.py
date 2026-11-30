@@ -1,7 +1,7 @@
 """Entry point of multiplayer-frontend.
 
 This module assembles the application: it reads the characteristics stored in
-`frontend.json`, publishes the images directory, declares the single page of
+the configuration files, publishes the images directory, declares the single page of
 the interface and starts the embedded web server hosting it.
 
 The frontend is a single-user application talking to one multiplayer server,
@@ -34,15 +34,23 @@ _state: ApplicationState | None = None
 
 
 def build_state(
-    config_path: Path | None = None, images_path: Path | None = None
+    config_path: Path | None = None,
+    images_path: Path | None = None,
+    *,
+    settings_path: Path | None = None,
+    data_path: Path | None = None,
 ) -> ApplicationState:
     """Builds the state of the application.
 
     Args:
-        config_path (Path | None): The path of the `frontend.json` file. When
-            `None`, the default location is used. Defaults to `None`.
+        config_path (Path | None): The path of the server configuration file.
+            When `None`, the default location is used. Defaults to `None`.
         images_path (Path | None): The images directory. When `None`, the
             default directory is used. Defaults to `None`.
+        settings_path (Path | None): The path of the preferences file. When
+            `None`, it is derived from `config_path`. Defaults to `None`.
+        data_path (Path | None): The path of the user data file. When `None`,
+            it is derived from `config_path`. Defaults to `None`.
 
     Returns:
         ApplicationState: The state of the application, already holding the
@@ -52,7 +60,9 @@ def build_state(
         ConfigurationError: If the stored characteristics or the English
             language catalogue cannot be loaded.
     """
-    config = FrontendConfig(config_path)
+    config = FrontendConfig(
+        config_path, settings_path=settings_path, data_path=data_path
+    )
     translator = Translator(config.language)
     available = translator.available_languages
     if available and set(available) != set(config.available_languages):
@@ -114,7 +124,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--config",
         type=Path,
-        help="path of the frontend.json file (default: in the current directory)",
+        help="path of the server configuration file, formerly frontend.json "
+        "(default: in the current directory)",
+    )
+    parser.add_argument(
+        "--settings-config",
+        type=Path,
+        help="path of the local preferences file (default: next to --config)",
+    )
+    parser.add_argument(
+        "--data-config",
+        type=Path,
+        help="path of the accounts, groups and games file (default: next to --config)",
     )
     parser.add_argument(
         "--images",
@@ -155,7 +176,12 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     try:
-        _state = build_state(arguments.config, arguments.images)
+        _state = build_state(
+            arguments.config,
+            arguments.images,
+            settings_path=arguments.settings_config,
+            data_path=arguments.data_config,
+        )
     except FrontendError:
         logger.exception("The frontend cannot start.")
         return 1

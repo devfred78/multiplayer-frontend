@@ -2,22 +2,29 @@
 # Entrypoint of the multiplayer-frontend image.
 #
 # 1. Prepare the persistent directories and seed the default images.
-# 2. Apply the SERVER_* environment variables to frontend.json without
-#    discarding the rest of the configuration (accounts, groups, avatar
-#    choices, language...).
+# 2. Apply the SERVER_* environment variables to the server configuration
+#    file, without touching the preferences or the user data files.
 # 3. Start the embedded web server on all interfaces of the container.
+#
+# A former single `frontend.json` volume is migrated by the application on
+# start-up: the missing files are filled from it and the original is archived.
 set -eu
 
-CONFIG_FILE="${MULTIPLAYER_FRONTEND_CONFIG:-/data/frontend.json}"
+CONFIG_FILE="${MULTIPLAYER_FRONTEND_SERVER_CONFIG:-/data/frontend-server.json}"
+SETTINGS_FILE="${MULTIPLAYER_FRONTEND_SETTINGS_CONFIG:-/data/frontend-settings.json}"
+DATA_FILE="${MULTIPLAYER_FRONTEND_DATA_CONFIG:-/data/frontend-data.json}"
 IMAGES_DIR="${MULTIPLAYER_FRONTEND_IMAGES:-/data/images}"
 UI_PORT="${UI_PORT:-8080}"
 LOG_LEVEL="${LOG_LEVEL:-INFO}"
 
-export MULTIPLAYER_FRONTEND_CONFIG="$CONFIG_FILE"
+export MULTIPLAYER_FRONTEND_SERVER_CONFIG="$CONFIG_FILE"
+export MULTIPLAYER_FRONTEND_SETTINGS_CONFIG="$SETTINGS_FILE"
+export MULTIPLAYER_FRONTEND_DATA_CONFIG="$DATA_FILE"
 export MULTIPLAYER_FRONTEND_IMAGES="$IMAGES_DIR"
 export UI_PORT LOG_LEVEL
 
-mkdir -p "$(dirname "$CONFIG_FILE")" "$IMAGES_DIR"
+mkdir -p "$(dirname "$CONFIG_FILE")" "$(dirname "$SETTINGS_FILE")" \
+    "$(dirname "$DATA_FILE")" "$IMAGES_DIR"
 
 # On a brand-new volume, copy the shipped illustrations and default avatars.
 if [ -z "$(ls -A "$IMAGES_DIR")" ]; then
@@ -50,7 +57,7 @@ if path.is_file():
         sys.exit(1)
     data = content
 else:
-    data = {}
+    data = {"version": 1}
 
 server = data.get("server")
 if not isinstance(server, dict):

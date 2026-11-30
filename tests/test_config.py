@@ -18,12 +18,16 @@ from multiplayer_frontend.constants import CONFIG_VERSION
 from multiplayer_frontend.exceptions import ConfigurationError
 
 
-def test_a_missing_file_is_created_with_default_values(config_path: Path) -> None:
-    """Loading a missing configuration creates it with default values."""
-    config = FrontendConfig(config_path)
+def test_missing_files_are_created_with_default_values(
+    server_config_path: Path, settings_config_path: Path, data_config_path: Path
+) -> None:
+    """Loading missing configurations creates three files with defaults."""
+    config = FrontendConfig(server_config_path)
 
-    assert config_path.exists()
-    content = json.loads(config_path.read_text(encoding="utf-8"))
+    assert server_config_path.exists()
+    assert settings_config_path.exists()
+    assert data_config_path.exists()
+    content = json.loads(settings_config_path.read_text(encoding="utf-8"))
     assert content["version"] == CONFIG_VERSION
     assert content["language"] == DEFAULT_LANGUAGE
     assert tuple(content["available_languages"]) == DEFAULT_AVAILABLE_LANGUAGES
@@ -87,34 +91,48 @@ def test_unknown_and_partial_sections_do_not_break_the_load(
     assert config.language == DEFAULT_LANGUAGE
 
 
-def test_every_change_is_written_to_the_file(config_path: Path) -> None:
+def test_every_change_is_written_to_the_file(
+    config_path: Path, settings_config_path: Path
+) -> None:
     """A modification is saved without an explicit call to `save`."""
     config = FrontendConfig(config_path)
 
     config.language = "fr"
 
-    content = json.loads(config_path.read_text(encoding="utf-8"))
+    content = json.loads(settings_config_path.read_text(encoding="utf-8"))
     assert content["language"] == "fr"
 
 
-def test_saving_can_be_postponed(config_path: Path) -> None:
-    """With `autosave` disabled, the file is only written on demand."""
+def test_saving_can_be_postponed(config_path: Path, settings_config_path: Path) -> None:
+    """With `autosave` disabled, the files are only written on demand."""
     config = FrontendConfig(config_path, autosave=False)
 
     config.language = "fr"
-    assert json.loads(config_path.read_text(encoding="utf-8"))["language"] == "en"
+    assert (
+        json.loads(settings_config_path.read_text(encoding="utf-8"))["language"] == "en"
+    )
 
     config.save()
-    assert json.loads(config_path.read_text(encoding="utf-8"))["language"] == "fr"
+    assert (
+        json.loads(settings_config_path.read_text(encoding="utf-8"))["language"] == "fr"
+    )
 
 
-def test_saving_leaves_no_temporary_file_behind(config_path: Path) -> None:
-    """The atomic write does not leave its temporary file on disk."""
-    config = FrontendConfig(config_path)
-
+def test_saving_leaves_no_temporary_file_behind(
+    config: FrontendConfig,
+    server_config_path: Path,
+    settings_config_path: Path,
+    data_config_path: Path,
+) -> None:
+    """The atomic writes do not leave temporary files on disk."""
     config.save()
 
-    assert [path.name for path in config_path.parent.iterdir()] == [config_path.name]
+    expected = {
+        server_config_path.name,
+        settings_config_path.name,
+        data_config_path.name,
+    }
+    assert {path.name for path in config.path.parent.iterdir()} == expected
 
 
 def busy_replace(
@@ -145,7 +163,11 @@ def busy_replace(
 
 
 def test_a_file_briefly_held_by_another_process_is_saved(
-    monkeypatch: pytest.MonkeyPatch, config_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    config_path: Path,
+    settings_config_path: Path,
+    server_config_path: Path,
+    data_config_path: Path,
 ) -> None:
     """A transient access denied error is retried until the file is written."""
     config = FrontendConfig(config_path)
@@ -153,13 +175,25 @@ def test_a_file_briefly_held_by_another_process_is_saved(
 
     config.language = "fr"
 
-    assert len(attempts) == 4
-    assert json.loads(config_path.read_text(encoding="utf-8"))["language"] == "fr"
-    assert [path.name for path in config_path.parent.iterdir()] == [config_path.name]
+    # The first file needs three failed attempts and a successful fourth one.
+    # The two other files are then written with a single attempt each.
+    assert len(attempts) == 6
+    assert (
+        json.loads(settings_config_path.read_text(encoding="utf-8"))["language"] == "fr"
+    )
+    assert {path.name for path in config.path.parent.iterdir()} == {
+        server_config_path.name,
+        settings_config_path.name,
+        data_config_path.name,
+    }
 
 
 def test_a_file_held_for_too_long_by_another_process_raises(
-    monkeypatch: pytest.MonkeyPatch, config_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    config_path: Path,
+    server_config_path: Path,
+    settings_config_path: Path,
+    data_config_path: Path,
 ) -> None:
     """A lasting access denied error ends up raising a configuration error."""
     config = FrontendConfig(config_path)
@@ -169,7 +203,11 @@ def test_a_file_held_for_too_long_by_another_process_raises(
         config.language = "fr"
 
     assert len(attempts) == REPLACE_ATTEMPTS
-    assert [path.name for path in config_path.parent.iterdir()] == [config_path.name]
+    assert {path.name for path in config.path.parent.iterdir()} == {
+        server_config_path.name,
+        settings_config_path.name,
+        data_config_path.name,
+    }
 
 
 def test_selecting_an_unknown_language_raises(config: FrontendConfig) -> None:
@@ -271,13 +309,13 @@ def test_an_unknown_language_is_refused_for_an_account(
 
 
 def test_the_customisations_of_an_unauthenticated_user_are_stored(
-    config: FrontendConfig, config_path: Path
+    config: FrontendConfig, data_config_path: Path
 ) -> None:
     """An unauthenticated user has their own customisation section."""
     config.set_account_avatar(None, "bn.png")
 
     assert config.account_avatar(None) == "bn.png"
-    content = json.loads(config_path.read_text(encoding="utf-8"))
+    content = json.loads(data_config_path.read_text(encoding="utf-8"))
     assert content["accounts"][GUEST_KEY]["avatar"] == "bn.png"
 
 
@@ -302,7 +340,7 @@ def test_the_language_of_another_account_can_be_stored_alone(
 
 
 def test_the_customisations_of_an_account_can_be_forgotten(
-    config: FrontendConfig, config_path: Path
+    config: FrontendConfig, data_config_path: Path
 ) -> None:
     """Forgetting an account removes its section, and only that one."""
     config.set_account_avatar("alice", "wq.png")
@@ -313,12 +351,12 @@ def test_the_customisations_of_an_account_can_be_forgotten(
 
     assert config.account_avatar("alice") is None
     assert config.account_avatar("bob") == "bk.png"
-    stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
+    stored = json.loads(data_config_path.read_text(encoding="utf-8"))["accounts"]
     assert "alice" not in stored
 
 
 def test_the_participations_of_former_versions_are_dropped(
-    config_path: Path,
+    config_path: Path, data_config_path: Path
 ) -> None:
     """The joined games stored by former versions are removed on loading."""
     config_path.write_text(
@@ -339,13 +377,13 @@ def test_the_participations_of_former_versions_are_dropped(
     config = FrontendConfig(config_path)
     config.set_account_avatar("alice", "wq.png")
 
-    stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
+    stored = json.loads(data_config_path.read_text(encoding="utf-8"))["accounts"]
     assert stored["alice"] == {"language": "fr", "avatar": "wq.png"}
     assert "guest" not in stored
 
 
 def test_reading_the_customisations_of_a_name_stores_nothing(
-    config_path: Path,
+    config_path: Path, data_config_path: Path
 ) -> None:
     """Reading the customisations of an unknown name creates no section."""
     config = FrontendConfig(config_path)
@@ -357,12 +395,12 @@ def test_reading_the_customisations_of_a_name_stores_nothing(
     assert config.account_avatar(None) is None
     config.set_account_language("alice", "fr", select=False)
 
-    stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
+    stored = json.loads(data_config_path.read_text(encoding="utf-8"))["accounts"]
     assert stored == {"alice": {"avatar": "wq.png", "language": "fr"}}
 
 
 def test_the_empty_sections_of_former_versions_are_dropped(
-    config_path: Path,
+    config_path: Path, data_config_path: Path
 ) -> None:
     """The empty account sections stored by former versions are removed."""
     config_path.write_text(
@@ -381,7 +419,7 @@ def test_the_empty_sections_of_former_versions_are_dropped(
     config = FrontendConfig(config_path)
     config.set_account_avatar("alice", "wq.png")
 
-    stored = json.loads(config_path.read_text(encoding="utf-8"))["accounts"]
+    stored = json.loads(data_config_path.read_text(encoding="utf-8"))["accounts"]
     assert stored == {"alice": {"language": "fr", "avatar": "wq.png"}}
 
 
@@ -462,12 +500,14 @@ def test_the_configuration_survives_a_reload(config_path: Path) -> None:
 
 
 def test_a_directory_that_does_not_exist_yet_is_created(tmp_path: Path) -> None:
-    """The configuration file may be stored in a missing directory."""
+    """The configuration files may be stored in a missing directory."""
     path = tmp_path / "nested" / "frontend.json"
 
-    FrontendConfig(path)
+    config = FrontendConfig(path)
 
-    assert path.exists()
+    assert config.path.exists()
+    assert config.settings_path.exists()
+    assert config.data_path.exists()
 
 
 def test_writing_into_a_missing_parent_of_a_file_raises(tmp_path: Path) -> None:
@@ -477,3 +517,116 @@ def test_writing_into_a_missing_parent_of_a_file_raises(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigurationError):
         FrontendConfig(blocker / "frontend.json")
+
+
+# ---------------------------------------------------------------------- #
+# Migration of the former single file
+# ---------------------------------------------------------------------- #
+def test_a_legacy_file_is_split_and_archived(
+    config_path: Path,
+    server_config_path: Path,
+    settings_config_path: Path,
+    data_config_path: Path,
+) -> None:
+    """A single former file is converted into three files on loading."""
+    config_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "language": "fr",
+                "server": {"host": "10.0.0.5", "port": 5555},
+                "accounts": {"alice": {"avatar": "wq.png"}},
+                "groups": {"group-1": {"illustration": "Chess.png"}},
+                "games": {"game-1": {"illustration": "Poker.png"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    config = FrontendConfig(config_path)
+
+    assert config.server["host"] == "10.0.0.5"
+    assert config.language == "fr"
+    assert config.account_avatar("alice") == "wq.png"
+    assert json.loads(server_config_path.read_text(encoding="utf-8")) == {
+        "version": 1,
+        "server": {
+            "host": "10.0.0.5",
+            "port": 5555,
+            "use_tls": False,
+            "name": "",
+            "password": None,
+        },
+    }
+    assert (
+        json.loads(settings_config_path.read_text(encoding="utf-8"))["language"] == "fr"
+    )
+    stored_data = json.loads(data_config_path.read_text(encoding="utf-8"))
+    assert stored_data["groups"]["group-1"]["illustration"] == "Chess.png"
+    assert stored_data["games"]["game-1"]["illustration"] == "Poker.png"
+    archives = [
+        path for path in config_path.parent.iterdir() if ".migrated-" in path.name
+    ]
+    assert len(archives) == 1
+    assert json.loads(archives[0].read_text(encoding="utf-8"))["language"] == "fr"
+    assert not config_path.exists()
+
+
+def test_a_partial_migration_completes_the_missing_files(
+    config_path: Path,
+    server_config_path: Path,
+    settings_config_path: Path,
+    data_config_path: Path,
+) -> None:
+    """An interrupted migration leaves the server file provided by the environment alone."""
+    config_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "language": "fr",
+                "server": {"host": "10.0.0.5", "port": 5555},
+                "accounts": {"alice": {"avatar": "wq.png"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    server_config_path.write_text(
+        json.dumps({"version": 1, "server": {"host": "192.168.1.42", "port": 65432}}),
+        encoding="utf-8",
+    )
+
+    config = FrontendConfig(config_path)
+
+    assert config.server["host"] == "192.168.1.42"
+    assert config.language == "fr"
+    assert config.account_avatar("alice") == "wq.png"
+    assert settings_config_path.exists()
+    assert data_config_path.exists()
+
+
+def test_existing_files_are_not_overwritten_by_a_legacy_file(
+    config_path: Path,
+    server_config_path: Path,
+    settings_config_path: Path,
+    data_config_path: Path,
+) -> None:
+    """When all three files exist, they win over the legacy file."""
+    config_path.write_text(json.dumps({"language": "fr"}), encoding="utf-8")
+    server_config_path.write_text(
+        json.dumps({"version": 1, "server": {"host": "10.0.0.9", "port": 1234}}),
+        encoding="utf-8",
+    )
+    settings_config_path.write_text(
+        json.dumps({"version": 1, "language": "en"}), encoding="utf-8"
+    )
+    data_config_path.write_text(
+        json.dumps({"version": 1, "accounts": {"bob": {"avatar": "bk.png"}}}),
+        encoding="utf-8",
+    )
+
+    config = FrontendConfig(config_path)
+
+    assert config.server["host"] == "10.0.0.9"
+    assert config.language == "en"
+    assert config.account_avatar("bob") == "bk.png"
+    assert config.account_avatar("alice") is None
