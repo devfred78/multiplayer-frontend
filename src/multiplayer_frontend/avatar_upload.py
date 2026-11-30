@@ -23,7 +23,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .constants import (
     AVATARS_DIR_NAME,
@@ -141,11 +141,48 @@ def relative_path(reference: str | None) -> str | None:
     return f"{UPLOADED_AVATAR_PREFIX}{identifier}/{name}"
 
 
+def normalize_image(data: bytes, image_format: str) -> bytes:
+    """Applies the EXIF orientation so the browser and Pillow see the same image.
+
+    A JPEG coming from a phone often carries a rotation in its metadata: the
+    browser displays the rotated image, while Pillow reads the raw pixels.
+    Rotating the once-uploaded file removes that discrepancy, which would
+    otherwise make the crop frame point at the wrong part of the image.
+
+    Args:
+        data (bytes): The content of the image.
+        image_format (str): Its format, `JPEG` or `PNG`.
+
+    Returns:
+        bytes: The content of the image with its orientation applied.
+    """
+    image: Image.Image | None = None
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.getexif().get(274, 1) == 1:
+            return data
+        oriented = ImageOps.exif_transpose(image)
+        buffer = io.BytesIO()
+        if image_format == "JPEG":
+            oriented.convert("RGB").save(buffer, format="JPEG", quality=95)
+        else:
+            oriented.save(buffer, format="PNG")
+        return buffer.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise AvatarUploadError(
+            f"Cannot read the orientation of the image: {exc}", "account.upload_failed"
+        ) from exc
+    finally:
+        if image is not None:
+            image.close()
+
+
 def validate_avatar(upload: UploadedAvatar, max_size: int) -> str:
     """Checks an uploaded image and returns the name to give it.
 
-    The image must be a valid JPEG or PNG file, square, and no larger than the
-    limit fixed by the administrator.
+    The image must be a valid JPEG or PNG file and no larger than the limit
+    fixed by the administrator. It may be rectangular: the crop window will
+    produce the square avatar from it.
 
     Args:
         upload (UploadedAvatar): The image to check.
@@ -173,12 +210,6 @@ def validate_avatar(upload: UploadedAvatar, max_size: int) -> str:
             raise AvatarUploadError(
                 f"Unsupported avatar format: {image_format!r}.",
                 "account.upload_format",
-            )
-        width, height = image.size
-        if width != height:
-            raise AvatarUploadError(
-                f"The uploaded avatar is not square ({width}x{height} pixels).",
-                "account.upload_not_square",
             )
         image.verify()
     except UnidentifiedImageError as exc:

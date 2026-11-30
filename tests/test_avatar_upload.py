@@ -20,6 +20,7 @@ from conftest import (
 from nicegui import ElementFilter, ui
 from nicegui.elements.upload import Upload
 from nicegui.elements.upload_files import SmallFileUpload
+from nicegui.events import MouseEventArguments
 from nicegui.testing.user import User
 from PIL import Image
 
@@ -28,6 +29,7 @@ from multiplayer_frontend.avatar_upload import (
     UploadedAvatar,
     UserAvatarStore,
     is_uploaded_avatar,
+    normalize_image,
     parse_reference,
     validate_avatar,
 )
@@ -96,21 +98,44 @@ def test_the_crop_keeps_only_the_selected_square() -> None:
     assert Image.open(io.BytesIO(clamped)).getpixel((8, 8)) == (0, 0, 255)
 
 
-def test_square_jpeg_and_png_images_are_accepted() -> None:
-    """Both accepted formats are recognized and named after their format."""
+def test_a_rectangular_image_is_cropped_into_a_square() -> None:
+    """The crop step produces the square avatar from a non-square original."""
+    source = Image.new("RGB", (64, 32), "green")
+    buffer = io.BytesIO()
+    source.save(buffer, "PNG")
+
+    result = crop_image(buffer.getvalue(), CropArea(16, 0, 32), "PNG", size=16)
+
+    cropped = Image.open(io.BytesIO(result))
+    assert cropped.size == (16, 16)
+    assert cropped.getpixel((8, 8)) == (0, 128, 0)
+
+
+def test_exif_rotation_is_applied_to_the_upload() -> None:
+    """The browser and the crop step see the same orientation."""
+    source = Image.new("RGB", (64, 32), "red")
+    exif = Image.Exif()
+    exif[274] = 6
+    buffer = io.BytesIO()
+    source.save(buffer, "JPEG", exif=exif.tobytes())
+
+    normalized = normalize_image(buffer.getvalue(), "JPEG")
+
+    assert Image.open(io.BytesIO(normalized)).size == (32, 64)
+
+
+def test_jpeg_and_png_images_are_accepted() -> None:
+    """Both formats are accepted, whatever the proportions of the image."""
     assert validate_avatar(upload("PNG"), LARGE_LIMIT) == "avatar.png"
     assert validate_avatar(upload("JPEG"), LARGE_LIMIT) == "avatar.jpg"
+    assert validate_avatar(upload("PNG", (64, 32)), LARGE_LIMIT) == "avatar.png"
 
 
 def test_invalid_images_are_refused() -> None:
-    """The format, the proportions and the size of the image are checked."""
+    """The format and the size of the image are checked."""
     with pytest.raises(AvatarUploadError) as error:
         validate_avatar(upload("GIF"), LARGE_LIMIT)
     assert error.value.reason_key == "account.upload_format"
-
-    with pytest.raises(AvatarUploadError) as error:
-        validate_avatar(upload("PNG", (32, 16)), LARGE_LIMIT)
-    assert error.value.reason_key == "account.upload_not_square"
 
     with pytest.raises(AvatarUploadError) as error:
         validate_avatar(upload(), 10)
@@ -301,6 +326,97 @@ async def test_cancelling_the_crop_deletes_the_original_image(
     assert not ui_state.avatar_store.staging_dir.exists()
 
 
+def mouse_event(kind: str, x: int, y: int, buttons: int = 0) -> MouseEventArguments:
+    """Builds a mouse event with image coordinates for the crop frame.
+
+    Args:
+        kind (str): The type of the event.
+        x (int): The horizontal position, in image pixels.
+        y (int): The vertical position, in image pixels.
+        buttons (int): The buttons held during the event.
+
+    Returns:
+        MouseEventArguments: The simulated event.
+    """
+    return MouseEventArguments(
+        sender=None,
+        client=None,
+        type=kind,
+        image_x=x,
+        image_y=y,
+        button=0,
+        buttons=buttons,
+        alt=False,
+        ctrl=False,
+        meta=False,
+        shift=False,
+    )
+
+
+async def test_the_frame_can_be_dragged_and_resized(
+    ui_user: User, ui_state: ApplicationState, tmp_path: Path
+) -> None:
+    """Pointer events move the square frame and resize it from its corner."""
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    original = upload("PNG", (64, 64))
+    staged = ui_state.avatar_store.stage(original)
+    await ui_user.open("/")
+    with ui_user:
+        dialog = CropDialog(
+            ui_state, original, staged, lambda _: None, lambda: None
+        )
+        initial = dialog.area
+
+        dialog._on_mouse(mouse_event("pointerdown", 32, 32))
+        dialog._on_mouse(mouse_event("pointermove", 40, 32, buttons=1))
+        # The frame stops at the right edge of the image.
+        assert dialog.area == CropArea(64 - initial.size, initial.y, initial.size)
+
+        dialog._on_mouse(mouse_event("pointerup", 40, 32))
+        dialog.area = CropArea(6, 6, 32)
+        dialog._on_mouse(mouse_event("pointerdown", 36, 36))
+        dialog._on_mouse(mouse_event("pointermove", 40, 40, buttons=1))
+        assert dialog.area.size == 36
+        dialog._on_mouse(mouse_event("pointerup", 40, 40))
+
+    await press(ui_user, ui_state.translate("crop.cancel"))
+    assert not staged.exists()
+
+
+async def test_the_avatar_is_generated_only_when_validated(
+    ui_user: User,
+    ui_state: ApplicationState,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Moving the frame never crops the image again."""
+    from multiplayer_frontend.ui import image_crop as crop_module
+
+    calls: list[CropArea] = []
+    real_crop = crop_module.crop_image
+
+    def counting_crop(data: bytes, area: CropArea, image_format: str) -> bytes:
+        calls.append(area)
+        return real_crop(data, area, image_format)
+
+    monkeypatch.setattr(crop_module, "crop_image", counting_crop)
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    original = upload("PNG", (64, 64))
+    staged = ui_state.avatar_store.stage(original)
+    await ui_user.open("/")
+    with ui_user:
+        dialog = CropDialog(
+            ui_state, original, staged, lambda _: None, lambda: None
+        )
+        dialog._on_mouse(mouse_event("pointerdown", 32, 32))
+        dialog._on_mouse(mouse_event("pointermove", 40, 32, buttons=1))
+        dialog._on_mouse(mouse_event("pointerup", 40, 32))
+    assert calls == []
+
+    await press(ui_user, ui_state.translate("crop.validate"))
+    assert calls == [dialog.area]
+
+
 async def test_validating_the_crop_keeps_the_cropped_image(
     ui_user: User, ui_state: ApplicationState, tmp_path: Path
 ) -> None:
@@ -318,7 +434,7 @@ async def test_validating_the_crop_keeps_the_cropped_image(
             lambda cropped: accepted.append(cropped),
             lambda: None,
         )
-        dialog._on_crop(SimpleNamespace(args={"x": 32, "y": 0, "size": 32}))
+        dialog.area = CropArea(32, 0, 32)
     await ui_user.should_see(ui_state.translate("crop.title"))
     await press(ui_user, ui_state.translate("crop.validate"))
 
@@ -356,7 +472,7 @@ async def test_the_profile_window_saves_an_uploaded_image(
                 SmallFileUpload(
                     name="me.png",
                     content_type="image/png",
-                    _data=image_bytes(),
+                    _data=image_bytes("PNG", (48, 32)),
                 )
             ]
         )
@@ -376,7 +492,7 @@ async def test_the_profile_window_saves_an_uploaded_image(
 async def test_an_invalid_upload_is_refused_by_the_picker(
     ui_user: User, ui_state: ApplicationState, tmp_path: Path
 ) -> None:
-    """A non-square image is not accepted and no file is written."""
+    """An unsupported format is refused and no file is written."""
     from multiplayer_frontend.ui.components import AvatarPicker
 
     ui_state.avatar_store = UserAvatarStore(tmp_path)
@@ -386,9 +502,9 @@ async def test_an_invalid_upload_is_refused_by_the_picker(
         await picker._on_upload(
             SimpleNamespace(
                 file=SmallFileUpload(
-                    name="wide.png",
-                    content_type="image/png",
-                    _data=image_bytes("PNG", (32, 16)),
+                    name="animated.gif",
+                    content_type="image/gif",
+                    _data=image_bytes("GIF", (32, 32)),
                 )
             )
         )

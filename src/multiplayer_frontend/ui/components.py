@@ -14,7 +14,12 @@ from typing import Any
 from nicegui import run, ui
 
 from ..assets import AssetLibrary
-from ..avatar_upload import UploadedAvatar, is_uploaded_avatar, validate_avatar
+from ..avatar_upload import (
+    UploadedAvatar,
+    is_uploaded_avatar,
+    normalize_image,
+    validate_avatar,
+)
 from ..constants import BYTES_PER_MB, GameColor, TemplateKind
 from ..exceptions import AvatarUploadError, FrontendError
 from ..models import GameSummary, GroupSummary
@@ -550,13 +555,18 @@ class AvatarPicker:
             event (Any): The NiceGUI upload event holding the image.
         """
         data = await event.file.read()
-        upload = UploadedAvatar(
-            name=event.file.name,
-            content_type=event.file.content_type,
-            data=data,
-        )
         try:
-            validate_avatar(upload, self.__state.config.max_avatar_file_size)
+            file_name = validate_avatar(
+                UploadedAvatar(event.file.name, event.file.content_type, data),
+                self.__state.config.max_avatar_file_size,
+            )
+            image_format = "JPEG" if file_name == "avatar.jpg" else "PNG"
+            data = normalize_image(data, image_format)
+            upload = UploadedAvatar(
+                name=event.file.name,
+                content_type=event.file.content_type,
+                data=data,
+            )
             staged_path = self.__state.avatar_store.stage(upload)
         except AvatarUploadError as exc:
             ui.notify(self.__state.translate(exc.reason_key), type="negative")
