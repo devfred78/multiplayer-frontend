@@ -11,7 +11,7 @@ import socket
 import threading
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -67,16 +67,16 @@ class ServerHandle:
         self.port: int = port
         self.loop: asyncio.AbstractEventLoop = loop
 
-    def run(self, coroutine: object) -> object:
+    def run(self, coroutine: Coroutine[Any, Any, object]) -> object:
         """Runs a coroutine on the event loop of the server.
 
         Args:
-            coroutine (object): The coroutine to run.
+            coroutine (Coroutine[Any, Any, object]): The coroutine to run.
 
         Returns:
             object: The value returned by the coroutine.
         """
-        future = asyncio.run_coroutine_threadsafe(coroutine, self.loop)  # type: ignore[arg-type]
+        future = asyncio.run_coroutine_threadsafe(coroutine, self.loop)
         return future.result(timeout=10)
 
 

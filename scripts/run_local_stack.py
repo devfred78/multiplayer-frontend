@@ -62,7 +62,9 @@ STOP_TIMEOUT = 5.0
 # such a process can then be stopped cleanly by a break event, which lets the
 # server persist its data, and it does not receive the Ctrl+C of the console,
 # so it is only stopped once, by `stop`.
-NEW_GROUP_FLAGS = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+NEW_GROUP_FLAGS: int = (
+    getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if sys.platform == "win32" else 0
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
