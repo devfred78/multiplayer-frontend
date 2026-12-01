@@ -1,6 +1,66 @@
 # Multiplayer Frontend
 
-Web interface to access a server created by the `multiplayer` library.
+Web interface to access a server created by the [`multiplayer`](https://github.com/devfred78/multiplayer) library (version 3.0 or newer, see the [releases](https://github.com/devfred78/multiplayer/releases)).
+
+## About
+
+`multiplayer-frontend` is a lightweight, self-hostable web application for the
+[`multiplayer`](https://github.com/devfred78/multiplayer) server. It embeds its
+own web server, so nothing else than a browser is needed on the client side:
+Python, the library and a few configuration files are enough to offer a complete
+interface to a game server.
+
+The frontend is a **single-user** application talking to **one** multiplayer
+server at a time. Its whole state is shared by every browser tab showing the
+interface: changes made in one tab are immediately visible in the others. It is
+not designed to expose a multiplayer server to several distinct users: the
+accounts it manages are the accounts of the game server itself.
+
+Unlike a classic web application, no database and no user session are involved.
+The interface talks to the server through the `multiplayer` client protocol and
+keeps its own preferences and local data in three small JSON files (see
+[Configuration files](#configuration-files)).
+
+## Features
+
+- **Connection to a server**: manual address, TCP port, TLS 1.3, password and
+  display name, or discovery of servers on the local network by multicast. The
+  last server is reconnected automatically on start-up.
+- **Home screen**: groups and games of the server, their state and capacity,
+  participation roles, and the actions available for each game (start, stop,
+  join, leave, configure, etc.). Games created by the local user are framed in
+  gold.
+- **Administration**: management of server accounts and roles, groups, games
+  and server settings, with the menus adapted to the access level of the
+  connected user.
+- **Templates**: creation of players and games from the templates offered by
+  the server, when it supports them.
+- **Avatars**: automatic generation of an avatar, or upload of an image with
+  interactive cropping. Uploaded images are stored with the other images of the
+  frontend.
+- **Internationalisation**: the interface is available in English and French;
+  the selected language is stored as a local preference.
+- **Embedded web server**: the interface is served by NiceGUI on a configurable
+  host and port, and can also be deployed as a Docker image.
+
+## Running locally
+
+Python 3.14 or newer is required, together with the `multiplayer` library. With
+[uv](https://docs.astral.sh/uv/) installed:
+
+```sh
+uv sync
+uv run multiplayer-frontend --no-browser
+```
+
+The interface is then available at `http://127.0.0.1:8080/`. Useful options are
+`--host`, `--port`, `--config`, `--settings-config`, `--data-config`, `--images`
+and `--log-level` (run `multiplayer-frontend --help` for the full list). By
+default the configuration files and the images directory are located in the
+current directory and in the project directory respectively.
+
+Development checks are run with `uv run pytest`, `uv run mypy src` and
+`uv run ruff check .`.
 
 ## Docker
 
@@ -68,3 +128,29 @@ Detailed English installation guides for Synology NAS are available in
 `public-doc/`: `docker-synology-dsm7.1.md` (DSM 7.1, Docker package) and
 `docker-synology-dsm7.2.md` (DSM 7.2, Container Manager).
 
+## Credits
+
+This project builds on the work of the following libraries and their authors:
+
+- [`multiplayer`](https://github.com/devfred78/multiplayer) — by devfred78:
+  the client library and protocol used to communicate with the game server.
+- [NiceGUI](https://github.com/zauberzeug/nicegui) — created and maintained by
+  Rodja Trappe and Falko Schindler at Zauberzeug: the Python framework behind
+  the embedded web interface. NiceGUI itself builds on
+  [Vue.js](https://vuejs.org/) (Evan You and the Vue team),
+  [Quasar](https://quasar.dev/) (Razvan Stoica and contributors) and
+  [Tailwind CSS](https://tailwindcss.com/) (Adam Wathan and contributors).
+- [Pillow](https://github.com/python-pillow/Pillow) — the friendly fork by
+  Jeffrey "Alex" Clark and contributors of the original Python Imaging Library
+  by Fredrik Lundh: image handling, in particular avatar generation and
+  cropping of uploaded images.
+
+Thanks also to the contributors of the development tools used in this
+repository: [pytest](https://github.com/pytest-dev/pytest),
+[mypy](https://github.com/python/mypy) and [ruff](https://github.com/astral-sh/ruff).
+
+## AI assistance
+
+This project was developed with the help of artificial intelligence (Claude),
+which assisted with writing code, documentation and tests. The design,
+decisions and final validation remain the responsibility of the author.
