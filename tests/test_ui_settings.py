@@ -16,7 +16,7 @@ from conftest import (
 )
 from nicegui.testing.user import User
 
-from multiplayer_frontend.constants import MainAreaMode
+from multiplayer_frontend.constants import BYTES_PER_MB, MainAreaMode
 from multiplayer_frontend.state import ApplicationState
 
 
@@ -42,6 +42,8 @@ async def test_the_settings_are_refused_below_the_administration_level(
 
     await ui_user.should_see(ui_state.translate("settings.title"))
     await ui_user.should_see(ui_state.translate("error.permission_denied"))
+    await ui_user.should_not_see(ui_state.translate("settings.server_section"))
+    await ui_user.should_not_see(ui_state.translate("settings.frontend_section"))
     await ui_user.should_not_see(ui_state.translate("settings.user_registration"))
     await ui_user.should_not_see(ui_state.translate("settings.persistence_on_change"))
 
@@ -55,7 +57,10 @@ async def test_the_settings_need_the_configuration_of_the_server(
     await ui_user.open("/")
 
     await ui_user.should_see(ui_state.translate("error.server", reason="").strip())
+    await ui_user.should_not_see(ui_state.translate("settings.server_section"))
     await ui_user.should_not_see(ui_state.translate("settings.user_registration"))
+    await ui_user.should_see(ui_state.translate("settings.frontend_section"))
+    await ui_user.should_see(ui_state.translate("settings.avatar_max_size"))
 
 
 async def test_the_settings_show_the_configuration_of_the_server(
@@ -66,6 +71,8 @@ async def test_the_settings_show_the_configuration_of_the_server(
     await ui_user.open("/")
 
     for key in (
+        "settings.server_section",
+        "settings.frontend_section",
         "settings.warning",
         "settings.user_registration",
         "settings.orphan_games",
@@ -75,6 +82,9 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.password_not_set",
         "settings.persistence_periodicity",
         "settings.persistence_on_change",
+        "settings.avatar_max_size",
+        "settings.save_server",
+        "settings.save_frontend",
     ):
         await ui_user.should_see(ui_state.translate(key))
 
@@ -91,7 +101,7 @@ async def test_a_changed_setting_is_sent_to_the_server(
     await tick(ui_user, ui_state.translate("settings.participants_visible"))
     await fill(ui_user, ui_state.translate("settings.persistence_periodicity"), 60)
     await tick(ui_user, ui_state.translate("settings.persistence_on_change"))
-    await press(ui_user, ui_state.translate("common.save"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
 
     await notified(ui_user, ui_state.translate("settings.saved"))
     config = ui_state.session.get_server_config()
@@ -110,7 +120,7 @@ async def test_saving_without_any_change_is_reported(
     _open_settings(ui_state, running_server)
     await ui_user.open("/")
 
-    await press(ui_user, ui_state.translate("common.save"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
 
     await notified(ui_user, ui_state.translate("settings.nothing_to_save"))
 
@@ -123,9 +133,55 @@ async def test_renaming_the_server_disconnects_the_frontend(
     await ui_user.open("/")
 
     await fill(ui_user, ui_state.translate("settings.server_name"), "Renamed server")
-    await press(ui_user, ui_state.translate("common.save"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
 
     await notified(ui_user, ui_state.translate("settings.saved_disconnected"))
     await eventually(lambda: not ui_state.is_connected)
     assert ui_state.config.server.get("name") == "Renamed server"
     await ui_user.should_see(ui_state.translate("connect.title"))
+
+
+async def test_saving_the_server_does_not_store_the_frontend_setting(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The server button ignores a pending change to a frontend preference."""
+    _open_settings(ui_state, running_server)
+    original_size = ui_state.config.max_avatar_file_size
+    await ui_user.open("/")
+
+    await fill(ui_user, ui_state.translate("settings.avatar_max_size"), 3)
+    await tick(ui_user, ui_state.translate("settings.user_registration"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
+
+    await notified(ui_user, ui_state.translate("settings.saved"))
+    assert ui_state.config.max_avatar_file_size == original_size
+    assert ui_state.session.get_server_config().user_registration_enabled is False
+
+
+async def test_saving_the_frontend_does_not_send_the_server_settings(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The frontend button ignores a pending change to a server setting."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.user_registration"))
+    await press(ui_user, ui_state.translate("settings.save_frontend"))
+
+    await notified(ui_user, ui_state.translate("settings.nothing_to_save"))
+    assert ui_state.session.get_server_config().user_registration_enabled is True
+
+
+async def test_the_frontend_setting_is_stored_by_its_own_button(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The frontend button stores the maximum avatar size locally."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await fill(ui_user, ui_state.translate("settings.avatar_max_size"), 3)
+    await press(ui_user, ui_state.translate("settings.save_frontend"))
+
+    await notified(ui_user, ui_state.translate("settings.frontend_saved"))
+    assert ui_state.config.max_avatar_file_size == 3 * BYTES_PER_MB
+    assert ui_state.session.get_server_config().user_registration_enabled is True

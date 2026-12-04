@@ -526,8 +526,8 @@ async def test_the_settings_change_the_maximum_size(
     await ui_user.open("/")
 
     await fill(ui_user, ui_state.translate("settings.avatar_max_size"), 3)
-    await press(ui_user, ui_state.translate("common.save"))
-    await notified(ui_user, ui_state.translate("settings.saved"))
+    await press(ui_user, ui_state.translate("settings.save_frontend"))
+    await notified(ui_user, ui_state.translate("settings.frontend_saved"))
 
     assert ui_state.config.max_avatar_file_size == 3 * 1024 * 1024
 

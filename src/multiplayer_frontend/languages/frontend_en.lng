@@ -387,7 +387,9 @@
   "game_form.unavailable": "The game creation form of the group is not available.",
   "game_form.not_ready": "The game creation form of the group is not displayed yet.",
 
-  "settings.title": "Server settings",
+  "settings.title": "Settings",
+  "settings.server_section": "Multiplayer server settings",
+  "settings.frontend_section": "Frontend settings",
   "settings.server_name": "Server name",
   "settings.server_password": "Server password",
   "settings.server_password_hint": "Leave empty to keep the current password.",
@@ -400,6 +402,8 @@
   "settings.avatar_max_size": "Maximum size of an uploaded avatar (MB)",
   "settings.avatar_max_size_hint": "Frontend setting, stored locally: images larger than this limit are refused.",
   "settings.avatar_max_size_invalid": "Enter a positive number of megabytes.",
+  "settings.save_server": "Save server settings",
+  "settings.save_frontend": "Save frontend settings",
   "settings.user_registration": "Allow account creation",
   "settings.orphan_games": "Allow games without a group",
   "settings.base_game_creation": "Allow game creation with a basic connection",
@@ -409,6 +413,8 @@
   "settings.saved": "The server configuration has been updated.",
   "settings.saved_disconnected": "The server configuration has been updated. The server disconnected every client, so the frontend must connect again.",
   "settings.failed": "The server configuration could not be updated: {reason}",
+  "settings.frontend_saved": "The frontend preferences have been saved.",
+  "settings.frontend_failed": "The frontend preferences could not be saved: {reason}",
   "settings.nothing_to_save": "No setting has been modified.",
   "settings.warning": "Changing the server name or the server password immediately disconnects every client, including this frontend.",
 

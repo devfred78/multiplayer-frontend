@@ -80,7 +80,7 @@ Le répertoire `avatars` contient le fichier `manifest.json`, le fichier `avatar
 
 Ce répertoire contient les images personnelles téléversées par les utilisateurs. Chaque compte dispose d'un sous-répertoire dont le nom est l'UUID qui lui est associé ; le frontend attribue cet UUID au compte lors du premier téléversement et le conserve dans `frontend-data.json`, le protocole du serveur n'exposant pas d'identifiant pour les comptes. Le fichier est nommé `avatar.jpg` ou `avatar.png` selon son format réel. La valeur enregistrée dans `frontend-data.json` est `users/<UUID>/avatar.jpg` (ou `.png`).
 
-Une image acceptée est au format JPEG ou PNG, carrée ou non, et ne dépasse pas la taille maximale fixée par l'administrateur dans les paramètres du serveur (10 Mo par défaut, réglage local enregistré dans `frontend-settings.json`). Juste après le téléversement, une fenêtre de recadrage s'ouvre : elle présente l'image d'origine avec un cadre carré déplaçable et redimensionnable (le cadre reste carré). L'image avatar n'est générée qu'au moment de la validation, afin de ne pas ralentir les déplacements du cadre. Les boutons `Valider` et `Annuler` terminent l'opération. L'image d'origine, temporairement écrite dans le système de fichiers du frontend, est supprimée dans tous les cas à la fin de l'opération ; seule l'image recadrée est conservée comme avatar. Le téléversement d'une nouvelle image supprime la précédente, y compris lorsqu'elle utilisait une autre extension. Le choix d'un avatar du catalogue, comme la suppression du compte, supprime également l'image téléversée devenue inutile.
+Une image acceptée est au format JPEG ou PNG, carrée ou non, et ne dépasse pas la taille maximale fixée par l'administrateur dans les paramètres du frontend (10 Mo par défaut, réglage local enregistré dans `frontend-settings.json`). Juste après le téléversement, une fenêtre de recadrage s'ouvre : elle présente l'image d'origine avec un cadre carré déplaçable et redimensionnable (le cadre reste carré). L'image avatar n'est générée qu'au moment de la validation, afin de ne pas ralentir les déplacements du cadre. Les boutons `Valider` et `Annuler` terminent l'opération. L'image d'origine, temporairement écrite dans le système de fichiers du frontend, est supprimée dans tous les cas à la fin de l'opération ; seule l'image recadrée est conservée comme avatar. Le téléversement d'une nouvelle image supprime la précédente, y compris lorsqu'elle utilisait une autre extension. Le choix d'un avatar du catalogue, comme la suppression du compte, supprime également l'image téléversée devenue inutile.
 
 #### Fichier `avatar_default.svg`
 
@@ -601,8 +601,9 @@ La cohérence de chaque option (compatibilité entre le type de l'option et l'at
 
 #### Zone principale en mode "Réglages du serveur"
 
-Ce mode, accessible uniquement par l'administrateur du serveur, permet de configurer les paramètres du serveur. Il est accessible en cliquant sur le bouton `Réglages du serveur` dans la zone de menu.
-Les paramètres suivants peuvent être configurés:
+Ce mode, accessible uniquement par l'administrateur du serveur, permet de configurer les paramètres du serveur multiplayer et ceux du frontend. Il est accessible en cliquant sur le bouton `Réglages du serveur` dans la zone de menu. La page présente deux sections distinctes, chacune avec son propre bouton d'enregistrement.
+
+La section `Paramètres du serveur multiplayer` contient les paramètres suivants :
 - Nom du serveur
 - Mot de passe du serveur
 - Périodicité de persistance (en secondes)
@@ -613,8 +614,9 @@ Les paramètres suivants peuvent être configurés:
 - Autorisation / Interdiction d'accès à une partie en tant que joueur avec une connexion de niveau `BASE`
 - Autorisation / Interdiction d'accès à une partie en tant qu'observateur avec une connexion de niveau `BASE`
 - Visibilité des participants (joueurs et observateurs) des parties par tous, ou uniquement par les administrateurs du serveur, les administrateurs du groupe de chaque partie et le créateur de chaque partie (par défaut)
-- Taille maximale d'un avatar téléversé, en mégaoctets (10 par défaut) : ce réglage est local au frontend et est enregistré dans `frontend-settings.json`
-- Un bouton `Enregistrer` pour enregistrer les modifications
+- Un bouton `Enregistrer les paramètres du serveur` pour transmettre les modifications au serveur multiplayer
+
+La section `Paramètres du frontend` contient la taille maximale d'un avatar téléversé, en mégaoctets (10 par défaut) : ce réglage est local au frontend et est enregistré dans `frontend-settings.json`. Elle comporte un bouton `Enregistrer les paramètres du frontend` distinct du précédent.
 
 Toutes les modifications du serveur doivent être transmises au serveur multiplayer pour être prises en compte. La taille maximale des avatars est, elle, enregistrée uniquement dans le fichier `frontend-settings.json`.
 L'état de la configuration du serveur, telle qu'affichée sur cette page, est récupérée depuis le serveur multiplayer.

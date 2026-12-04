@@ -81,7 +81,7 @@ The `avatars` directory contains the `manifest.json` file, the `avatar_default.s
 
 This directory holds the personal images uploaded by the users. Each account has a subdirectory named after its UUID: the frontend assigns that UUID on the first upload and keeps it in `frontend-data.json`, since the server protocol exposes no identifier for accounts. The file is named `avatar.jpg` or `avatar.png` according to its actual format, and the value stored in `frontend-data.json` is `users/<UUID>/avatar.jpg` (or `.png`).
 
-An accepted image is in JPEG or PNG format, square or not, and does not exceed the maximum size fixed by the administrator in the settings (10 MB by default; this is a local setting stored in `frontend-settings.json`). Right after the upload, a cropping window opens: it shows the original image with a movable and resizable square frame (the frame always stays square). The avatar image is generated only when the user applies, so moving the frame stays responsive. The `Apply` and `Cancel` buttons end the operation. The original image, temporarily written to the frontend file system, is deleted in every case at the end of the operation; only the cropped image is kept as the avatar. Uploading a new image deletes the previous one, even when its extension changes. Choosing a catalog avatar or deleting the account also removes the uploaded image that is no longer needed.
+An accepted image is in JPEG or PNG format, square or not, and does not exceed the maximum size fixed by the administrator in the frontend settings (10 MB by default; this is a local setting stored in `frontend-settings.json`). Right after the upload, a cropping window opens: it shows the original image with a movable and resizable square frame (the frame always stays square). The avatar image is generated only when the user applies, so moving the frame stays responsive. The `Apply` and `Cancel` buttons end the operation. The original image, temporarily written to the frontend file system, is deleted in every case at the end of the operation; only the cropped image is kept as the avatar. Uploading a new image deletes the previous one, even when its extension changes. Choosing a catalog avatar or deleting the account also removes the uploaded image that is no longer needed.
 
 #### `avatar_default.svg` file
 
@@ -600,8 +600,9 @@ The consistency of each option (compatibility between the type of the option and
 
 #### Main area in "Server settings" mode
 
-This mode, accessible only to the server administrator, allows server settings to be configured. It is accessible by clicking the `Server settings` button in the menu area.
-The following settings may be configured:
+This mode, accessible only to the server administrator, allows the settings of the multiplayer server and those of the frontend to be configured. It is accessible by clicking the `Server settings` button in the menu area. The page shows two separate sections, each with its own save button.
+
+The `Multiplayer server settings` section contains the following settings:
 - Server name
 - Server password
 - Persistence periodicity (in seconds)
@@ -612,8 +613,9 @@ The following settings may be configured:
 - Allowing or forbidding access to a game as a player with a `BASE`-level connection
 - Allowing or forbidding access to a game as a spectator with a `BASE`-level connection
 - Making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default)
-- Maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend-settings.json`
-- A `Save` button for saving the changes
+- A `Save server settings` button to send the changes to the multiplayer server
+
+The `Frontend settings` section contains the maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend-settings.json`. It has its own `Save frontend settings` button.
 
 All the server changes must be sent to the multiplayer server to take effect. The maximum avatar size is only recorded in the `frontend-settings.json` file.
 The server configuration state displayed on this page is retrieved from the multiplayer server.
