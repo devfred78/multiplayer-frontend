@@ -488,9 +488,9 @@ Add these options to the `docker run` command:
 Depending on the Docker engine shipped with DSM 7.1, `host-gateway` may not be
 recognised. If in doubt, use solution A.
 
-**If the server is in another container** (future case), put both containers
-on the same Docker network (option `--network <name>`) and use the container
-name as `SERVER_HOST`.
+**If the server is in another container**, see § 8.5 (both containers on the
+same NAS): put both containers on the same Docker network (option
+`--network <name>`) and use the container name as `SERVER_HOST`.
 
 ### 8.3 Firewall and ports
 
@@ -513,6 +513,90 @@ follows:
   the host, port, tick TLS if needed, then validate;
 - the choice is stored in `/data/frontend-server.json` and tried again
   automatically at the next start.
+
+### 8.5 Both containers on the same NAS
+
+The `multiplayer` server and the frontend run in two separate containers on the
+same NAS. `127.0.0.1` means the frontend container itself and
+`host.docker.internal` means the NAS: neither can reach the server. Two
+solutions are possible.
+
+**Solution A (recommended): a shared Docker network**
+
+Put both containers on a dedicated Docker network: Docker's embedded DNS then
+resolves the server container's name, and the traffic stays inside the NAS (no
+LAN IP or firewall rule involved). The default Docker bridge does not resolve
+container names, so a user-defined network is required.
+
+Over SSH, as in § 6 (the DSM 7.1 Docker package cannot create such a network
+from the graphical wizard):
+
+```sh
+# Once only
+sudo docker network create multiplayer-net
+
+# Add --network multiplayer-net and --name multiplayer to the command that
+# creates the server container (recreate it if it already exists).
+
+# Then recreate the frontend on the same network:
+sudo docker stop multiplayer-frontend && sudo docker rm multiplayer-frontend
+
+sudo docker run --detach \
+  --name multiplayer-frontend \
+  --restart unless-stopped \
+  --network multiplayer-net \
+  --publish 8088:8080 \
+  --env SERVER_HOST="multiplayer" \
+  --env SERVER_PORT="65432" \
+  --env SERVER_USE_TLS="false" \
+  --env SERVER_NAME="Game server" \
+  --env SERVER_PASSWORD="" \
+  --env UI_PORT="8080" \
+  --env LOG_LEVEL="INFO" \
+  --env TZ="Europe/Paris" \
+  --volume /volume1/docker/multiplayer-frontend/data:/data \
+  ghcr.io/devfred78/multiplayer-frontend:latest
+```
+
+- `SERVER_HOST`: the server container's name (`multiplayer`). Add
+  `--network-alias multiplayer` to the server's `docker run` if you prefer a
+  stable alias independent of the container name.
+- `SERVER_PORT`: the port the server listens on **inside its container**
+  (65432 by default), even if a different port is published on the host.
+- Save the frontend command in `/volume1/docker/multiplayer-frontend/run.sh`
+  (§ 6): `SERVER_*` variables are reapplied on every start, so changing
+  `SERVER_HOST` requires recreating the container.
+
+**Solution B (no need to recreate the server): the NAS LAN IP**
+
+If the `multiplayer` container already publishes its TCP port on the NAS (for
+example `--publish 65432:65432`), the default Docker bridge is enough:
+
+```
+SERVER_HOST=192.168.1.10   # NAS LAN IP
+SERVER_PORT=65432          # port published on the NAS
+```
+
+The traffic then leaves the frontend container for the NAS LAN IP and enters
+the server's published port: it therefore depends on outbound firewall rules
+(§ 8.3). Solution A avoids this detour.
+
+| Setup | `SERVER_HOST` |
+| --- | --- |
+| Shared Docker network (recommended) | `multiplayer` (server container name or alias) |
+| Server port published on the NAS, default bridge | `192.168.1.10` (NAS LAN IP) |
+| Do not use | `127.0.0.1`, `host.docker.internal` |
+
+Verification (in both cases):
+
+```sh
+sudo docker logs --tail 50 --follow multiplayer-frontend
+sudo docker inspect --format '{{.State.Health.Status}}' multiplayer-frontend
+```
+
+The log should contain a line such as
+`Reconnected to the multiplayer server multiplayer:65432.` (or
+`192.168.1.10:65432.` with solution B).
 
 ---
 
