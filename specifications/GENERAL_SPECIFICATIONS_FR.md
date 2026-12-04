@@ -606,6 +606,7 @@ Les paramètres suivants peuvent être configurés:
 - Nom du serveur
 - Mot de passe du serveur
 - Périodicité de persistance (en secondes)
+- Sauvegarde immédiate des données du serveur après chaque modification d'un objet sérialisé (uniquement si la persistance est activée)
 - Autorisation / interdiction de création de compte (en cas d'interdiction, seul l'administrateur du serveur peut créer des comptes)
 - Autorisation / interdiction de création de parties orphelines, c'est-à-dire sans groupe
 - Autorisation / Interdiction de création de parties avec une connexion de niveau `BASE`

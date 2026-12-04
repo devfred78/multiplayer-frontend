@@ -605,6 +605,7 @@ The following settings may be configured:
 - Server name
 - Server password
 - Persistence periodicity (in seconds)
+- Saving the server data immediately after every change to a serialized object (effective only when persistence is enabled)
 - Allowing or forbidding account creation (if forbidden, only the server administrator may create accounts)
 - Allowing or forbidding the creation of orphan games, that is, games without a group
 - Allowing or forbidding the creation of games with a `BASE`-level connection

@@ -99,6 +99,13 @@ class SettingsArea:
             ui.label(state.translate("settings.persistence_periodicity_hint")).classes(
                 "text-xs text-gray-500"
             )
+            persistence_on_change = ui.checkbox(
+                state.translate("settings.persistence_on_change"),
+                value=config.persistence_on_change,
+            )
+            ui.label(state.translate("settings.persistence_on_change_hint")).classes(
+                "text-xs text-gray-500"
+            )
 
             max_avatar_size = ui.number(
                 label=state.translate("settings.avatar_max_size"),
@@ -190,6 +197,11 @@ class SettingsArea:
                         "participants_visible_to_all",
                         participants_visible,
                         config.participants_visible_to_all,
+                    ),
+                    (
+                        "persistence_on_change",
+                        persistence_on_change,
+                        config.persistence_on_change,
                     ),
                 ):
                     if bool(field.value) != current:

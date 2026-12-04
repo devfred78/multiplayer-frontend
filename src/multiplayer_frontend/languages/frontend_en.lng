@@ -395,6 +395,8 @@
   "settings.password_not_set": "No server password is set.",
   "settings.persistence_periodicity": "Persistence periodicity (seconds)",
   "settings.persistence_periodicity_hint": "Periodicity in seconds for automatic saving (0 to disable).",
+  "settings.persistence_on_change": "Save the server data immediately on every change",
+  "settings.persistence_on_change_hint": "Writes the save file after each change to the server data (only effective when persistence is enabled; increases disk I/O).",
   "settings.avatar_max_size": "Maximum size of an uploaded avatar (MB)",
   "settings.avatar_max_size_hint": "Frontend setting, stored locally: images larger than this limit are refused.",
   "settings.avatar_max_size_invalid": "Enter a positive number of megabytes.",

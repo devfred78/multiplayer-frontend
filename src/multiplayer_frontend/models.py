@@ -212,6 +212,9 @@ class ServerConfig:
         hidden (bool): Whether the server is hidden on the network.
         persistence_periodicity (int): The periodicity of automatic
             persistence in seconds.
+        persistence_on_change (bool): Whether the server saves its persistent
+            data immediately after every change to a serialized object. This
+            has no effect when persistence is disabled.
         server_password_set (bool): Whether a server password is set.
     """
 
@@ -223,6 +226,7 @@ class ServerConfig:
     participants_visible_to_all: bool = False
     hidden: bool = False
     persistence_periodicity: int = 0
+    persistence_on_change: bool = False
     server_password_set: bool = False
 
     @classmethod
@@ -275,6 +279,9 @@ class ServerConfig:
                 payload.get(
                     "persistence_periodicity", defaults.persistence_periodicity
                 )
+            ),
+            persistence_on_change=bool(
+                payload.get("persistence_on_change", defaults.persistence_on_change)
             ),
             server_password_set=bool(
                 payload.get("server_password_set", defaults.server_password_set)

@@ -1043,17 +1043,20 @@ def test_the_settings_of_the_server_are_saved(
         user_registration_enabled=False,
         orphan_games_allowed=False,
         persistence_periodicity=120,
+        persistence_on_change=True,
     )
 
     assert set(updated) == {
         "user_registration_enabled",
         "orphan_games_allowed",
         "persistence_periodicity",
+        "persistence_on_change",
     }
     assert admin_state.server_config is not None
     assert admin_state.server_config.user_registration_enabled is False
     assert admin_state.server_config.orphan_games_allowed is False
     assert admin_state.server_config.persistence_periodicity == 120
+    assert admin_state.server_config.persistence_on_change is True
 
 
 def test_renaming_the_server_disconnects_the_frontend(

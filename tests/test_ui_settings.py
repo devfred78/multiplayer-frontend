@@ -43,6 +43,7 @@ async def test_the_settings_are_refused_below_the_administration_level(
     await ui_user.should_see(ui_state.translate("settings.title"))
     await ui_user.should_see(ui_state.translate("error.permission_denied"))
     await ui_user.should_not_see(ui_state.translate("settings.user_registration"))
+    await ui_user.should_not_see(ui_state.translate("settings.persistence_on_change"))
 
 
 async def test_the_settings_need_the_configuration_of_the_server(
@@ -73,6 +74,7 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.base_observer_join",
         "settings.password_not_set",
         "settings.persistence_periodicity",
+        "settings.persistence_on_change",
     ):
         await ui_user.should_see(ui_state.translate(key))
 
@@ -88,6 +90,7 @@ async def test_a_changed_setting_is_sent_to_the_server(
     await tick(ui_user, ui_state.translate("settings.base_observer_join"))
     await tick(ui_user, ui_state.translate("settings.participants_visible"))
     await fill(ui_user, ui_state.translate("settings.persistence_periodicity"), 60)
+    await tick(ui_user, ui_state.translate("settings.persistence_on_change"))
     await press(ui_user, ui_state.translate("common.save"))
 
     await notified(ui_user, ui_state.translate("settings.saved"))
@@ -97,6 +100,7 @@ async def test_a_changed_setting_is_sent_to_the_server(
     assert config.participants_visible_to_all is True
     assert config.orphan_games_allowed is True
     assert config.persistence_periodicity == 60
+    assert config.persistence_on_change is True
 
 
 async def test_saving_without_any_change_is_reported(

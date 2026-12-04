@@ -96,6 +96,7 @@ def test_the_configuration_of_a_server_is_parsed() -> None:
             "participants_visible_to_all": True,
             "hidden": True,
             "persistence_periodicity": 30,
+            "persistence_on_change": True,
             "server_password_set": True,
         }
     )
@@ -108,6 +109,7 @@ def test_the_configuration_of_a_server_is_parsed() -> None:
     assert config.participants_visible_to_all is True
     assert config.hidden is True
     assert config.persistence_periodicity == 30
+    assert config.persistence_on_change is True
     assert config.server_password_set is True
 
 
@@ -119,6 +121,7 @@ def test_an_empty_configuration_allows_everything() -> None:
     assert config.orphan_games_allowed is True
     assert config.unauthenticated_game_creation_allowed is True
     assert config.persistence_periodicity == 0
+    assert config.persistence_on_change is False
     assert config.server_password_set is False
 
 

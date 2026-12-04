@@ -2116,6 +2116,7 @@ class FrontendSession:
         unauthenticated_observer_join_allowed: bool | None = None,
         participants_visible_to_all: bool | None = None,
         persistence_periodicity: int | None = None,
+        persistence_on_change: bool | None = None,
     ) -> tuple[str, ...]:
         """Updates the configuration of the multiplayer server.
 
@@ -2145,6 +2146,9 @@ class FrontendSession:
                 may see the participants of a game. Defaults to `None`.
             persistence_periodicity (int | None): The periodicity of automatic
                 persistence in seconds. Defaults to `None`.
+            persistence_on_change (bool | None): Whether the server saves its
+                persistent data immediately after every change. Defaults to
+                `None`.
 
         Returns:
             tuple[str, ...]: The names of the fields actually applied by the
@@ -2172,6 +2176,7 @@ class FrontendSession:
                 ),
                 "participants_visible_to_all": participants_visible_to_all,
                 "persistence_periodicity": persistence_periodicity,
+                "persistence_on_change": persistence_on_change,
             }
         )
         if not arguments:
