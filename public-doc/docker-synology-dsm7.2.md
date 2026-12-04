@@ -464,8 +464,9 @@ Add this to the `docker-compose.yml`:
 Depending on the Docker version shipped with DSM 7.2, `host-gateway` may not
 be recognised. If in doubt, use solution A.
 
-**If the server is in another container** (future case), put both containers
-on the same Docker network and use the service name as `SERVER_HOST`.
+**If the server is in another container**, see § 8.5 (both containers on the
+same NAS): put both containers on the same Docker network and use the service
+name as `SERVER_HOST`.
 
 ### 8.3 Firewall and ports
 
@@ -488,6 +489,112 @@ follows:
   the host, port, tick TLS if needed, then validate;
 - the choice is stored in `/data/frontend-server.json` and tried again
   automatically at the next start.
+
+### 8.5 Both containers on the same NAS
+
+The `multiplayer` server and the frontend run in two separate containers on the
+same NAS. `127.0.0.1` means the frontend container itself and
+`host.docker.internal` means the NAS: neither can reach the server. Two
+solutions are possible.
+
+**Solution A (recommended): a shared Docker network**
+
+Containers of the same Compose project are already connected to a common
+network and resolve each other by **service name**. If both services are
+described in the same `docker-compose.yml`, simply replace the address with the
+server's service name (simplified extract):
+
+```yaml
+services:
+  multiplayer:
+    image: <your multiplayer server image>
+    # ... usual server configuration ...
+
+  multiplayer-frontend:
+    image: ghcr.io/devfred78/multiplayer-frontend:latest
+    # ...
+    environment:
+      SERVER_HOST: "multiplayer"   # service name, never 127.0.0.1
+      SERVER_PORT: "65432"
+```
+
+Then reapply the file:
+
+```sh
+cd /volume1/docker/multiplayer-frontend
+sudo docker compose up -d
+```
+
+If the server is deployed in **another Compose project** (its own folder and
+`docker-compose.yml`), the two projects' default networks are distinct and a
+service name does not resolve across projects. Create a shared network once,
+then declare it as `external` in **both** files:
+
+```sh
+sudo docker network create multiplayer-net
+```
+
+```yaml
+# Add to both docker-compose.yml files, at the same level as services:
+networks:
+  multiplayer-net:
+    external: true
+
+services:
+  multiplayer:            # in the server project
+    networks:
+      - multiplayer-net
+    # ...
+
+  multiplayer-frontend:   # in the frontend project
+    networks:
+      - multiplayer-net
+    environment:
+      SERVER_HOST: "multiplayer"   # server service name
+      SERVER_PORT: "65432"
+```
+
+- `SERVER_HOST`: the server's **service** name (`multiplayer`). A network alias
+  (`networks: {multiplayer-net: {aliases: [multiplayer]}}` on the server
+  service) works too if you want a name independent of the service.
+- `SERVER_PORT`: the port the server listens on **inside its container**
+  (65432 by default), even if a different port is published on the host.
+- After editing the file, run `sudo docker compose up -d` again in each
+  affected project (or **Project → Redeploy** in Container Manager):
+  `SERVER_*` variables are reapplied on every start (§ 7.1).
+
+**Solution B (no network changes): the NAS LAN IP**
+
+If the `multiplayer` container already publishes its TCP port on the NAS (for
+example `- "65432:65432"`), the default network is enough:
+
+```yaml
+environment:
+  SERVER_HOST: "192.168.1.10"   # NAS LAN IP
+  SERVER_PORT: "65432"          # port published on the NAS
+```
+
+The traffic then leaves the frontend container for the NAS LAN IP and enters
+the server's published port: it therefore depends on outbound firewall rules
+(§ 8.3). Solution A avoids this detour.
+
+| Setup | `SERVER_HOST` |
+| --- | --- |
+| Same Compose project | `multiplayer` (service name) |
+| Separate projects on a shared `external` network | `multiplayer` (service name or alias) |
+| Server port published on the NAS, default network | `192.168.1.10` (NAS LAN IP) |
+| Do not use | `127.0.0.1`, `host.docker.internal` |
+
+Verification (in both cases):
+
+```sh
+sudo docker logs --tail 50 --follow multiplayer-frontend
+sudo docker inspect --format '{{.State.Health.Status}}' multiplayer-frontend
+```
+
+The log should contain a line such as
+`Reconnected to the multiplayer server multiplayer:65432.` (or
+`192.168.1.10:65432.` with solution B).
 
 ---
 
