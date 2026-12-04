@@ -217,44 +217,104 @@ equivalent and easier to automate.
 
 ### 5.1 Create the container
 
-1. Open the **Docker** package → **Container** tab → **Create**.
-2. Select the image `ghcr.io/devfred78/multiplayer-frontend:latest` (download
-   it first as in § 4.1 if it does not appear).
-3. Container name: `multiplayer-frontend`.
-4. Click **Advanced Settings** and fill in the following sections.
+1. Open the **Docker** application, then the **Image** tab.
+2. Select the downloaded image,
+   `ghcr.io/devfred78/multiplayer-frontend:latest`, then click **Launch**.
+   If the image does not appear, download it first as in § 4.1.
 
-**Port settings** — add one rule:
+**Network**
 
-| Local port (NAS) | Container port | Protocol |
-| --- | --- | --- |
-| `8088` | `8080` | TCP |
+3. In the network list, choose **bridge** and click **Next**.
 
-The local port is the one you open in the browser; the container port stays
-8080.
+   The `bridge` mode with port forwarding is the most suitable: only the
+   chosen port is exposed on the NAS. The `host` mode gives the container
+   direct visibility of the NAS network; use it only for a specific need.
 
-**Volume links** — add one rule:
+**General settings**
 
-| Local folder | Path in the container |
-| --- | --- |
-| `/volume1/docker/multiplayer-frontend/data` | `/data` |
+4. In the **Container name** field, enter `multiplayer-frontend`.
+5. Check **Enable automatic restart** so the frontend restarts after a NAS
+   reboot or an unexpected stop.
+6. Click **Next**.
 
-**Environment variables** — add one row per variable (name and value, without
-quotes):
+**Port settings**
 
-| Name | Example value |
-| --- | --- |
-| `SERVER_HOST` | `192.168.1.42` |
-| `SERVER_PORT` | `65432` |
-| `SERVER_USE_TLS` | `false` |
-| `SERVER_NAME` | `Game server` |
-| `SERVER_PASSWORD` | *(empty when there is no password)* |
-| `UI_PORT` | `8080` |
-| `LOG_LEVEL` | `INFO` |
-| `TZ` | `Europe/Paris` |
+7. Add the following mapping:
 
-5. Check **Automatically restart** so the container comes back after a NAS
-   reboot.
-6. Apply: the container starts immediately.
+   | NAS local port | Container port | Protocol | Purpose |
+   | --- | --- | --- | --- |
+   | `8088` | `8080` | TCP | Web interface (NiceGUI) |
+
+   The local port is the one you open in the browser; the container port
+   stays 8080, the port the frontend listens on inside the container. If the
+   local port is already in use, choose another NAS port, for example
+   `8089:8080`; browsers will then use `NAS_IP:8089`.
+
+8. Click **Next**.
+
+**Volume settings**
+
+9. Add the following mapping:
+
+   | NAS local folder | Container mount path | Access |
+   | --- | --- | --- |
+   | `/volume1/docker/multiplayer-frontend/data` | `/data` | Read/write |
+
+   This folder holds the connection and preferences files, accounts, groups,
+   games and uploaded avatars. It must be writable by the container user
+   (§ 3.3). If the server uses TLS with a private CA, also mount the
+   certificate read-only as described in § 7.3.
+
+10. Click **Next**.
+
+**Environment variables**
+
+11. Add one row per variable (name and value, without quotes):
+
+    | Name | Example value |
+    | --- | --- |
+    | `SERVER_HOST` | `192.168.1.42` |
+    | `SERVER_PORT` | `65432` |
+    | `SERVER_USE_TLS` | `false` |
+    | `SERVER_NAME` | `Game server` |
+    | `SERVER_PASSWORD` | *(empty when there is no password)* |
+    | `UI_PORT` | `8080` |
+    | `LOG_LEVEL` | `INFO` |
+    | `TZ` | `Europe/Paris` |
+
+    These variables are applied at every start by the image entrypoint; they
+    only change the connection to the game server and leave the other files
+    stored in `/data` untouched (§ 7.1).
+
+12. Click **Next**.
+
+**Custom command**
+
+13. For a basic installation, **leave the Command field empty**. The image
+    already has an entrypoint that prepares `/data`, applies the `SERVER_*`
+    variables and starts the web server on port 8080:
+
+    ```text
+    /usr/local/bin/entrypoint.sh
+    ```
+
+    > Depending on the DSM 7.1 interface version, the **Command** field may
+    > replace the entrypoint rather than just the default command. If the
+    > container starts with a "file not found" type error, prefix the line
+    > with `/usr/local/bin/entrypoint.sh`.
+
+14. Click **Next**.
+
+**Finalisation**
+
+15. Check the summary: `bridge` network, name `multiplayer-frontend`,
+    automatic restart enabled, ports and volumes matching the tables above,
+    and the environment variables.
+16. Check **Run this container when the wizard is finished**.
+17. Click **Done**.
+
+The `multiplayer-frontend` container should appear as **Running** in the
+**Container** tab of the Docker application.
 
 **Adapt these values:**
 
