@@ -1790,6 +1790,7 @@ class ApplicationState:
         unauthenticated_observer_join_allowed: bool | None = None,
         participants_visible_to_all: bool | None = None,
         persistence_periodicity: int | None = None,
+        persistence_on_change: bool | None = None,
     ) -> tuple[str, ...]:
         """Sends the modified server settings to the multiplayer server.
 
@@ -1816,6 +1817,9 @@ class ApplicationState:
                 may see the participants of a game. Defaults to `None`.
             persistence_periodicity (int | None): The periodicity of automatic
                 persistence in seconds. Defaults to `None`.
+            persistence_on_change (bool | None): Whether the server saves its
+                persistent data immediately after every change. Defaults to
+                `None`.
 
         Returns:
             tuple[str, ...]: The names of the settings actually applied.
@@ -1838,6 +1842,7 @@ class ApplicationState:
             ),
             participants_visible_to_all=participants_visible_to_all,
             persistence_periodicity=persistence_periodicity,
+            persistence_on_change=persistence_on_change,
         )
         if name:
             self.config.update_server_name(name)

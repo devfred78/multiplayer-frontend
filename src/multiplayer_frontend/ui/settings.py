@@ -1,12 +1,17 @@
 """Main area in "Server settings" mode.
 
-This mode is reserved to a server administrator. It shows the configuration
-currently applied by the multiplayer server and lets the administrator change
-it. Nothing is stored by the frontend: every change is sent to the server,
-which is the only owner of its configuration.
+This mode is reserved to a server administrator. It shows two clearly
+separated groups of settings:
 
-Changing the name or the password of the server disconnects every client, so
-the area warns the administrator about it.
+* the settings of the multiplayer server, read from the server and sent back
+  to it, which is the only owner of its configuration;
+* the settings of the frontend, which are stored locally in the preferences
+  file.
+
+Each group has its own save button, so a change is only applied where it
+belongs. Changing the name or the password of the multiplayer server
+disconnects every client, so the server group warns the administrator about
+it.
 """
 
 import logging
@@ -58,17 +63,21 @@ class SettingsArea:
                 ui.label(state.translate("error.server", reason="")).classes(
                     "text-sm text-gray-600"
                 )
-                return
-            self._render_form(config)
+            else:
+                self._render_server_settings(config)
+            self._render_frontend_settings()
 
-    def _render_form(self, config: ServerConfig) -> None:
-        """Draws the settings of the server and the `Save` button.
+    def _render_server_settings(self, config: ServerConfig) -> None:
+        """Draws the settings owned by the multiplayer server.
 
         Args:
             config (ServerConfig): The configuration read from the server.
         """
         state = self.__state
         with ui.column().classes("mf-panel gap-3 w-[36rem]"):
+            ui.label(state.translate("settings.server_section")).classes(
+                "text-lg font-medium text-gray-700"
+            )
             ui.label(state.translate("settings.warning")).classes(
                 "text-xs text-orange-700"
             )
@@ -99,14 +108,11 @@ class SettingsArea:
             ui.label(state.translate("settings.persistence_periodicity_hint")).classes(
                 "text-xs text-gray-500"
             )
-
-            max_avatar_size = ui.number(
-                label=state.translate("settings.avatar_max_size"),
-                value=state.config.max_avatar_file_size / BYTES_PER_MB,
-                min=1,
-                format="%d",
-            ).classes("w-full")
-            ui.label(state.translate("settings.avatar_max_size_hint")).classes(
+            persistence_on_change = ui.checkbox(
+                state.translate("settings.persistence_on_change"),
+                value=config.persistence_on_change,
+            )
+            ui.label(state.translate("settings.persistence_on_change_hint")).classes(
                 "text-xs text-gray-500"
             )
 
@@ -137,19 +143,6 @@ class SettingsArea:
 
             async def save() -> None:
                 """Sends the modified settings to the multiplayer server."""
-                try:
-                    typed_size = int(max_avatar_size.value)
-                except (TypeError, ValueError):
-                    typed_size = 0
-                if typed_size < 1:
-                    ui.notify(
-                        state.translate("settings.avatar_max_size_invalid"),
-                        type="warning",
-                    )
-                    return
-                size_changed = (
-                    typed_size * BYTES_PER_MB != state.config.max_avatar_file_size
-                )
                 changes: dict[str, Any] = {}
                 typed_name = (name.value or "").strip()
                 if typed_name and typed_name != state.server_display_name:
@@ -191,26 +184,26 @@ class SettingsArea:
                         participants_visible,
                         config.participants_visible_to_all,
                     ),
+                    (
+                        "persistence_on_change",
+                        persistence_on_change,
+                        config.persistence_on_change,
+                    ),
                 ):
                     if bool(field.value) != current:
                         changes[key] = bool(field.value)
 
-                if not changes and not size_changed:
+                if not changes:
                     ui.notify(
                         state.translate("settings.nothing_to_save"), type="warning"
                     )
                     return
 
-                if changes:
-                    succeeded, _ = await guarded(
-                        state,
-                        lambda: state.save_server_settings(**changes),
-                        failure_key="settings.failed",
-                    )
-                else:
-                    succeeded = True
-                if succeeded and size_changed:
-                    state.config.max_avatar_file_size = typed_size * BYTES_PER_MB
+                succeeded, _ = await guarded(
+                    state,
+                    lambda: state.save_server_settings(**changes),
+                    failure_key="settings.failed",
+                )
                 if succeeded and state.is_connected:
                     ui.notify(state.translate("settings.saved"), type="positive")
                 elif succeeded:
@@ -220,5 +213,55 @@ class SettingsArea:
                 self.__on_change()
 
             ui.button(
-                state.translate("common.save"), icon="save", on_click=save
+                state.translate("settings.save_server"), icon="save", on_click=save
+            ).props("color=primary")
+
+    def _render_frontend_settings(self) -> None:
+        """Draws the settings stored by the frontend in its preferences file."""
+        state = self.__state
+        with ui.column().classes("mf-panel gap-3 w-[36rem]"):
+            ui.label(state.translate("settings.frontend_section")).classes(
+                "text-lg font-medium text-gray-700"
+            )
+            max_avatar_size = ui.number(
+                label=state.translate("settings.avatar_max_size"),
+                value=state.config.max_avatar_file_size / BYTES_PER_MB,
+                min=1,
+                format="%d",
+            ).classes("w-full")
+            ui.label(state.translate("settings.avatar_max_size_hint")).classes(
+                "text-xs text-gray-500"
+            )
+
+            async def save() -> None:
+                """Stores the modified preferences of the frontend."""
+                try:
+                    typed_size = int(max_avatar_size.value)
+                except (TypeError, ValueError):
+                    typed_size = 0
+                if typed_size < 1:
+                    ui.notify(
+                        state.translate("settings.avatar_max_size_invalid"),
+                        type="warning",
+                    )
+                    return
+                size = typed_size * BYTES_PER_MB
+                if size == state.config.max_avatar_file_size:
+                    ui.notify(
+                        state.translate("settings.nothing_to_save"), type="warning"
+                    )
+                    return
+
+                def store() -> None:
+                    state.config.max_avatar_file_size = size
+
+                succeeded, _ = await guarded(
+                    state, store, failure_key="settings.frontend_failed"
+                )
+                if succeeded:
+                    ui.notify(state.translate("settings.frontend_saved"), type="positive")
+                    self.__on_change()
+
+            ui.button(
+                state.translate("settings.save_frontend"), icon="save", on_click=save
             ).props("color=primary")
