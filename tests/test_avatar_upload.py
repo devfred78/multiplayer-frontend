@@ -216,11 +216,18 @@ def test_the_asset_library_resolves_uploaded_avatars(tmp_path: Path) -> None:
     path.parent.mkdir(parents=True)
     path.write_bytes(image_bytes())
 
-    expected = f"{IMAGES_URL_PREFIX}/avatars/{REFERENCE}"
+    details = path.stat()
+    version = f"{details.st_mtime_ns}-{details.st_size}"
+    expected = f"{IMAGES_URL_PREFIX}/avatars/{REFERENCE}?v={version}"
     assert library.uploaded_avatar_url(REFERENCE) == expected
     assert library.avatar_urls(REFERENCE) == (None, expected)
     assert library.avatar_url(REFERENCE) == expected
     assert library.uploaded_avatar_url("users/unknown/avatar.png") is None
+
+    # Replacing the file changes the URL, so the browser does not keep
+    # displaying the previous image from its cache.
+    path.write_bytes(image_bytes("PNG", (16, 16)))
+    assert library.uploaded_avatar_url(REFERENCE) != expected
 
 
 def test_switching_back_to_a_catalog_avatar_removes_the_upload(

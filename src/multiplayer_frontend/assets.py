@@ -384,15 +384,27 @@ class AssetLibrary:
             reference (str | None): The reference of the uploaded image.
 
         Returns:
-            str | None: The URL of the image, or `None` when the reference is
-            invalid or the file no longer exists.
+            str | None: The versioned URL of the image, or `None` when the
+            reference is invalid or the file no longer exists. The version
+            changes when the file is replaced, so a newly uploaded picture
+            is not confused with the cached previous one.
         """
         relative = relative_path(reference)
         if relative is None:
             return None
-        if not (self.root / AVATARS_DIR_NAME / relative).is_file():
+        path = self.root / AVATARS_DIR_NAME / relative
+        if not path.is_file():
             return None
-        return f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{relative}"
+        # Uploading a new picture keeps the same reference, hence the same
+        # URL. Static files are cached by the browser for an hour, so add a
+        # version derived from the file: a replacement gets a fresh URL and
+        # is displayed immediately.
+        try:
+            details = path.stat()
+            version = f"{details.st_mtime_ns}-{details.st_size}"
+        except OSError:
+            version = "0"
+        return f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{relative}?v={version}"
 
     def avatar_urls(
         self, avatar: str | None, size: int = 32
