@@ -4,6 +4,8 @@ Every test drives the real NiceGUI page through a simulated browser, while
 the frontend talks to a real `multiplayer.server.GameServer`.
 """
 
+import gc
+
 from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
@@ -16,6 +18,7 @@ from conftest import (
     press,
     unique_name,
 )
+from nicegui import ElementFilter, ui
 from nicegui.testing.user import User
 
 from multiplayer_frontend.constants import AccessLevel
@@ -224,6 +227,38 @@ async def test_the_profile_window_changes_the_password(
     ui_state.logout()
     ui_state.login(username, "second-password")
     assert ui_state.username == username
+
+
+async def test_the_profile_window_survives_a_redraw(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A redraw of the connection area does not close the open window."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+
+    await press(ui_user, ui_state.translate("connection.edit_profile"))
+    await ui_user.should_see(ui_state.translate("profile.title"))
+    with ui_user:
+        dialogs = [dialog for dialog in ElementFilter(kind=ui.dialog) if dialog.value]
+        assert len(dialogs) == 1
+        dialog = dialogs[0]
+        containers = [
+            element
+            for element in ElementFilter(kind=ui.element)
+            if "mf-hoverable" in element.classes
+        ]
+        assert containers
+        # This is what the periodic refresh does to the area holding the
+        # button which opened the window.
+        containers[0].clear()
+        gc.collect()
+        assert not dialog.is_deleted
+
+    await fill(ui_user, ui_state.translate("profile.new_password"), "secret")
+    await fill(ui_user, ui_state.translate("profile.password_confirmation"), "secret")
+    await press(ui_user, ui_state.translate("profile.save_changes"))
+    await notified(ui_user, ui_state.translate("profile.saved"))
 
 
 async def test_the_profile_window_checks_the_confirmation(

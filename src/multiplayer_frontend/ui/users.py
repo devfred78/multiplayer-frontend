@@ -129,7 +129,12 @@ class UsersArea:
             if account.role in CREATABLE_ROLES
             else (*CREATABLE_ROLES, account.role)
         )
-        with ui.dialog() as dialog, ui.card().classes("w-96"):
+        # The window lives in the page layout: redrawing the account list would
+        # otherwise delete its canary and close it in the middle of an edit.
+        with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes(
+            "w-96"
+        ):
+            dialog.props("persistent")
             ui.label(state.translate("users.edit_title")).classes("text-lg font-medium")
             ui.input(
                 label=state.translate("account.username"), value=account.username

@@ -41,7 +41,13 @@ from multiplayer_frontend.constants import (
 from multiplayer_frontend.exceptions import AvatarUploadError
 from multiplayer_frontend.i18n import Translator
 from multiplayer_frontend.state import ApplicationState
-from multiplayer_frontend.ui.image_crop import CropArea, CropDialog, crop_image
+from multiplayer_frontend.ui.image_crop import (
+    CropArea,
+    CropDialog,
+    CropFrame,
+    crop_image,
+    initial_area,
+)
 
 IDENTIFIER = "12345678-1234-5678-1234-567812345678"
 REFERENCE = f"users/{IDENTIFIER}/avatar.png"
@@ -368,11 +374,11 @@ async def test_the_frame_can_be_dragged_and_resized(
         initial = dialog.area
 
         dialog._on_mouse(mouse_event("pointerdown", 32, 32))
-        dialog._on_mouse(mouse_event("pointermove", 40, 32, buttons=1))
+        dialog._on_mouse(mouse_event("pointermove", 60, 32, buttons=1))
         # The frame stops at the right edge of the image.
         assert dialog.area == CropArea(64 - initial.size, initial.y, initial.size)
 
-        dialog._on_mouse(mouse_event("pointerup", 40, 32))
+        dialog._on_mouse(mouse_event("pointerup", 60, 32))
         dialog.area = CropArea(6, 6, 32)
         dialog._on_mouse(mouse_event("pointerdown", 36, 36))
         dialog._on_mouse(mouse_event("pointermove", 40, 40, buttons=1))
@@ -381,6 +387,91 @@ async def test_the_frame_can_be_dragged_and_resized(
 
     await press(ui_user, ui_state.translate("crop.cancel"))
     assert not staged.exists()
+
+
+@pytest.mark.parametrize("size", [(64, 64), (48, 32), (32, 48), (4000, 100)])
+def test_the_initial_frame_stays_inside_the_image(size: tuple[int, int]) -> None:
+    """The frame shown on opening is a square well inside the original image."""
+    area = initial_area(*size)
+    assert area.size <= min(size)
+    assert area.x >= 0 and area.y >= 0
+    assert area.x + area.size <= size[0]
+    assert area.y + area.size <= size[1]
+    assert area.size < min(size), "The corner handles need room to be clicked."
+
+
+async def test_every_corner_resizes_the_frame(
+    ui_user: User, ui_state: ApplicationState, tmp_path: Path
+) -> None:
+    """Each corner resizes the square without moving the opposite corner."""
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    original = upload("PNG", (64, 64))
+    staged = ui_state.avatar_store.stage(original)
+    await ui_user.open("/")
+    with ui_user:
+        dialog = CropDialog(ui_state, original, staged, lambda _: None, lambda: None)
+        start = CropArea(13, 13, 38)
+        for corner, (down, move, expected) in {
+            "nw": ((13, 13), (9, 9), CropArea(9, 9, 42)),
+            "ne": ((51, 13), (55, 9), CropArea(13, 9, 42)),
+            "sw": ((13, 51), (9, 55), CropArea(9, 13, 42)),
+            "se": ((51, 51), (55, 55), CropArea(13, 13, 42)),
+        }.items():
+            dialog.area = start
+            dialog._on_mouse(mouse_event("pointerdown", *down))
+            dialog._on_mouse(mouse_event("pointermove", *move, buttons=1))
+            dialog._on_mouse(mouse_event("pointerup", *move))
+            assert dialog.area == expected, corner
+
+        # Dragging a corner far beyond the picture keeps the frame inside it.
+        dialog.area = start
+        dialog._on_mouse(mouse_event("pointerdown", 51, 51))
+        dialog._on_mouse(mouse_event("pointermove", 200, 200, buttons=1))
+        assert dialog.area == CropArea(13, 13, 51)
+    await press(ui_user, ui_state.translate("crop.cancel"))
+    assert not staged.exists()
+
+
+async def test_the_frame_is_rendered_by_a_browser_component(
+    ui_user: User, ui_state: ApplicationState, tmp_path: Path
+) -> None:
+    """The crop frame handles pointers locally, without server round trips."""
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    original = upload("PNG", (64, 48))
+    staged = ui_state.avatar_store.stage(original)
+    await ui_user.open("/")
+    with ui_user:
+        dialog = CropDialog(ui_state, original, staged, lambda _: None, lambda: None)
+        frames = list(ElementFilter(kind=CropFrame, only_visible=True))
+        assert len(frames) == 1
+        assert frames[0]._props["natural"] == [64, 48]
+        assert frames[0]._props["area"] == [
+            dialog.area.x,
+            dialog.area.y,
+            dialog.area.size,
+        ]
+    await press(ui_user, ui_state.translate("crop.cancel"))
+    assert not staged.exists()
+
+
+async def test_the_area_reported_by_the_browser_is_cropped(
+    ui_user: User, ui_state: ApplicationState, tmp_path: Path
+) -> None:
+    """The values emitted when the pointer is released drive the crop."""
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    original = UploadedAvatar("half.png", "image/png", two_color_image())
+    staged = ui_state.avatar_store.stage(original)
+    accepted: list[UploadedAvatar] = []
+    await ui_user.open("/")
+    with ui_user:
+        dialog = CropDialog(
+            ui_state, original, staged, lambda cropped: accepted.append(cropped), lambda: None
+        )
+        dialog._on_crop(SimpleNamespace(args={"x": 32, "y": 0, "size": 32}))
+        assert dialog.area == CropArea(32, 0, 32)
+    await press(ui_user, ui_state.translate("crop.validate"))
+    assert len(accepted) == 1
+    assert Image.open(io.BytesIO(accepted[0].data)).getpixel((0, 0)) == (0, 0, 255)
 
 
 async def test_the_avatar_is_generated_only_when_validated(

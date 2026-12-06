@@ -1,14 +1,12 @@
 """Window cropping an image uploaded as an avatar.
 
 The window shows the original image with a square frame the user may drag and
-resize. The cropped avatar is built only once, when the user validates, so
-moving the frame stays responsive. The original image is written to a
-temporary file when the upload arrives and that file is removed when the
-window closes, whether the crop was validated or cancelled.
-
-The frame is drawn as an SVG overlay on a NiceGUI interactive image: its mouse
-events already give coordinates in pixels of the original image, which keeps
-the crop accurate for rectangular pictures as well.
+resize. The frame is drawn by a small browser component which handles the
+pointer events locally: moving it never waits for a server round trip. The
+selected area is reported only when the pointer is released, and the cropped
+avatar is built only once, when the user validates. The original image is
+written to a temporary file when the upload arrives and that file is removed
+when the window closes, whether the crop was validated or cancelled.
 """
 
 from __future__ import annotations
@@ -30,6 +28,10 @@ from ..exceptions import AvatarUploadError
 from ..state import ApplicationState
 
 logger = logging.getLogger(__name__)
+
+# Fraction of the smallest side of the image covered by the initial selection.
+# It leaves room around the frame, including for its corner handles.
+INITIAL_AREA_RATIO = 0.6
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,20 @@ class CropArea:
         if x < 0 or y < 0 or size <= 0:
             return None
         return cls(x, y, size)
+
+
+def initial_area(width: int, height: int) -> CropArea:
+    """Builds the first selection: a centred square well inside the image.
+
+    Args:
+        width (int): The width of the image, in pixels.
+        height (int): The height of the image, in pixels.
+
+    Returns:
+        CropArea: The square initially shown in the crop window.
+    """
+    side = max(1, int(min(width, height) * INITIAL_AREA_RATIO))
+    return CropArea((width - side) // 2, (height - side) // 2, side)
 
 
 def crop_image(
@@ -116,12 +132,43 @@ def crop_image(
             image.close()
 
 
+class CropFrame(ui.element, component="crop.js"):
+    """Original image overlaid with a locally dragged, square selection frame.
+
+    The browser component renders every intermediate position itself and emits
+    a `crop` event with the final `x`, `y` and `size` when the pointer is
+    released. Coordinates are expressed in pixels of the original image.
+    """
+
+    def __init__(
+        self,
+        source: str,
+        natural: tuple[int, int],
+        area: CropArea,
+        on_crop: Callable[[Any], Any],
+    ):
+        """Builds the frame over an image.
+
+        Args:
+            source (str): The URL of the original image.
+            natural (tuple[int, int]): Its dimensions, in pixels.
+            area (CropArea): The initially selected square.
+            on_crop (Callable[[Any], Any]): The handler called with the final
+                values of the selected area.
+        """
+        super().__init__()
+        self._props["src"] = source
+        self._props["natural"] = list(natural)
+        self._props["area"] = [area.x, area.y, area.size]
+        self.on("crop", on_crop)
+
+
 class CropDialog:
     """Window asking the user to choose the part of the image to keep.
 
     Attributes:
         area (CropArea): The area currently selected, initially centred and
-            covering 80% of the image.
+            small enough to stay entirely inside the image.
     """
 
     def __init__(
@@ -168,12 +215,8 @@ class CropDialog:
             if image is not None:
                 image.close()
 
-        side = max(1, int(min(self.__width, self.__height) * 0.8))
-        self.area = CropArea(
-            (self.__width - side) // 2, (self.__height - side) // 2, side
-        )
+        self.area = initial_area(self.__width, self.__height)
         self.__handle = max(8, round(min(self.__width, self.__height) / 25))
-        self.__stroke = max(1, round(min(self.__width, self.__height) / 200))
         self.__drag: str | None = None
         self.__last = (0, 0)
 
@@ -189,11 +232,11 @@ class CropDialog:
             ui.label(state.translate("crop.original")).classes(
                 "text-sm font-medium text-gray-700"
             )
-            self.__source = ui.interactive_image(
+            CropFrame(
                 upload.data_url,
-                events=["pointerdown", "pointermove", "pointerup"],
-                on_mouse=self._on_mouse,
-                sanitize=False,
+                (self.__width, self.__height),
+                self.area,
+                self._on_crop,
             ).classes("w-full")
             with ui.row().classes("justify-end w-full gap-2"):
                 ui.button(
@@ -202,25 +245,7 @@ class CropDialog:
                 ui.button(
                     state.translate("crop.validate"), on_click=self._validate
                 ).props("color=primary")
-        self.__source.set_content(self._svg())
         self.__dialog.open()
-
-    def _svg(self) -> str:
-        """Draws the square frame and its resize handle over the image.
-
-        Returns:
-            str: The SVG document displayed as overlay.
-        """
-        area = self.area
-        handle = self.__handle
-        stroke = self.__stroke
-        return (
-            f'<rect x="{area.x}" y="{area.y}" width="{area.size}" height="{area.size}" '
-            f'fill="rgba(29, 78, 216, 0.15)" stroke="#1d4ed8" stroke-width="{stroke}" />'
-            f'<rect x="{area.x + area.size - handle}" y="{area.y + area.size - handle}" '
-            f'width="{handle}" height="{handle}" fill="#1d4ed8" stroke="#ffffff" '
-            f'stroke-width="{stroke}" />'
-        )
 
     def _cropped(self) -> UploadedAvatar:
         """Builds the cropped image from the current selection.
@@ -232,8 +257,58 @@ class CropDialog:
         content_type = "image/jpeg" if self.__format == "JPEG" else "image/png"
         return UploadedAvatar("avatar-cropped", content_type, data)
 
+    def _set_area(self, area: CropArea) -> None:
+        """Keeps a selected area inside the boundaries of the image.
+
+        Args:
+            area (CropArea): The area reported by the frame.
+        """
+        side = max(1, min(area.size, self.__width, self.__height))
+        x = max(0, min(area.x, self.__width - side))
+        y = max(0, min(area.y, self.__height - side))
+        self.area = CropArea(x, y, side)
+
+    def _on_crop(self, event: Any) -> None:
+        """Stores the area reported by the browser component.
+
+        Args:
+            event (Any): The `crop` event holding `x`, `y` and `size`.
+        """
+        area = CropArea.from_args(dict(event.args))
+        if area is not None:
+            self._set_area(area)
+
+    def _resize_area(self, corner: str, dx: int, dy: int) -> CropArea:
+        """Resizes the square from one of its corners, keeping the opposite one.
+
+        Args:
+            corner (str): The dragged corner, among `nw`, `ne`, `sw` and `se`.
+            dx (int): Horizontal movement since the last event, in pixels.
+            dy (int): Vertical movement since the last event, in pixels.
+
+        Returns:
+            CropArea: The new square, still inside the image.
+        """
+        area = self.area
+        x, y, size = area.x, area.y, area.size
+        limits = {
+            "nw": (min(x + size, y + size), x + size, y + size, -(dx + dy) // 2),
+            "ne": (min(self.__width - x, y + size), x, y + size, (dx - dy) // 2),
+            "sw": (min(x + size, self.__height - y), x + size, y, (-dx + dy) // 2),
+            "se": (min(self.__width - x, self.__height - y), x, y, (dx + dy) // 2),
+        }
+        maximum, fixed_x, fixed_y, change = limits[corner]
+        side = max(1, min(size + change, max(1, maximum)))
+        new_x = round(fixed_x - (fixed_x - x) * side / size)
+        new_y = round(fixed_y - (fixed_y - y) * side / size)
+        return CropArea(new_x, new_y, side)
+
     def _on_mouse(self, event: MouseEventArguments) -> None:
         """Moves or resizes the frame following the pointer.
+
+        This handler keeps the frame usable when it is driven programmatically.
+        Browser pointers are handled by the component itself, which redraws the
+        frame locally and reports the result through `_on_crop`.
 
         Args:
             event (MouseEventArguments): The mouse event, whose coordinates are
@@ -243,11 +318,20 @@ class CropDialog:
         if event.type == "pointerdown":
             area = self.area
             handle = self.__handle
-            near_handle = (
-                area.x + area.size - handle <= x <= area.x + area.size + handle
-                and area.y + area.size - handle <= y <= area.y + area.size + handle
+            corners = {
+                "nw": (area.x, area.y),
+                "ne": (area.x + area.size, area.y),
+                "sw": (area.x, area.y + area.size),
+                "se": (area.x + area.size, area.y + area.size),
+            }
+            self.__drag = next(
+                (
+                    corner
+                    for corner, (cx, cy) in corners.items()
+                    if abs(cx - x) <= handle and abs(cy - y) <= handle
+                ),
+                "move",
             )
-            self.__drag = "resize" if near_handle else "move"
             self.__last = (x, y)
             return
 
@@ -263,16 +347,11 @@ class CropDialog:
 
         dx, dy = x - self.__last[0], y - self.__last[1]
         self.__last = (x, y)
-        area = self.area
         if self.__drag == "move":
-            new_x = max(0, min(area.x + dx, self.__width - area.size))
-            new_y = max(0, min(area.y + dy, self.__height - area.size))
-            self.area = CropArea(new_x, new_y, area.size)
+            area = self.area
+            self._set_area(CropArea(area.x + dx, area.y + dy, area.size))
         else:
-            maximum = max(1, min(self.__width - area.x, self.__height - area.y))
-            side = max(1, min(area.size + (dx + dy) // 2, maximum))
-            self.area = CropArea(area.x, area.y, side)
-        self.__source.set_content(self._svg())
+            self._set_area(self._resize_area(self.__drag, dx, dy))
 
     def _validate(self) -> None:
         """Accepts the crop and sends the resulting image to the caller."""
