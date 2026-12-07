@@ -27,6 +27,9 @@ from .components import INFO_BADGE_MOUSE_ENTER, guarded
 
 logger = logging.getLogger(__name__)
 
+# Periodicity offered when the administrator enables periodic persistence.
+DEFAULT_PERSISTENCE_PERIODICITY = 3600
+
 
 class SettingsArea:
     """Draws and redraws the main area in "Server settings" mode."""
@@ -69,13 +72,25 @@ class SettingsArea:
                 self._render_server_settings(config)
 
     @staticmethod
-    def _checkbox(
-        state: ApplicationState, label_key: str, hint_key: str, value: bool
-    ) -> ui.checkbox:
-        """Draws a short checkbox and a badge revealing its full description.
+    def _info_badge(state: ApplicationState, hint_key: str) -> None:
+        """Draws a badge whose hover panel explains a setting in detail.
 
-        The badge opens a small panel on hover, so each visible label can stay
-        brief while the details remain available to the administrator.
+        Args:
+            state (ApplicationState): The state providing the translations.
+            hint_key (str): Translation key of the detailed description.
+        """
+        with ui.element("div").classes("mf-hoverable mf-info").on(
+            "mouseenter", js_handler=INFO_BADGE_MOUSE_ENTER
+        ):
+            ui.icon("info")
+            with ui.column().classes("mf-hover-panel gap-2"):
+                ui.label(state.translate(hint_key)).classes("text-sm")
+
+    @classmethod
+    def _checkbox(
+        cls, state: ApplicationState, label_key: str, hint_key: str, value: bool
+    ) -> ui.checkbox:
+        """Draws a short checkbox followed by its information badge.
 
         Args:
             state (ApplicationState): The state providing the translations.
@@ -88,16 +103,29 @@ class SettingsArea:
         """
         with ui.row().classes("items-center gap-1"):
             checkbox = ui.checkbox(state.translate(label_key), value=value)
-            with ui.element("div").classes("mf-hoverable mf-info").on(
-                "mouseenter", js_handler=INFO_BADGE_MOUSE_ENTER
-            ):
-                ui.icon("info")
-                with ui.column().classes("mf-hover-panel gap-2"):
-                    ui.label(state.translate(hint_key)).classes("text-sm")
+            cls._info_badge(state, hint_key)
         return checkbox
+
+    @staticmethod
+    def _section_title(state: ApplicationState, label_key: str) -> None:
+        """Draws the title of a group of settings.
+
+        Args:
+            state (ApplicationState): The state providing the translations.
+            label_key (str): Translation key of the title.
+        """
+        ui.label(state.translate(label_key)).classes(
+            "text-base font-medium text-gray-700"
+        )
 
     def _render_server_settings(self, config: ServerConfig) -> None:
         """Draws the settings owned by the multiplayer server.
+
+        They are split into four groups: identification, persistence, guest
+        access and miscellaneous settings. Persistence is presented as an
+        enabling checkbox and an exclusive choice between immediate and
+        periodic saving; the server itself only knows the periodicity and the
+        on-change flag, both mapped from this choice.
 
         Args:
             config (ServerConfig): The configuration read from the server.
@@ -107,79 +135,137 @@ class SettingsArea:
             ui.label(state.translate("settings.server_section")).classes(
                 "text-lg font-medium text-gray-700"
             )
-            ui.label(state.translate("settings.warning")).classes(
-                "text-xs text-orange-700"
-            )
-            name = ui.input(
-                label=state.translate("settings.server_name"),
-                value=state.server_display_name,
-            ).classes("w-full")
-            password = ui.input(
-                label=state.translate("settings.server_password"), password=True
-            ).classes("w-full")
-            ui.label(state.translate("settings.server_password_hint")).classes(
-                "text-xs text-gray-500"
-            )
-            ui.label(
-                state.translate(
-                    "settings.password_set"
-                    if config.server_password_set
-                    else "settings.password_not_set"
+
+            # Identification.
+            with ui.column().classes("w-full gap-2"):
+                self._section_title(state, "settings.identification_section")
+                ui.label(state.translate("settings.warning")).classes(
+                    "text-xs text-orange-700"
                 )
-            ).classes("text-xs text-gray-500")
+                name = ui.input(
+                    label=state.translate("settings.server_name"),
+                    value=state.server_display_name,
+                ).classes("w-full")
+                password = ui.input(
+                    label=state.translate("settings.server_password"), password=True
+                ).classes("w-full")
+                ui.label(state.translate("settings.server_password_hint")).classes(
+                    "text-xs text-gray-500"
+                )
+                ui.label(
+                    state.translate(
+                        "settings.password_set"
+                        if config.server_password_set
+                        else "settings.password_not_set"
+                    )
+                ).classes("text-xs text-gray-500")
 
-            persistence_periodicity = ui.number(
-                label=state.translate("settings.persistence_periodicity"),
-                value=config.persistence_periodicity,
-                min=0,
-                format="%d",
-            ).classes("w-full")
-            ui.label(state.translate("settings.persistence_periodicity_hint")).classes(
-                "text-xs text-gray-500"
-            )
-            persistence_on_change = self._checkbox(
-                state,
-                "settings.persistence_on_change",
-                "settings.persistence_on_change_hint",
-                config.persistence_on_change,
-            )
+            ui.separator()
 
-            registration = self._checkbox(
-                state,
-                "settings.user_registration",
-                "settings.user_registration_hint",
-                config.user_registration_enabled,
+            # Persistence: an enabling checkbox, then one exclusive mode.
+            initial_enabled = (
+                config.persistence_periodicity > 0 or config.persistence_on_change
             )
-            orphan = self._checkbox(
-                state,
-                "settings.orphan_games",
-                "settings.orphan_games_hint",
-                config.orphan_games_allowed,
+            initial_immediate = config.persistence_on_change
+            initial_periodicity = (
+                config.persistence_periodicity or DEFAULT_PERSISTENCE_PERIODICITY
             )
-            base_creation = self._checkbox(
-                state,
-                "settings.base_game_creation",
-                "settings.base_game_creation_hint",
-                config.unauthenticated_game_creation_allowed,
-            )
-            base_player = self._checkbox(
-                state,
-                "settings.base_player_join",
-                "settings.base_player_join_hint",
-                config.unauthenticated_player_join_allowed,
-            )
-            base_observer = self._checkbox(
-                state,
-                "settings.base_observer_join",
-                "settings.base_observer_join_hint",
-                config.unauthenticated_observer_join_allowed,
-            )
-            participants_visible = self._checkbox(
-                state,
-                "settings.participants_visible",
-                "settings.participants_visible_hint",
-                config.participants_visible_to_all,
-            )
+            with ui.column().classes("w-full gap-2"):
+                self._section_title(state, "settings.persistence_section")
+                persistence_enabled = self._checkbox(
+                    state,
+                    "settings.persistence_enabled",
+                    "settings.persistence_enabled_hint",
+                    initial_enabled,
+                )
+                with ui.column().classes("w-full gap-2 pl-6") as persistence_details:
+                    with ui.row().classes("items-center gap-1"):
+                        persistence_mode = ui.switch(
+                            state.translate(
+                                "settings.persistence_immediate"
+                                if initial_immediate
+                                else "settings.persistence_periodic"
+                            ),
+                            value=initial_immediate,
+                        )
+                        self._info_badge(state, "settings.persistence_mode_hint")
+                    with ui.column().classes("w-full gap-1") as periodicity_field:
+                        persistence_periodicity = ui.number(
+                            label=state.translate("settings.persistence_periodicity"),
+                            value=initial_periodicity,
+                            min=1,
+                            format="%d",
+                        ).classes("w-full")
+                        ui.label(
+                            state.translate("settings.persistence_periodicity_hint")
+                        ).classes("text-xs text-gray-500")
+
+                def refresh_persistence() -> None:
+                    """Shows the details only when persistence is enabled."""
+                    immediate = bool(persistence_mode.value)
+                    persistence_details.set_visibility(bool(persistence_enabled.value))
+                    periodicity_field.set_visibility(
+                        bool(persistence_enabled.value) and not immediate
+                    )
+                    persistence_mode.text = state.translate(
+                        "settings.persistence_immediate"
+                        if immediate
+                        else "settings.persistence_periodic"
+                    )
+
+                persistence_enabled.on_value_change(
+                    lambda _event: refresh_persistence()
+                )
+                persistence_mode.on_value_change(lambda _event: refresh_persistence())
+                refresh_persistence()
+
+            ui.separator()
+
+            # Guest access: everything a BASE-level client may do.
+            with ui.column().classes("w-full gap-2"):
+                self._section_title(state, "settings.guest_section")
+                registration = self._checkbox(
+                    state,
+                    "settings.user_registration",
+                    "settings.user_registration_hint",
+                    config.user_registration_enabled,
+                )
+                base_creation = self._checkbox(
+                    state,
+                    "settings.base_game_creation",
+                    "settings.base_game_creation_hint",
+                    config.unauthenticated_game_creation_allowed,
+                )
+                base_player = self._checkbox(
+                    state,
+                    "settings.base_player_join",
+                    "settings.base_player_join_hint",
+                    config.unauthenticated_player_join_allowed,
+                )
+                base_observer = self._checkbox(
+                    state,
+                    "settings.base_observer_join",
+                    "settings.base_observer_join_hint",
+                    config.unauthenticated_observer_join_allowed,
+                )
+
+            ui.separator()
+
+            # Miscellaneous remaining settings.
+            with ui.column().classes("w-full gap-2"):
+                self._section_title(state, "settings.misc_section")
+                orphan = self._checkbox(
+                    state,
+                    "settings.orphan_games",
+                    "settings.orphan_games_hint",
+                    config.orphan_games_allowed,
+                )
+                participants_visible = self._checkbox(
+                    state,
+                    "settings.participants_visible",
+                    "settings.participants_visible_hint",
+                    config.participants_visible_to_all,
+                )
 
             async def save() -> None:
                 """Sends the modified settings to the multiplayer server."""
@@ -189,21 +275,59 @@ class SettingsArea:
                     changes["name"] = typed_name
                 if password.value:
                     changes["server_password"] = password.value
-                if persistence_periodicity.value is not None:
-                    try:
-                        typed_periodicity = int(persistence_periodicity.value)
-                    except (ValueError, TypeError):
-                        pass
+
+                enabled = bool(persistence_enabled.value)
+                immediate = bool(persistence_mode.value)
+                typed_periodicity: int | None = None
+                try:
+                    typed_periodicity = int(persistence_periodicity.value)
+                except (ValueError, TypeError):
+                    typed_periodicity = 0
+                if (
+                    enabled
+                    and not immediate
+                    and typed_periodicity is not None
+                    and typed_periodicity < 1
+                ):
+                    ui.notify(
+                        state.translate("settings.persistence_periodicity_invalid"),
+                        type="warning",
+                    )
+                    return
+
+                if (
+                    enabled != initial_enabled
+                    or immediate != initial_immediate
+                    or typed_periodicity != initial_periodicity
+                ):
+                    if not enabled:
+                        if config.persistence_periodicity != 0:
+                            changes["persistence_periodicity"] = 0
+                        if config.persistence_on_change:
+                            changes["persistence_on_change"] = False
+                    elif immediate:
+                        if not config.persistence_on_change:
+                            changes["persistence_on_change"] = True
+                        if config.persistence_periodicity != 0 and (
+                            enabled != initial_enabled
+                            or immediate != initial_immediate
+                        ):
+                            changes["persistence_periodicity"] = 0
                     else:
-                        if typed_periodicity != config.persistence_periodicity:
+                        if (
+                            typed_periodicity is not None
+                            and typed_periodicity != config.persistence_periodicity
+                        ):
                             changes["persistence_periodicity"] = typed_periodicity
+                        if config.persistence_on_change:
+                            changes["persistence_on_change"] = False
+
                 for key, field, current in (
                     (
                         "user_registration_enabled",
                         registration,
                         config.user_registration_enabled,
                     ),
-                    ("orphan_games_allowed", orphan, config.orphan_games_allowed),
                     (
                         "unauthenticated_game_creation_allowed",
                         base_creation,
@@ -219,15 +343,11 @@ class SettingsArea:
                         base_observer,
                         config.unauthenticated_observer_join_allowed,
                     ),
+                    ("orphan_games_allowed", orphan, config.orphan_games_allowed),
                     (
                         "participants_visible_to_all",
                         participants_visible,
                         config.participants_visible_to_all,
-                    ),
-                    (
-                        "persistence_on_change",
-                        persistence_on_change,
-                        config.persistence_on_change,
                     ),
                 ):
                     if bool(field.value) != current:

@@ -13,6 +13,7 @@ from conftest import (
     notified,
     press,
     tick,
+    toggle_switch,
 )
 from nicegui import ElementFilter, ui
 from nicegui.testing.user import User
@@ -47,7 +48,7 @@ async def test_the_settings_are_refused_below_the_administration_level(
     await ui_user.should_not_see(ui_state.translate("settings.server_section"))
     await ui_user.should_not_see(ui_state.translate("settings.frontend_section"))
     await ui_user.should_not_see(ui_state.translate("settings.user_registration"))
-    await ui_user.should_not_see(ui_state.translate("settings.persistence_on_change"))
+    await ui_user.should_not_see(ui_state.translate("settings.persistence_enabled"))
 
 
 async def test_the_settings_need_the_configuration_of_the_server(
@@ -75,6 +76,10 @@ async def test_the_settings_show_the_configuration_of_the_server(
     for key in (
         "settings.server_section",
         "settings.frontend_section",
+        "settings.identification_section",
+        "settings.persistence_section",
+        "settings.guest_section",
+        "settings.misc_section",
         "settings.warning",
         "settings.user_registration",
         "settings.orphan_games",
@@ -82,13 +87,16 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.base_player_join",
         "settings.base_observer_join",
         "settings.password_not_set",
-        "settings.persistence_periodicity",
-        "settings.persistence_on_change",
+        "settings.persistence_enabled",
         "settings.avatar_max_size",
         "settings.save_server",
         "settings.save_frontend",
     ):
         await ui_user.should_see(ui_state.translate(key))
+
+    await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
+    await ui_user.should_see(ui_state.translate("settings.persistence_periodic"))
+    await ui_user.should_see(ui_state.translate("settings.persistence_periodicity"))
 
 
 async def test_each_server_checkbox_has_a_detailed_info_badge(
@@ -99,12 +107,13 @@ async def test_each_server_checkbox_has_a_detailed_info_badge(
     await ui_user.open("/")
 
     hint_keys = (
-        "settings.persistence_on_change_hint",
+        "settings.persistence_enabled_hint",
+        "settings.persistence_mode_hint",
         "settings.user_registration_hint",
-        "settings.orphan_games_hint",
         "settings.base_game_creation_hint",
         "settings.base_player_join_hint",
         "settings.base_observer_join_hint",
+        "settings.orphan_games_hint",
         "settings.participants_visible_hint",
     )
     with ui_user:
@@ -139,8 +148,8 @@ async def test_a_changed_setting_is_sent_to_the_server(
     await tick(ui_user, ui_state.translate("settings.user_registration"))
     await tick(ui_user, ui_state.translate("settings.base_observer_join"))
     await tick(ui_user, ui_state.translate("settings.participants_visible"))
+    await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
     await fill(ui_user, ui_state.translate("settings.persistence_periodicity"), 60)
-    await tick(ui_user, ui_state.translate("settings.persistence_on_change"))
     await press(ui_user, ui_state.translate("settings.save_server"))
 
     await notified(ui_user, ui_state.translate("settings.saved"))
@@ -150,7 +159,41 @@ async def test_a_changed_setting_is_sent_to_the_server(
     assert config.participants_visible_to_all is True
     assert config.orphan_games_allowed is True
     assert config.persistence_periodicity == 60
+    assert config.persistence_on_change is False
+
+
+async def test_periodic_persistence_uses_one_hour_by_default(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Enabling persistence selects periodic saving with a 3600s periodicity."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
+
+    await notified(ui_user, ui_state.translate("settings.saved"))
+    config = ui_state.session.get_server_config()
+    assert config.persistence_periodicity == 3600
+    assert config.persistence_on_change is False
+
+
+async def test_the_immediate_mode_replaces_the_periodic_one(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Choosing immediate saving clears the periodicity on the server."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
+    await toggle_switch(ui_user, ui_state.translate("settings.persistence_periodic"))
+    await ui_user.should_see(ui_state.translate("settings.persistence_immediate"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
+
+    await notified(ui_user, ui_state.translate("settings.saved"))
+    config = ui_state.session.get_server_config()
     assert config.persistence_on_change is True
+    assert config.persistence_periodicity == 0
 
 
 async def test_saving_without_any_change_is_reported(

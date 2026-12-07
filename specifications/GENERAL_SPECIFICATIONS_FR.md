@@ -605,18 +605,13 @@ Ce mode, accessible uniquement par l'administrateur du serveur, permet de config
 
 La section `Paramètres du frontend` contient la taille maximale d'un avatar téléversé, en mégaoctets (10 par défaut) : ce réglage est local au frontend et est enregistré dans `frontend-settings.json`. Elle comporte un bouton `Enregistrer les paramètres du frontend`.
 
-La section `Paramètres du serveur multiplayer` contient les paramètres suivants :
-- Nom du serveur
-- Mot de passe du serveur
-- Périodicité de persistance (en secondes)
-- Sauvegarde immédiate des données du serveur après chaque modification d'un objet sérialisé (uniquement si la persistance est activée)
-- Autorisation / interdiction de création de compte (en cas d'interdiction, seul l'administrateur du serveur peut créer des comptes)
-- Autorisation / interdiction de création de parties orphelines, c'est-à-dire sans groupe
-- Autorisation / Interdiction de création de parties avec une connexion de niveau `BASE`
-- Autorisation / Interdiction d'accès à une partie en tant que joueur avec une connexion de niveau `BASE`
-- Autorisation / Interdiction d'accès à une partie en tant qu'observateur avec une connexion de niveau `BASE`
-- Visibilité des participants (joueurs et observateurs) des parties par tous, ou uniquement par les administrateurs du serveur, les administrateurs du groupe de chaque partie et le créateur de chaque partie (par défaut)
-- Un bouton `Enregistrer les paramètres du serveur` pour transmettre les modifications au serveur multiplayer
+La section `Paramètres du serveur multiplayer` est divisée en quatre groupes :
+- `Identification` : nom du serveur et mot de passe du serveur.
+- `Persistance` : une case `Activer la persistance` révèle un choix exclusif entre `Sauvegarde immédiate` (le fichier de sauvegarde est écrit après chaque modification d'un objet sérialisé) et `Sauvegarde périodique`, avec une périodicité en secondes (3600 par défaut). Ces réglages ne prennent effet que si la persistance était activée au démarrage du serveur.
+- `Accès invité` : création de compte (en cas d'interdiction, seul l'administrateur du serveur peut créer des comptes), création de partie, jeu et observation d'une partie pour les clients connectés avec une connexion de niveau `BASE`, c'est-à-dire sans utilisateur authentifié.
+- `Divers` : parties orphelines, c'est-à-dire sans groupe, et visibilité des participants (joueurs et observateurs) des parties par tous, ou uniquement par les administrateurs du serveur, les administrateurs du groupe de chaque partie et le créateur de chaque partie (par défaut).
+
+Un bouton `Enregistrer les paramètres du serveur` transmet les modifications au serveur multiplayer.
 
 Toutes les modifications du serveur doivent être transmises au serveur multiplayer pour être prises en compte. La taille maximale des avatars est, elle, enregistrée uniquement dans le fichier `frontend-settings.json`.
 L'état de la configuration du serveur, telle qu'affichée sur cette page, est récupérée depuis le serveur multiplayer.

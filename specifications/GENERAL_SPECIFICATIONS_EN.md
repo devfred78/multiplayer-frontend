@@ -604,18 +604,13 @@ This mode, accessible only to the server administrator, allows the settings of t
 
 The `Frontend settings` section contains the maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend-settings.json`. It has its own `Save frontend settings` button.
 
-The `Multiplayer server settings` section contains the following settings:
-- Server name
-- Server password
-- Persistence periodicity (in seconds)
-- Saving the server data immediately after every change to a serialized object (effective only when persistence is enabled)
-- Allowing or forbidding account creation (if forbidden, only the server administrator may create accounts)
-- Allowing or forbidding the creation of orphan games, that is, games without a group
-- Allowing or forbidding the creation of games with a `BASE`-level connection
-- Allowing or forbidding access to a game as a player with a `BASE`-level connection
-- Allowing or forbidding access to a game as a spectator with a `BASE`-level connection
-- Making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default)
-- A `Save server settings` button to send the changes to the multiplayer server
+The `Multiplayer server settings` section is divided into four groups:
+- `Identification`: server name and server password.
+- `Persistence`: an `Enable persistence` checkbox reveals an exclusive choice between `Immediate save` (the save file is written after every change to a serialized object) and `Periodic save`, with a periodicity in seconds (3600 by default). These settings only take effect if persistence was enabled when the server started.
+- `Guest access`: account creation (if forbidden, only the server administrator may create accounts), game creation, playing a game and observing a game for clients connected at the `BASE` level, that is, without an authenticated user.
+- `Miscellaneous`: orphan games, that is, games without a group, and making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default).
+
+A `Save server settings` button sends the changes to the multiplayer server.
 
 All the server changes must be sent to the multiplayer server to take effect. The maximum avatar size is only recorded in the `frontend-settings.json` file.
 The server configuration state displayed on this page is retrieved from the multiplayer server.
