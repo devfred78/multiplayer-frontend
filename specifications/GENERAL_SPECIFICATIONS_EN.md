@@ -600,7 +600,9 @@ The consistency of each option (compatibility between the type of the option and
 
 #### Main area in "Server settings" mode
 
-This mode, accessible only to the server administrator, allows the settings of the multiplayer server and those of the frontend to be configured. It is accessible by clicking the `Server settings` button in the menu area. The page shows two separate sections, each with its own save button.
+This mode, accessible only to the server administrator, allows the settings of the frontend and those of the multiplayer server to be configured. It is accessible by clicking the `Server settings` button in the menu area. The page shows two separate sections, each with its own save button.
+
+The `Frontend settings` section contains the maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend-settings.json`. It has its own `Save frontend settings` button.
 
 The `Multiplayer server settings` section contains the following settings:
 - Server name
@@ -614,8 +616,6 @@ The `Multiplayer server settings` section contains the following settings:
 - Allowing or forbidding access to a game as a spectator with a `BASE`-level connection
 - Making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default)
 - A `Save server settings` button to send the changes to the multiplayer server
-
-The `Frontend settings` section contains the maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend-settings.json`. It has its own `Save frontend settings` button.
 
 All the server changes must be sent to the multiplayer server to take effect. The maximum avatar size is only recorded in the `frontend-settings.json` file.
 The server configuration state displayed on this page is retrieved from the multiplayer server.

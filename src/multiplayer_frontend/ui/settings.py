@@ -3,10 +3,10 @@
 This mode is reserved to a server administrator. It shows two clearly
 separated groups of settings:
 
-* the settings of the multiplayer server, read from the server and sent back
-  to it, which is the only owner of its configuration;
 * the settings of the frontend, which are stored locally in the preferences
-  file.
+  file;
+* the settings of the multiplayer server, read from the server and sent back
+  to it, which is the only owner of its configuration.
 
 Each group has its own save button, so a change is only applied where it
 belongs. Changing the name or the password of the multiplayer server
@@ -58,6 +58,8 @@ class SettingsArea:
                 )
                 return
 
+            self._render_frontend_settings()
+
             config = state.server_config
             if config is None:
                 ui.label(state.translate("error.server", reason="")).classes(
@@ -65,7 +67,6 @@ class SettingsArea:
                 )
             else:
                 self._render_server_settings(config)
-            self._render_frontend_settings()
 
     def _render_server_settings(self, config: ServerConfig) -> None:
         """Draws the settings owned by the multiplayer server.
