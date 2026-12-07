@@ -138,6 +138,15 @@ STYLE_SHEET = """
 .mf-avatar-thumb.mf-selected { border-color: #1d4ed8; box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.4); }
 .mf-flag { width: 1.6rem; height: 1rem; object-fit: cover; border-radius: 2px; }
 .mf-panel { border: 1px solid #d4d4d4; border-radius: 0.5rem; padding: 0.75rem; }
+.mf-info { display: inline-flex; align-items: center; color: #6b7280; cursor: help; }
+.mf-info > .q-icon { font-size: 1.1rem; }
+.mf-info > .mf-hover-panel {
+    left: 0;
+    right: auto;
+    width: 24rem;
+    color: #374151;
+    font-weight: normal;
+}
 </style>
 """
 

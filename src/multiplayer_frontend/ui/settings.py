@@ -68,6 +68,32 @@ class SettingsArea:
             else:
                 self._render_server_settings(config)
 
+    @staticmethod
+    def _checkbox(
+        state: ApplicationState, label_key: str, hint_key: str, value: bool
+    ) -> ui.checkbox:
+        """Draws a short checkbox and a badge revealing its full description.
+
+        The badge opens a small panel on hover, so each visible label can stay
+        brief while the details remain available to the administrator.
+
+        Args:
+            state (ApplicationState): The state providing the translations.
+            label_key (str): Translation key of the short label of the setting.
+            hint_key (str): Translation key of the detailed description.
+            value (bool): Initial value of the setting.
+
+        Returns:
+            ui.checkbox: The checkbox holding the value of the setting.
+        """
+        with ui.row().classes("items-center gap-1"):
+            checkbox = ui.checkbox(state.translate(label_key), value=value)
+            with ui.element("div").classes("mf-hoverable mf-info"):
+                ui.icon("info")
+                with ui.column().classes("mf-hover-panel gap-2"):
+                    ui.label(state.translate(hint_key)).classes("text-sm")
+        return checkbox
+
     def _render_server_settings(self, config: ServerConfig) -> None:
         """Draws the settings owned by the multiplayer server.
 
@@ -109,37 +135,48 @@ class SettingsArea:
             ui.label(state.translate("settings.persistence_periodicity_hint")).classes(
                 "text-xs text-gray-500"
             )
-            persistence_on_change = ui.checkbox(
-                state.translate("settings.persistence_on_change"),
-                value=config.persistence_on_change,
-            )
-            ui.label(state.translate("settings.persistence_on_change_hint")).classes(
-                "text-xs text-gray-500"
+            persistence_on_change = self._checkbox(
+                state,
+                "settings.persistence_on_change",
+                "settings.persistence_on_change_hint",
+                config.persistence_on_change,
             )
 
-            registration = ui.checkbox(
-                state.translate("settings.user_registration"),
-                value=config.user_registration_enabled,
+            registration = self._checkbox(
+                state,
+                "settings.user_registration",
+                "settings.user_registration_hint",
+                config.user_registration_enabled,
             )
-            orphan = ui.checkbox(
-                state.translate("settings.orphan_games"),
-                value=config.orphan_games_allowed,
+            orphan = self._checkbox(
+                state,
+                "settings.orphan_games",
+                "settings.orphan_games_hint",
+                config.orphan_games_allowed,
             )
-            base_creation = ui.checkbox(
-                state.translate("settings.base_game_creation"),
-                value=config.unauthenticated_game_creation_allowed,
+            base_creation = self._checkbox(
+                state,
+                "settings.base_game_creation",
+                "settings.base_game_creation_hint",
+                config.unauthenticated_game_creation_allowed,
             )
-            base_player = ui.checkbox(
-                state.translate("settings.base_player_join"),
-                value=config.unauthenticated_player_join_allowed,
+            base_player = self._checkbox(
+                state,
+                "settings.base_player_join",
+                "settings.base_player_join_hint",
+                config.unauthenticated_player_join_allowed,
             )
-            base_observer = ui.checkbox(
-                state.translate("settings.base_observer_join"),
-                value=config.unauthenticated_observer_join_allowed,
+            base_observer = self._checkbox(
+                state,
+                "settings.base_observer_join",
+                "settings.base_observer_join_hint",
+                config.unauthenticated_observer_join_allowed,
             )
-            participants_visible = ui.checkbox(
-                state.translate("settings.participants_visible"),
-                value=config.participants_visible_to_all,
+            participants_visible = self._checkbox(
+                state,
+                "settings.participants_visible",
+                "settings.participants_visible_hint",
+                config.participants_visible_to_all,
             )
 
             async def save() -> None:

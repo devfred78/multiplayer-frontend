@@ -14,6 +14,7 @@ from conftest import (
     press,
     tick,
 )
+from nicegui import ElementFilter, ui
 from nicegui.testing.user import User
 
 from multiplayer_frontend.constants import BYTES_PER_MB, MainAreaMode
@@ -87,6 +88,34 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.save_frontend",
     ):
         await ui_user.should_see(ui_state.translate(key))
+
+
+async def test_each_server_checkbox_has_a_detailed_info_badge(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Each short label is paired with a badge revealing its full description."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    hint_keys = (
+        "settings.persistence_on_change_hint",
+        "settings.user_registration_hint",
+        "settings.orphan_games_hint",
+        "settings.base_game_creation_hint",
+        "settings.base_player_join_hint",
+        "settings.base_observer_join_hint",
+        "settings.participants_visible_hint",
+    )
+    with ui_user:
+        badges = [
+            element
+            for element in ElementFilter(kind=ui.element)
+            if "mf-info" in element.classes
+        ]
+        details = [element.text for element in ElementFilter(kind=ui.label)]
+    assert len(badges) == len(hint_keys)
+    for key in hint_keys:
+        assert ui_state.translate(key) in details
 
 
 async def test_a_changed_setting_is_sent_to_the_server(

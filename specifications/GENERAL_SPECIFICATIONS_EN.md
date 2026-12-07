@@ -600,7 +600,7 @@ The consistency of each option (compatibility between the type of the option and
 
 #### Main area in "Server settings" mode
 
-This mode, accessible only to the server administrator, allows the settings of the frontend and those of the multiplayer server to be configured. It is accessible by clicking the `Server settings` button in the menu area. The page shows two separate sections, each with its own save button.
+This mode, accessible only to the server administrator, allows the settings of the frontend and those of the multiplayer server to be configured. It is accessible by clicking the `Server settings` button in the menu area. The page shows two separate sections, each with its own save button. In the server section, every checkbox has a short label and an information badge: hovering the badge opens a small window detailing the meaning and the effects of the setting.
 
 The `Frontend settings` section contains the maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend-settings.json`. It has its own `Save frontend settings` button.
 
