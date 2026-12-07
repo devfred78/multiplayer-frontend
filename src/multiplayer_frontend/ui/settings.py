@@ -23,7 +23,7 @@ from nicegui import ui
 from ..constants import BYTES_PER_MB, AccessLevel
 from ..models import ServerConfig
 from ..state import ApplicationState
-from .components import guarded
+from .components import INFO_BADGE_MOUSE_ENTER, guarded
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,9 @@ class SettingsArea:
         """
         with ui.row().classes("items-center gap-1"):
             checkbox = ui.checkbox(state.translate(label_key), value=value)
-            with ui.element("div").classes("mf-hoverable mf-info"):
+            with ui.element("div").classes("mf-hoverable mf-info").on(
+                "mouseenter", js_handler=INFO_BADGE_MOUSE_ENTER
+            ):
                 ui.icon("info")
                 with ui.column().classes("mf-hover-panel gap-2"):
                     ui.label(state.translate(hint_key)).classes("text-sm")

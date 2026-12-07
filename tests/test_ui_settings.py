@@ -19,6 +19,7 @@ from nicegui.testing.user import User
 
 from multiplayer_frontend.constants import BYTES_PER_MB, MainAreaMode
 from multiplayer_frontend.state import ApplicationState
+from multiplayer_frontend.ui.components import INFO_BADGE_MOUSE_ENTER
 
 
 def _open_settings(state: ApplicationState, server: ServerHandle) -> None:
@@ -113,9 +114,19 @@ async def test_each_server_checkbox_has_a_detailed_info_badge(
             if "mf-info" in element.classes
         ]
         details = [element.text for element in ElementFilter(kind=ui.label)]
+        listeners = [
+            listener
+            for badge in badges
+            for listener in badge._event_listeners.values()
+            if listener.type == "mouseenter"
+        ]
     assert len(badges) == len(hint_keys)
     for key in hint_keys:
         assert ui_state.translate(key) in details
+    assert len(listeners) == len(hint_keys)
+    assert all(
+        listener.js_handler == INFO_BADGE_MOUSE_ENTER for listener in listeners
+    )
 
 
 async def test_a_changed_setting_is_sent_to_the_server(

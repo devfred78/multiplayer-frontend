@@ -150,6 +150,38 @@ STYLE_SHEET = """
 </style>
 """
 
+# Client-side handler of the information badges. The panel is normally drawn
+# below the badge; when the browser window does not leave enough room there,
+# it is drawn above it. Whatever the case, its position is clamped inside the
+# visible area, and the panel itself becomes scrollable if the window is very
+# small.
+INFO_BADGE_MOUSE_ENTER = """(event) => {
+    const badge = event.currentTarget;
+    const panel = badge.querySelector(':scope > .mf-hover-panel');
+    if (!panel) return;
+    const margin = 8;
+    panel.style.maxHeight = `calc(100vh - ${2 * margin}px)`;
+    panel.style.maxWidth = `calc(100vw - ${2 * margin}px)`;
+    panel.style.overflowY = 'auto';
+    const box = badge.getBoundingClientRect();
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    const left = Math.max(margin, Math.min(box.left, window.innerWidth - width - margin));
+    let top;
+    if (box.bottom + margin + height <= window.innerHeight) {
+        top = box.bottom + margin;
+    } else if (box.top - margin - height >= 0) {
+        top = box.top - margin - height;
+    } else {
+        top = Math.max(margin, Math.min(box.top - height / 2, window.innerHeight - height - margin));
+    }
+    panel.style.position = 'fixed';
+    panel.style.left = `${Math.round(left)}px`;
+    panel.style.top = `${Math.round(top)}px`;
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+}"""
+
 # Background class of a game square, per game colour.
 GAME_COLOR_CLASSES: dict[GameColor, str] = {
     GameColor.GREEN: "mf-game-green",
