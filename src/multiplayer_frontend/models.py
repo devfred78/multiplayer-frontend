@@ -210,6 +210,8 @@ class ServerConfig:
             administrators, the administrators of the group of a game and its
             creator may see them.
         hidden (bool): Whether the server is hidden on the network.
+        persistence_enabled (bool): Whether persistence is currently active on
+            the server.
         persistence_periodicity (int): The periodicity of automatic
             persistence in seconds.
         persistence_on_change (bool): Whether the server saves its persistent
@@ -225,6 +227,7 @@ class ServerConfig:
     unauthenticated_observer_join_allowed: bool = True
     participants_visible_to_all: bool = False
     hidden: bool = False
+    persistence_enabled: bool = False
     persistence_periodicity: int = 0
     persistence_on_change: bool = False
     server_password_set: bool = False
@@ -275,6 +278,9 @@ class ServerConfig:
                 )
             ),
             hidden=bool(payload.get("hidden", defaults.hidden)),
+            persistence_enabled=bool(
+                payload.get("persistence_enabled", defaults.persistence_enabled)
+            ),
             persistence_periodicity=_as_int(
                 payload.get(
                     "persistence_periodicity", defaults.persistence_periodicity

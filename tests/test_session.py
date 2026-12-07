@@ -1130,6 +1130,7 @@ def test_the_configuration_of_the_server_is_updated(
         unauthenticated_player_join_allowed=False,
         unauthenticated_observer_join_allowed=False,
         participants_visible_to_all=True,
+        persistence_enabled=True,
         persistence_periodicity=45,
         persistence_on_change=True,
     )
@@ -1141,6 +1142,7 @@ def test_the_configuration_of_the_server_is_updated(
         "unauthenticated_player_join_allowed",
         "unauthenticated_observer_join_allowed",
         "participants_visible_to_all",
+        "persistence_enabled",
         "persistence_periodicity",
         "persistence_on_change",
     }
@@ -1151,6 +1153,7 @@ def test_the_configuration_of_the_server_is_updated(
     assert config.unauthenticated_player_join_allowed is False
     assert config.unauthenticated_observer_join_allowed is False
     assert config.participants_visible_to_all is True
+    assert config.persistence_enabled is True
     assert config.persistence_periodicity == 45
     assert config.persistence_on_change is True
 

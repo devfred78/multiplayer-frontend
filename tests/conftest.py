@@ -150,13 +150,19 @@ def no_server_name_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def running_server() -> Iterator[ServerHandle]:
+def running_server(tmp_path: Path) -> Iterator[ServerHandle]:
     """Provides a multiplayer server without any server password.
+
+    Persistence stays disabled, but a path in the temporary directory is
+    already assigned so tests may enable it through the settings without
+    writing into the working directory.
 
     Yields:
         ServerHandle: The running server and its address.
     """
-    yield from start_server(name="Test server")
+    yield from start_server(
+        name="Test server", persistence_path=tmp_path / "server.json"
+    )
 
 
 @pytest.fixture

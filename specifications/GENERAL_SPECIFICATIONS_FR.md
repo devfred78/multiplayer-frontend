@@ -607,7 +607,7 @@ La section `Paramètres du frontend` contient la taille maximale d'un avatar té
 
 La section `Paramètres du serveur multiplayer` est divisée en quatre groupes :
 - `Identification` : nom du serveur et mot de passe du serveur.
-- `Persistance` : une case `Activer la persistance` révèle un choix exclusif entre `Sauvegarde immédiate` (le fichier de sauvegarde est écrit après chaque modification d'un objet sérialisé) et `Sauvegarde périodique`, avec une périodicité en secondes (3600 par défaut). Ces réglages ne prennent effet que si la persistance était activée au démarrage du serveur.
+- `Persistance` : une case `Activer la persistance` active ou désactive la persistance sur le serveur et révèle un choix exclusif entre `Sauvegarde immédiate` (le fichier de sauvegarde est écrit après chaque modification d'un objet sérialisé) et `Sauvegarde périodique`, avec une périodicité en secondes (3600 par défaut). L'activation utilise le format choisi au démarrage du serveur (JSON par défaut) et enregistre son chemin dans le fichier de sauvegarde, afin que la persistance soit restaurée au prochain démarrage.
 - `Accès invité` : création de compte (en cas d'interdiction, seul l'administrateur du serveur peut créer des comptes), création de partie, jeu et observation d'une partie pour les clients connectés avec une connexion de niveau `BASE`, c'est-à-dire sans utilisateur authentifié.
 - `Divers` : parties orphelines, c'est-à-dire sans groupe, et visibilité des participants (joueurs et observateurs) des parties par tous, ou uniquement par les administrateurs du serveur, les administrateurs du groupe de chaque partie et le créateur de chaque partie (par défaut).
 

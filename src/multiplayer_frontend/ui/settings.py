@@ -124,8 +124,8 @@ class SettingsArea:
         They are split into four groups: identification, persistence, guest
         access and miscellaneous settings. Persistence is presented as an
         enabling checkbox and an exclusive choice between immediate and
-        periodic saving; the server itself only knows the periodicity and the
-        on-change flag, both mapped from this choice.
+        periodic saving. The checkbox maps to the server's `persistence_enabled`
+        setting, and the choice maps to its periodicity and on-change flag.
 
         Args:
             config (ServerConfig): The configuration read from the server.
@@ -163,9 +163,7 @@ class SettingsArea:
             ui.separator()
 
             # Persistence: an enabling checkbox, then one exclusive mode.
-            initial_enabled = (
-                config.persistence_periodicity > 0 or config.persistence_on_change
-            )
+            initial_enabled = config.persistence_enabled
             initial_immediate = config.persistence_on_change
             initial_periodicity = (
                 config.persistence_periodicity or DEFAULT_PERSISTENCE_PERIODICITY
@@ -295,32 +293,22 @@ class SettingsArea:
                     )
                     return
 
-                if (
-                    enabled != initial_enabled
-                    or immediate != initial_immediate
-                    or typed_periodicity != initial_periodicity
-                ):
-                    if not enabled:
-                        if config.persistence_periodicity != 0:
-                            changes["persistence_periodicity"] = 0
-                        if config.persistence_on_change:
-                            changes["persistence_on_change"] = False
-                    elif immediate:
-                        if not config.persistence_on_change:
-                            changes["persistence_on_change"] = True
+                if enabled != initial_enabled:
+                    changes["persistence_enabled"] = enabled
+                if enabled:
+                    if immediate != initial_immediate:
+                        changes["persistence_on_change"] = immediate
+                    if immediate:
                         if config.persistence_periodicity != 0 and (
                             enabled != initial_enabled
                             or immediate != initial_immediate
                         ):
                             changes["persistence_periodicity"] = 0
-                    else:
-                        if (
-                            typed_periodicity is not None
-                            and typed_periodicity != config.persistence_periodicity
-                        ):
-                            changes["persistence_periodicity"] = typed_periodicity
-                        if config.persistence_on_change:
-                            changes["persistence_on_change"] = False
+                    elif (
+                        typed_periodicity is not None
+                        and typed_periodicity != config.persistence_periodicity
+                    ):
+                        changes["persistence_periodicity"] = typed_periodicity
 
                 for key, field, current in (
                     (

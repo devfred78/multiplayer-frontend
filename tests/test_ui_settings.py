@@ -158,6 +158,7 @@ async def test_a_changed_setting_is_sent_to_the_server(
     assert config.unauthenticated_observer_join_allowed is False
     assert config.participants_visible_to_all is True
     assert config.orphan_games_allowed is True
+    assert config.persistence_enabled is True
     assert config.persistence_periodicity == 60
     assert config.persistence_on_change is False
 
@@ -174,6 +175,7 @@ async def test_periodic_persistence_uses_one_hour_by_default(
 
     await notified(ui_user, ui_state.translate("settings.saved"))
     config = ui_state.session.get_server_config()
+    assert config.persistence_enabled is True
     assert config.persistence_periodicity == 3600
     assert config.persistence_on_change is False
 
@@ -192,8 +194,25 @@ async def test_the_immediate_mode_replaces_the_periodic_one(
 
     await notified(ui_user, ui_state.translate("settings.saved"))
     config = ui_state.session.get_server_config()
+    assert config.persistence_enabled is True
     assert config.persistence_on_change is True
     assert config.persistence_periodicity == 0
+
+
+async def test_persistence_can_be_deactivated_from_the_settings(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The main checkbox also turns persistence off on the server."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
+    await eventually(lambda: ui_state.session.get_server_config().persistence_enabled)
+
+    await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
+    await eventually(lambda: not ui_state.session.get_server_config().persistence_enabled)
 
 
 async def test_saving_without_any_change_is_reported(

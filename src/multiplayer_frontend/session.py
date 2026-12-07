@@ -2115,6 +2115,7 @@ class FrontendSession:
         unauthenticated_player_join_allowed: bool | None = None,
         unauthenticated_observer_join_allowed: bool | None = None,
         participants_visible_to_all: bool | None = None,
+        persistence_enabled: bool | None = None,
         persistence_periodicity: int | None = None,
         persistence_on_change: bool | None = None,
     ) -> tuple[str, ...]:
@@ -2144,6 +2145,8 @@ class FrontendSession:
                 Defaults to `None`.
             participants_visible_to_all (bool | None): Whether every client
                 may see the participants of a game. Defaults to `None`.
+            persistence_enabled (bool | None): Whether the server persists its
+                data. Defaults to `None`.
             persistence_periodicity (int | None): The periodicity of automatic
                 persistence in seconds. Defaults to `None`.
             persistence_on_change (bool | None): Whether the server saves its
@@ -2175,6 +2178,7 @@ class FrontendSession:
                     unauthenticated_observer_join_allowed
                 ),
                 "participants_visible_to_all": participants_visible_to_all,
+                "persistence_enabled": persistence_enabled,
                 "persistence_periodicity": persistence_periodicity,
                 "persistence_on_change": persistence_on_change,
             }
