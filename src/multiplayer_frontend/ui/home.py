@@ -74,6 +74,7 @@ ACTION_LABELS: dict[GameActionKind, str] = {
     GameActionKind.SPECTATE: "game.spectate",
     GameActionKind.MANAGE: "game.manage",
     GameActionKind.LEAVE: "game.leave",
+    GameActionKind.DELETE: "game.delete",
 }
 
 
@@ -827,7 +828,15 @@ class HomeArea:
                         on_click=lambda _=None, chosen=action, target=game: (
                             self._perform(target, chosen)
                         ),
-                    ).props("dense" if action is not GameActionKind.PLAY else "dense color=primary")
+                    ).props(
+                        "dense color=negative"
+                        if action is GameActionKind.DELETE
+                        else (
+                            "dense color=primary"
+                            if action is GameActionKind.PLAY
+                            else "dense"
+                        )
+                    )
                     if not game_action_enabled(game, action):
                         button.disable()
 
@@ -939,6 +948,9 @@ class HomeArea:
         if action is GameActionKind.MANAGE:
             self._open_game_management(game)
             return
+        if action is GameActionKind.DELETE:
+            await self._delete(game)
+            return
         if action is GameActionKind.LEAVE:
             succeeded, _ = await guarded(
                 state, lambda: state.leave_game(game.game_id)
@@ -971,6 +983,26 @@ class HomeArea:
         if succeeded:
             with layout:
                 self._announce_join(game, role)
+        self.__on_change()
+
+    async def _delete(self, game: GameSummary) -> None:
+        """Deletes a finished game, after confirmation.
+
+        Args:
+            game (GameSummary): The finished game to delete.
+        """
+        state = self.__state
+        if not await confirm(
+            state, state.translate("game.confirm_delete", name=game.name)
+        ):
+            return
+        succeeded, _ = await guarded(
+            state,
+            lambda: state.delete_game(game.game_id),
+            failure_key="game.delete_failed",
+        )
+        if succeeded:
+            ui.notify(state.translate("game.deleted", name=game.name), type="positive")
         self.__on_change()
 
     def _announce_join(self, game: GameSummary, role: ParticipationRole) -> None:

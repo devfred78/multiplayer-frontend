@@ -25,6 +25,7 @@ from multiplayer_frontend.constants import (
     WATCHED_NOTIFICATIONS,
     AccessLevel,
     Command,
+    FinishedGameDeletionAuthority,
     GameState,
     UserRole,
     config_path,
@@ -37,6 +38,25 @@ from multiplayer_frontend.constants import (
     settings_config_path,
     split_config_paths,
 )
+
+
+def test_the_deletion_authorities_are_cumulative() -> None:
+    """The three authorities are ordered from the most restrictive one."""
+    assert (
+        FinishedGameDeletionAuthority.SERVER_ADMIN
+        < FinishedGameDeletionAuthority.GROUP_ADMIN
+        < FinishedGameDeletionAuthority.CREATOR
+    )
+    assert (
+        FinishedGameDeletionAuthority.from_value(1)
+        is FinishedGameDeletionAuthority.GROUP_ADMIN
+    )
+    assert (
+        FinishedGameDeletionAuthority.from_value(9)
+        is FinishedGameDeletionAuthority.SERVER_ADMIN
+    )
+    assert Command.GAME_DELETE == "GAME_DELETE"
+    assert "GAME_DELETED" in WATCHED_NOTIFICATIONS
 
 
 # ---------------------------------------------------------------------- #

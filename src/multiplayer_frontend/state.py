@@ -28,6 +28,7 @@ from .config import FrontendConfig
 from .constants import (
     FACTORY_UPDATE_NOTIFICATION,
     GAME_CREATION_FACTORY_UPDATE_NOTIFICATION,
+    GAME_DELETED_NOTIFICATION,
     AccessLevel,
     GameAction,
     MainAreaMode,
@@ -1623,6 +1624,22 @@ class ApplicationState:
         self.session.control_game(game_id, action)
         self.refresh()
 
+    def delete_game(self, game_id: str) -> None:
+        """Deletes a finished game and forgets the local data about it.
+
+        Args:
+            game_id (str): The identifier of the finished game to delete.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the deletion.
+        """
+        self.session.delete_game(game_id)
+        self.session.forget_participation(game_id)
+        self.open_games.discard(game_id)
+        self.config.remove_created_game(self.username, game_id)
+        self.refresh()
+
     def kick(self, game_id: str, target_id: str, reason: str | None = None) -> None:
         """Bans a player or a spectator from a game.
 
@@ -1789,6 +1806,8 @@ class ApplicationState:
         unauthenticated_player_join_allowed: bool | None = None,
         unauthenticated_observer_join_allowed: bool | None = None,
         participants_visible_to_all: bool | None = None,
+        finished_game_deletion_allowed: bool | None = None,
+        finished_game_deletion_authority: int | None = None,
         persistence_enabled: bool | None = None,
         persistence_periodicity: int | None = None,
         persistence_on_change: bool | None = None,
@@ -1816,6 +1835,10 @@ class ApplicationState:
                 `None`.
             participants_visible_to_all (bool | None): Whether every client
                 may see the participants of a game. Defaults to `None`.
+            finished_game_deletion_allowed (bool | None): Whether finished
+                games may be deleted. Defaults to `None`.
+            finished_game_deletion_authority (int | None): Who may delete a
+                finished game when deletion is allowed. Defaults to `None`.
             persistence_enabled (bool | None): Whether the server persists its
                 data. Defaults to `None`.
             persistence_periodicity (int | None): The periodicity of automatic
@@ -1844,6 +1867,8 @@ class ApplicationState:
                 unauthenticated_observer_join_allowed
             ),
             participants_visible_to_all=participants_visible_to_all,
+            finished_game_deletion_allowed=finished_game_deletion_allowed,
+            finished_game_deletion_authority=finished_game_deletion_authority,
             persistence_enabled=persistence_enabled,
             persistence_periodicity=persistence_periodicity,
             persistence_on_change=persistence_on_change,
@@ -1959,7 +1984,8 @@ class ApplicationState:
         `GAME_CREATION_FACTORY_UPDATED` notification the new values taken by
         the games of a group whose game creation form is open: they are
         stored, without any request to the server, for the form to update its
-        choices.
+        choices. A `GAME_DELETED` notification also releases the local data
+        attached to the game before the server data is reloaded.
 
         Args:
             messages (list[dict[str, Any]]): The notifications received.
@@ -1981,6 +2007,15 @@ class ApplicationState:
                     message, "group_id", self.__group_factory_exclusions
                 ):
                     self.group_factory_revision += 1
+            elif kind == GAME_DELETED_NOTIFICATION:
+                payload = message.get("payload")
+                if isinstance(payload, dict):
+                    game_id = payload.get("game_id")
+                    if isinstance(game_id, str):
+                        self.session.forget_participation(game_id)
+                        self.open_games.discard(game_id)
+                        self.config.remove_created_game(self.username, game_id)
+                reload = True
             else:
                 reload = True
         return reload

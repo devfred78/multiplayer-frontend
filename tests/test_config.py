@@ -329,6 +329,19 @@ def test_the_created_games_are_remembered(config: FrontendConfig) -> None:
     assert config.created_games("bob") == ()
 
 
+def test_a_deleted_game_is_forgotten(config: FrontendConfig) -> None:
+    """Deleting a game removes it from the games created by its account."""
+    config.add_created_game("alice", "game-1")
+    config.add_created_game("alice", "game-2")
+
+    config.remove_created_game("alice", "game-1")
+    config.remove_created_game("alice", "unknown")
+    config.remove_created_game("bob", "game-2")
+
+    assert config.created_games("alice") == ("game-2",)
+    assert config.created_games("bob") == ()
+
+
 def test_the_language_of_another_account_can_be_stored_alone(
     config: FrontendConfig,
 ) -> None:

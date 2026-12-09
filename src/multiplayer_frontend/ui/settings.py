@@ -20,7 +20,7 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import BYTES_PER_MB, AccessLevel
+from ..constants import BYTES_PER_MB, AccessLevel, FinishedGameDeletionAuthority
 from ..models import ServerConfig
 from ..state import ApplicationState
 from .components import INFO_BADGE_MOUSE_ENTER, guarded
@@ -126,11 +126,14 @@ class SettingsArea:
     def _render_server_settings(self, config: ServerConfig) -> None:
         """Draws the settings owned by the multiplayer server.
 
-        They are split into four groups: identification, persistence, guest
-        access and miscellaneous settings. Persistence is presented as an
-        enabling checkbox and an exclusive choice between immediate and
-        periodic saving. The checkbox maps to the server's `persistence_enabled`
-        setting, and the choice maps to its periodicity and on-change flag.
+        They are split into five groups: identification, persistence, guest
+        access, finished games and miscellaneous settings. Persistence and the
+        deletion of finished games are each presented as an enabling checkbox
+        and an exclusive choice revealed when the checkbox is ticked. The
+        persistence controls map to the server's `persistence_enabled` setting,
+        its periodicity and its on-change flag; the finished-game controls map
+        to `finished_game_deletion_allowed` and
+        `finished_game_deletion_authority`.
 
         Args:
             config (ServerConfig): The configuration read from the server.
@@ -264,6 +267,56 @@ class SettingsArea:
 
             ui.separator()
 
+            # Finished games: an enabling checkbox, then one exclusive choice
+            # of the actors allowed to delete a finished game.
+            initial_deletion_allowed = config.finished_game_deletion_allowed
+            initial_authority = FinishedGameDeletionAuthority.from_value(
+                config.finished_game_deletion_authority
+            )
+            with ui.column().classes("w-full gap-2"):
+                self._section_title(state, "settings.finished_games_section")
+                deletion_allowed = self._checkbox(
+                    state,
+                    "settings.finished_game_deletion",
+                    "settings.finished_game_deletion_hint",
+                    initial_deletion_allowed,
+                )
+                with ui.column().classes("w-full gap-1 pl-6") as deletion_details:
+                    ui.label(
+                        state.translate("settings.finished_game_deletion_authority")
+                    ).classes("text-xs text-gray-500")
+                    deletion_authority = ui.radio(
+                        {
+                            int(level): state.translate(label_key)
+                            for level, label_key in (
+                                (
+                                    FinishedGameDeletionAuthority.SERVER_ADMIN,
+                                    "settings.finished_game_deletion_server_admin",
+                                ),
+                                (
+                                    FinishedGameDeletionAuthority.GROUP_ADMIN,
+                                    "settings.finished_game_deletion_group_admin",
+                                ),
+                                (
+                                    FinishedGameDeletionAuthority.CREATOR,
+                                    "settings.finished_game_deletion_creator",
+                                ),
+                            )
+                        },
+                        value=int(initial_authority),
+                    ).props("dense")
+
+                def refresh_deletion() -> None:
+                    """Shows the authorized actors only when deletion is on."""
+                    deletion_details.set_visibility(bool(deletion_allowed.value))
+
+                deletion_allowed.on_value_change(
+                    lambda _event: refresh_deletion()
+                )
+                refresh_deletion()
+
+            ui.separator()
+
             # Miscellaneous remaining settings.
             with ui.column().classes("w-full gap-2"):
                 self._section_title(state, "settings.misc_section")
@@ -324,6 +377,18 @@ class SettingsArea:
                         and typed_periodicity != config.persistence_periodicity
                     ):
                         changes["persistence_periodicity"] = typed_periodicity
+
+                allow_deletion = bool(deletion_allowed.value)
+                authority = FinishedGameDeletionAuthority.from_value(
+                    int(deletion_authority.value or 0)
+                )
+                if allow_deletion != initial_deletion_allowed:
+                    changes["finished_game_deletion_allowed"] = allow_deletion
+                if (
+                    allow_deletion
+                    and int(authority) != int(initial_authority)
+                ):
+                    changes["finished_game_deletion_authority"] = int(authority)
 
                 for key, field, current in (
                     (

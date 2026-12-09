@@ -185,6 +185,34 @@ class GameState(StrEnum):
             return cls.PENDING
 
 
+class FinishedGameDeletionAuthority(IntEnum):
+    """Actors allowed to delete a finished game, when deletion is enabled.
+
+    The values are cumulative: each level includes the actors of the previous
+    one. They mirror the values used by the multiplayer server.
+    """
+
+    SERVER_ADMIN = 0
+    GROUP_ADMIN = 1
+    CREATOR = 2
+
+    @classmethod
+    def from_value(cls, value: int) -> FinishedGameDeletionAuthority:
+        """Converts a value read from the server into a member.
+
+        Args:
+            value (int): The value sent in the server configuration.
+
+        Returns:
+            FinishedGameDeletionAuthority: The matching member, or
+            `SERVER_ADMIN` when the value is unknown.
+        """
+        try:
+            return cls(value)
+        except ValueError:
+            return cls.SERVER_ADMIN
+
+
 class GameColor(StrEnum):
     """Colour of the square representing a game in the user interface."""
 
@@ -393,6 +421,7 @@ class Command(StrEnum):
     GAME_JOIN = "GAME_JOIN"
     GAME_LEAVE = "GAME_LEAVE"
     GAME_CONTROL = "GAME_CONTROL"
+    GAME_DELETE = "GAME_DELETE"
     GAME_KICK = "GAME_KICK"
     GAME_FACTORY_GET = "GAME_FACTORY_GET"
     GAME_FACTORY_JOIN = "GAME_FACTORY_JOIN"
@@ -422,6 +451,7 @@ WATCHED_NOTIFICATIONS = (
     "GROUP_GAME_ADDED",
     "GROUP_GAME_REMOVED",
     "GROUP_GAME_UPDATED",
+    "GAME_DELETED",
     "GAME_STATE_CHANGED",
     "GAME_FACTORY_UPDATED",
     "GAME_CREATION_FACTORY_UPDATED",
@@ -433,6 +463,9 @@ FACTORY_UPDATE_NOTIFICATION = "GAME_FACTORY_UPDATED"
 # Notification type announcing that the values taken by the games of a group
 # changed.
 GAME_CREATION_FACTORY_UPDATE_NOTIFICATION = "GAME_CREATION_FACTORY_UPDATED"
+
+# Notification type announcing that a finished game was deleted from the server.
+GAME_DELETED_NOTIFICATION = "GAME_DELETED"
 
 # Subdirectories of the images directory.
 AVATARS_DIR_NAME = "avatars"

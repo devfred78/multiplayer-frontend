@@ -1175,3 +1175,20 @@ def test_the_avatar_falls_back_to_the_default_one(
 ) -> None:
     """Without any choice, the first available avatar is used."""
     assert state.avatar == state.assets.default_avatar
+
+
+def test_a_deleted_game_forgets_its_local_data(
+    state_factory: Callable[[FrontendSession | None], ApplicationState],
+) -> None:
+    """A deletion notification releases the data attached to the game."""
+    state = state_factory()
+    state.config.add_created_game(None, "game-1")
+    state.open_games.add("game-1")
+
+    reload = state.apply_notifications(
+        [{"type": "GAME_DELETED", "payload": {"game_id": "game-1"}}]
+    )
+
+    assert reload is True
+    assert state.open_games == set()
+    assert state.config.created_games(None) == ()

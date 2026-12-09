@@ -79,6 +79,8 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.identification_section",
         "settings.persistence_section",
         "settings.guest_section",
+        "settings.finished_games_section",
+        "settings.finished_game_deletion",
         "settings.misc_section",
         "settings.warning",
         "settings.user_registration",
@@ -115,6 +117,7 @@ async def test_each_server_checkbox_has_a_detailed_info_badge(
         "settings.base_observer_join_hint",
         "settings.orphan_games_hint",
         "settings.participants_visible_hint",
+        "settings.finished_game_deletion_hint",
     )
     with ui_user:
         badges = [
@@ -316,3 +319,74 @@ async def test_the_frontend_setting_is_stored_by_its_own_button(
     await notified(ui_user, ui_state.translate("settings.frontend_saved"))
     assert ui_state.config.max_avatar_file_size == 3 * BYTES_PER_MB
     assert ui_state.session.get_server_config().user_registration_enabled is True
+
+
+async def test_the_deletion_authority_is_revealed_by_the_checkbox(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The radio choice appears only when deletion of finished games is on."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await ui_user.should_not_see(
+        ui_state.translate("settings.finished_game_deletion_authority")
+    )
+    for key in (
+        "settings.finished_game_deletion_server_admin",
+        "settings.finished_game_deletion_group_admin",
+        "settings.finished_game_deletion_creator",
+    ):
+        await ui_user.should_not_see(ui_state.translate(key))
+
+    await tick(ui_user, ui_state.translate("settings.finished_game_deletion"))
+
+    await ui_user.should_see(
+        ui_state.translate("settings.finished_game_deletion_authority")
+    )
+    for key in (
+        "settings.finished_game_deletion_server_admin",
+        "settings.finished_game_deletion_group_admin",
+        "settings.finished_game_deletion_creator",
+    ):
+        await ui_user.should_see(ui_state.translate(key))
+
+
+async def test_the_deletion_settings_are_sent_to_the_server(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The checkbox and the selected authority are both applied."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.finished_game_deletion"))
+    with ui_user:
+        radio = next(element for element in ElementFilter(kind=ui.radio))
+        radio.value = 2
+    await press(ui_user, ui_state.translate("settings.save_server"))
+
+    await notified(ui_user, ui_state.translate("settings.saved"))
+    config = ui_state.session.get_server_config()
+    assert config.finished_game_deletion_allowed is True
+    assert config.finished_game_deletion_authority == 2
+
+
+async def test_deletion_can_be_disabled_from_the_settings(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Clearing the checkbox forbids deletion again on the server."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    ui_state.session.set_server_config(
+        finished_game_deletion_allowed=True,
+        finished_game_deletion_authority=2,
+    )
+    ui_state.refresh()
+    ui_state.mode = MainAreaMode.SERVER_SETTINGS
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.finished_game_deletion"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
+
+    await notified(ui_user, ui_state.translate("settings.saved"))
+    config = ui_state.session.get_server_config()
+    assert config.finished_game_deletion_allowed is False

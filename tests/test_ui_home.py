@@ -1084,3 +1084,35 @@ async def test_the_switch_shows_and_hides_finished_games(
     await toggle_switch(ui_user, label)
     await ui_user.should_not_see(name)
     assert ui_state.show_finished_games is False
+
+
+async def test_no_delete_action_when_deletion_is_disabled(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """An administrator cannot delete a finished game by default."""
+    name = _create_finished_game(ui_state, running_server)
+    await ui_user.open("/")
+
+    await toggle_switch(ui_user, ui_state.translate("home.show_finished_games"))
+    await click_on(ui_user, name)
+
+    await ui_user.should_not_see(ui_state.translate("game.delete"))
+
+
+async def test_an_administrator_can_delete_a_finished_game(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The delete action asks for confirmation and removes the game."""
+    name = _create_finished_game(ui_state, running_server)
+    ui_state.session.set_server_config(finished_game_deletion_allowed=True)
+    ui_state.refresh()
+    await ui_user.open("/")
+
+    await toggle_switch(ui_user, ui_state.translate("home.show_finished_games"))
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.delete"))
+    await ui_user.should_see(ui_state.translate("game.confirm_delete", name=name))
+    await press(ui_user, ui_state.translate("common.confirm"))
+
+    await notified(ui_user, ui_state.translate("game.deleted", name=name))
+    assert name not in {game.name for game in ui_state.session.list_games()}

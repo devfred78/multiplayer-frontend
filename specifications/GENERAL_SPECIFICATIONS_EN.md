@@ -396,6 +396,7 @@ Clicking a game opens an area below where the game's players and spectators are 
 - `Play`: join the game as a player
 - `Spectate`: join the game as a spectator
 - `Manage`: display the game's management options. This button is displayed only if the user created the game or is an administrator of the game's group or of the server.
+- `Delete the game`: permanently delete a finished game. This button is only displayed for a finished game, when deletion is enabled in the server settings and when the user belongs to the actors authorized by the exclusive choice of those settings (server administrator, administrator of the game's group, creator of the game). It asks for confirmation and is not available when the server has not enabled deletion. The `Manage` button of a finished game is still displayed but disabled.
 
 > A user may take part in several games simultaneously, as a player as well as a spectator. Since a given `Player` object of the server can only take part in a single game, the frontend uses a distinct `Player` object for each participation: it reuses a `Player` object of the user taking part in no game (for example after leaving a game), and creates a new one, named after the user, when there is none. When the user is authenticated, each of those objects is attached to their account through the `players_id` attribute, which lets the participations be found again at the next connections.
 
@@ -604,10 +605,11 @@ This mode, accessible only to the server administrator, allows the settings of t
 
 The `Frontend settings` section contains the maximum size of an uploaded avatar, in megabytes (10 by default): this setting is local to the frontend and is saved in `frontend-settings.json`. It has its own `Save frontend settings` button.
 
-The `Multiplayer server settings` section is divided into four groups:
+The `Multiplayer server settings` section is divided into five groups:
 - `Identification`: server name and server password.
 - `Persistence`: an `Enable persistence` checkbox activates or deactivates persistence on the server and reveals an exclusive choice between `Periodic save` and `Immediate save` (the save file is written after every change to a serialized object), presented as a switch placed between the two labels, the selected one being highlighted. Periodic saving uses a periodicity in seconds (3600 by default). Enabling persistence uses the format chosen at server startup (JSON by default) and records its path in the save file, so persistence is restored on the next start.
 - `Guest access`: account creation (if forbidden, only the server administrator may create accounts), game creation, playing a game and observing a game for clients connected at the `BASE` level, that is, without an authenticated user.
+- `Finished games`: an `Allow deletion of finished games` checkbox allows or forbids the permanent deletion of finished games. When ticked, it reveals a radio form with three mutually exclusive choices: `By the server administrator only`, `By the server administrator and the administrator of the group`, `By the server administrator, the administrator of the group and the creator of the game`. The first choice is selected by default and corresponds to authorization level `0` on the server; the other two correspond to levels `1` and `2`. Deleting a finished game is sent to the server through the `GAME_DELETE` request (protocol revision 2.2); a pending or running game can never be deleted.
 - `Miscellaneous`: orphan games, that is, games without a group, and making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default).
 
 A `Save server settings` button sends the changes to the multiplayer server.

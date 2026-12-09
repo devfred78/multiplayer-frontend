@@ -995,6 +995,27 @@ def test_a_game_runs_through_its_states(
         assert games[game_id].state is expected, action
 
 
+def test_a_finished_game_can_be_deleted(admin_session: FrontendSession) -> None:
+    """An administrator may delete a finished game when the server allows it."""
+    admin_session.set_server_config(finished_game_deletion_allowed=True)
+    game_id = admin_session.create_game(unique_name("game"), max_players=2)
+    admin_session.join_game(game_id, ParticipationRole.PLAYER)
+    admin_session.control_game(game_id, GameAction.START)
+    admin_session.control_game(game_id, GameAction.STOP)
+
+    assert game_id in {game.game_id for game in admin_session.list_games()}
+    admin_session.delete_game(game_id)
+    assert game_id not in {game.game_id for game in admin_session.list_games()}
+
+
+def test_deleting_a_game_needs_an_identifier(
+    admin_session: FrontendSession,
+) -> None:
+    """An empty identifier is refused before any request."""
+    with pytest.raises(ValueError):
+        admin_session.delete_game("")
+
+
 def test_the_minimum_number_of_players_is_published(
     connected_session: FrontendSession,
 ) -> None:
@@ -1116,6 +1137,8 @@ def test_the_configuration_of_the_server_is_read(
     assert config.user_registration_enabled is True
     assert config.orphan_games_allowed is True
     assert config.participants_visible_to_all is False
+    assert config.finished_game_deletion_allowed is False
+    assert config.finished_game_deletion_authority == 0
     assert config.server_password_set is False
 
 
@@ -1130,6 +1153,8 @@ def test_the_configuration_of_the_server_is_updated(
         unauthenticated_player_join_allowed=False,
         unauthenticated_observer_join_allowed=False,
         participants_visible_to_all=True,
+        finished_game_deletion_allowed=True,
+        finished_game_deletion_authority=2,
         persistence_enabled=True,
         persistence_periodicity=45,
         persistence_on_change=True,
@@ -1142,6 +1167,8 @@ def test_the_configuration_of_the_server_is_updated(
         "unauthenticated_player_join_allowed",
         "unauthenticated_observer_join_allowed",
         "participants_visible_to_all",
+        "finished_game_deletion_allowed",
+        "finished_game_deletion_authority",
         "persistence_enabled",
         "persistence_periodicity",
         "persistence_on_change",
@@ -1153,6 +1180,8 @@ def test_the_configuration_of_the_server_is_updated(
     assert config.unauthenticated_player_join_allowed is False
     assert config.unauthenticated_observer_join_allowed is False
     assert config.participants_visible_to_all is True
+    assert config.finished_game_deletion_allowed is True
+    assert config.finished_game_deletion_authority == 2
     assert config.persistence_enabled is True
     assert config.persistence_periodicity == 45
     assert config.persistence_on_change is True

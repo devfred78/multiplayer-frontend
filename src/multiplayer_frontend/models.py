@@ -12,6 +12,7 @@ from typing import Any
 from .constants import (
     PLAYER_NAME_ATTRIBUTE,
     AccessLevel,
+    FinishedGameDeletionAuthority,
     GameColor,
     GameState,
     OptionKind,
@@ -209,6 +210,11 @@ class ServerConfig:
             participants of a game. When `False`, only the server
             administrators, the administrators of the group of a game and its
             creator may see them.
+        finished_game_deletion_allowed (bool): Whether finished games may be
+            deleted.
+        finished_game_deletion_authority (int): Who may delete a finished game
+            when deletion is allowed: the server administrator alone, the
+            administrators of the group of the game, and its creator.
         hidden (bool): Whether the server is hidden on the network.
         persistence_enabled (bool): Whether persistence is currently active on
             the server.
@@ -226,6 +232,8 @@ class ServerConfig:
     unauthenticated_player_join_allowed: bool = True
     unauthenticated_observer_join_allowed: bool = True
     participants_visible_to_all: bool = False
+    finished_game_deletion_allowed: bool = False
+    finished_game_deletion_authority: int = FinishedGameDeletionAuthority.SERVER_ADMIN
     hidden: bool = False
     persistence_enabled: bool = False
     persistence_periodicity: int = 0
@@ -275,6 +283,20 @@ class ServerConfig:
                 payload.get(
                     "participants_visible_to_all",
                     defaults.participants_visible_to_all,
+                )
+            ),
+            finished_game_deletion_allowed=bool(
+                payload.get(
+                    "finished_game_deletion_allowed",
+                    defaults.finished_game_deletion_allowed,
+                )
+            ),
+            finished_game_deletion_authority=FinishedGameDeletionAuthority.from_value(
+                _as_int(
+                    payload.get(
+                        "finished_game_deletion_authority",
+                        defaults.finished_game_deletion_authority,
+                    )
                 )
             ),
             hidden=bool(payload.get("hidden", defaults.hidden)),

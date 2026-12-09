@@ -4,6 +4,7 @@ import pytest
 
 from multiplayer_frontend.constants import (
     AccessLevel,
+    FinishedGameDeletionAuthority,
     GameAction,
     GameState,
     MainAreaMode,
@@ -24,6 +25,7 @@ from multiplayer_frontend.viewmodel import (
     access_level_label_key,
     can_administer_group,
     can_create_account,
+    can_delete_finished_game,
     displayed_player_options,
     format_capacity,
     game_action_enabled,
@@ -539,6 +541,92 @@ def test_a_finished_game_can_no_longer_be_managed() -> None:
         game(state=GameState.FINISHED), GameActionKind.MANAGE
     )
     assert game_action_enabled(game(state=GameState.FINISHED), GameActionKind.LEAVE)
+
+
+@pytest.mark.parametrize(
+    ("allowed", "authority", "level", "is_creator", "administers", "expected"),
+    [
+        (False, 2, AccessLevel.ADMIN, True, True, False),
+        (True, 0, AccessLevel.ADMIN, False, False, True),
+        (True, 0, AccessLevel.GROUP_ADMIN, False, True, False),
+        (True, 0, AccessLevel.BASE, True, False, False),
+        (True, 1, AccessLevel.GROUP_ADMIN, False, True, True),
+        (True, 1, AccessLevel.GROUP_ADMIN, False, False, False),
+        (True, 1, AccessLevel.BASE, True, False, False),
+        (True, 2, AccessLevel.BASE, True, False, True),
+        (True, 2, AccessLevel.PLAYER, False, False, False),
+        (True, 2, AccessLevel.BASE, False, False, False),
+    ],
+)
+def test_who_may_delete_a_finished_game(
+    allowed: bool,
+    authority: int,
+    level: AccessLevel,
+    is_creator: bool,
+    administers: bool,
+    expected: bool,
+) -> None:
+    """The server setting decides which actors may delete a finished game.
+
+    Args:
+        allowed (bool): Whether deletion is enabled on the server.
+        authority (int): The authority chosen on the server.
+        level (AccessLevel): The access level of the frontend.
+        is_creator (bool): Whether the user created the game.
+        administers (bool): Whether the user administers the group.
+        expected (bool): Whether the user may delete the game.
+    """
+    config = ServerConfig(
+        finished_game_deletion_allowed=allowed,
+        finished_game_deletion_authority=authority,
+    )
+
+    assert (
+        can_delete_finished_game(
+            level,
+            config,
+            is_creator=is_creator,
+            administers_group=administers,
+        )
+        is expected
+    )
+
+
+def test_deletion_is_refused_without_a_configuration() -> None:
+    """A server whose configuration is unknown never offers deletion."""
+    assert (
+        can_delete_finished_game(
+            AccessLevel.ADMIN, None, is_creator=True, administers_group=True
+        )
+        is False
+    )
+
+
+def test_only_a_finished_game_offers_deletion() -> None:
+    """The delete button is only offered on a finished game."""
+    config = ServerConfig(
+        finished_game_deletion_allowed=True,
+        finished_game_deletion_authority=FinishedGameDeletionAuthority.CREATOR,
+    )
+
+    for state in (
+        GameState.PENDING,
+        GameState.IN_PROGRESS,
+        GameState.PAUSING,
+    ):
+        assert GameActionKind.DELETE not in game_actions(
+            game(state=state), AccessLevel.ADMIN, config, is_creator=True
+        )
+
+    actions = game_actions(
+        game(state=GameState.FINISHED),
+        AccessLevel.ADMIN,
+        config,
+        is_creator=True,
+    )
+    assert GameActionKind.DELETE in actions
+    assert GameActionKind.MANAGE in actions
+    assert game_action_enabled(game(state=GameState.FINISHED), GameActionKind.DELETE)
 
 
 @pytest.mark.parametrize(

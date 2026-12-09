@@ -793,6 +793,20 @@ class FrontendConfig:
             games.append(game_id)
             self._touch()
 
+    def remove_created_game(self, username: str | None, game_id: str) -> None:
+        """Forgets that an account created a deleted game.
+
+        Args:
+            username (str | None): The account name, or `None` for an
+                unauthenticated user.
+            game_id (str): The identifier of the deleted game.
+        """
+        games = self._account_view(username).get("created_games")
+        if not isinstance(games, list) or game_id not in games:
+            return
+        self._account(username)["created_games"].remove(game_id)
+        self._touch()
+
     # ------------------------------------------------------------------ #
     # Group and game metadata
     # ------------------------------------------------------------------ #
