@@ -30,6 +30,11 @@ logger = logging.getLogger(__name__)
 # Periodicity offered when the administrator enables periodic persistence.
 DEFAULT_PERSISTENCE_PERIODICITY = 3600
 
+# Classes of the two labels around the persistence mode switch: the selected
+# one is highlighted, the other one is muted.
+MODE_SELECTED_CLASSES = "text-sm font-semibold text-blue-700"
+MODE_UNSELECTED_CLASSES = "text-sm text-gray-500"
+
 
 class SettingsArea:
     """Draws and redraws the main area in "Server settings" mode."""
@@ -177,14 +182,15 @@ class SettingsArea:
                     initial_enabled,
                 )
                 with ui.column().classes("w-full gap-2 pl-6") as persistence_details:
-                    with ui.row().classes("items-center gap-1"):
+                    with ui.row().classes("items-center gap-2"):
+                        periodic_label = ui.label(
+                            state.translate("settings.persistence_periodic")
+                        )
                         persistence_mode = ui.switch(
-                            state.translate(
-                                "settings.persistence_immediate"
-                                if initial_immediate
-                                else "settings.persistence_periodic"
-                            ),
-                            value=initial_immediate,
+                            value=initial_immediate
+                        ).classes("mf-persistence-mode")
+                        immediate_label = ui.label(
+                            state.translate("settings.persistence_immediate")
                         )
                         self._info_badge(state, "settings.persistence_mode_hint")
                     with ui.column().classes("w-full gap-1") as periodicity_field:
@@ -199,16 +205,25 @@ class SettingsArea:
                         ).classes("text-xs text-gray-500")
 
                 def refresh_persistence() -> None:
-                    """Shows the details only when persistence is enabled."""
+                    """Shows the details and highlights the selected mode."""
                     immediate = bool(persistence_mode.value)
                     persistence_details.set_visibility(bool(persistence_enabled.value))
                     periodicity_field.set_visibility(
                         bool(persistence_enabled.value) and not immediate
                     )
-                    persistence_mode.text = state.translate(
-                        "settings.persistence_immediate"
-                        if immediate
-                        else "settings.persistence_periodic"
+                    periodic_label.classes(
+                        replace=(
+                            MODE_UNSELECTED_CLASSES
+                            if immediate
+                            else MODE_SELECTED_CLASSES
+                        )
+                    )
+                    immediate_label.classes(
+                        replace=(
+                            MODE_SELECTED_CLASSES
+                            if immediate
+                            else MODE_UNSELECTED_CLASSES
+                        )
                     )
 
                 persistence_enabled.on_value_change(

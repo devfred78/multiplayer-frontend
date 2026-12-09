@@ -606,7 +606,7 @@ The `Frontend settings` section contains the maximum size of an uploaded avatar,
 
 The `Multiplayer server settings` section is divided into four groups:
 - `Identification`: server name and server password.
-- `Persistence`: an `Enable persistence` checkbox activates or deactivates persistence on the server and reveals an exclusive choice between `Immediate save` (the save file is written after every change to a serialized object) and `Periodic save`, with a periodicity in seconds (3600 by default). Enabling persistence uses the format chosen at server startup (JSON by default) and records its path in the save file, so persistence is restored on the next start.
+- `Persistence`: an `Enable persistence` checkbox activates or deactivates persistence on the server and reveals an exclusive choice between `Periodic save` and `Immediate save` (the save file is written after every change to a serialized object), presented as a switch placed between the two labels, the selected one being highlighted. Periodic saving uses a periodicity in seconds (3600 by default). Enabling persistence uses the format chosen at server startup (JSON by default) and records its path in the save file, so persistence is restored on the next start.
 - `Guest access`: account creation (if forbidden, only the server administrator may create accounts), game creation, playing a game and observing a game for clients connected at the `BASE` level, that is, without an authenticated user.
 - `Miscellaneous`: orphan games, that is, games without a group, and making the participants (players and spectators) of the games visible to everyone, or only to the server administrators, the administrators of the group of each game and the creator of each game (default).
 

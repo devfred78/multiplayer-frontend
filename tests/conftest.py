@@ -579,6 +579,23 @@ async def toggle_switch(user: User, text: str) -> None:
     UserInteraction(user, {target}, None).click()
 
 
+async def toggle_persistence_mode(user: User) -> None:
+    """Clicks the persistence mode switch, located by its dedicated class.
+
+    Args:
+        user (User): The simulated user.
+    """
+    target = await _newest(
+        lambda: [
+            element
+            for element in _visible(user, ui.switch)
+            if "mf-persistence-mode" in element.classes
+        ],
+        "persistence mode switch",
+    )
+    UserInteraction(user, {target}, None).click()
+
+
 async def fill(user: User, label: str, value: object) -> None:
     """Replaces the value of the input field whose label is a text.
 

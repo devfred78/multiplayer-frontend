@@ -13,7 +13,7 @@ from conftest import (
     notified,
     press,
     tick,
-    toggle_switch,
+    toggle_persistence_mode,
 )
 from nicegui import ElementFilter, ui
 from nicegui.testing.user import User
@@ -188,8 +188,25 @@ async def test_the_immediate_mode_replaces_the_periodic_one(
     await ui_user.open("/")
 
     await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
-    await toggle_switch(ui_user, ui_state.translate("settings.persistence_periodic"))
-    await ui_user.should_see(ui_state.translate("settings.persistence_immediate"))
+    with ui_user:
+        periodic = next(
+            element
+            for element in ElementFilter(kind=ui.label)
+            if element.text == ui_state.translate("settings.persistence_periodic")
+        )
+        immediate = next(
+            element
+            for element in ElementFilter(kind=ui.label)
+            if element.text == ui_state.translate("settings.persistence_immediate")
+        )
+    assert "font-semibold" in periodic.classes
+    assert "font-semibold" not in immediate.classes
+
+    await toggle_persistence_mode(ui_user)
+    with ui_user:
+        assert "font-semibold" in immediate.classes
+        assert "font-semibold" not in periodic.classes
+
     await press(ui_user, ui_state.translate("settings.save_server"))
 
     await notified(ui_user, ui_state.translate("settings.saved"))
@@ -206,9 +223,21 @@ async def test_persistence_can_be_deactivated_from_the_settings(
     _open_settings(ui_state, running_server)
     await ui_user.open("/")
 
+    def persistence_checkbox_is_checked() -> bool:
+        with ui_user:
+            checkboxes = [
+                element
+                for element in ElementFilter(kind=ui.checkbox)
+                if element.text == ui_state.translate("settings.persistence_enabled")
+            ]
+        return bool(max(checkboxes, key=lambda element: element.id).value)
+
     await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
     await press(ui_user, ui_state.translate("settings.save_server"))
-    await eventually(lambda: ui_state.session.get_server_config().persistence_enabled)
+    await eventually(
+        lambda: ui_state.session.get_server_config().persistence_enabled
+        and persistence_checkbox_is_checked()
+    )
 
     await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
     await press(ui_user, ui_state.translate("settings.save_server"))
