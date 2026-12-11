@@ -4,8 +4,8 @@ The frontend stores everything that must survive a restart and that the
 multiplayer server does not manage. The information is split by nature:
 
 * the server file holds the connection to the multiplayer server;
-* the settings file holds the local preferences (languages, maximum avatar
-  size);
+* the settings file holds the local preferences (languages, site name,
+  maximum avatar size);
 * the data file holds the accounts, the groups and the games, including the
   interface customisations of each account, the identifier used to store its
   uploaded avatar, and the illustrations and bans the protocol does not
@@ -44,6 +44,10 @@ DEFAULT_LANGUAGE = "en"
 # Languages shipped with the frontend.
 DEFAULT_AVAILABLE_LANGUAGES = ("en", "fr")
 
+# Name of the site shown in the browser when no name is configured and the
+# frontend is not connected to a multiplayer server.
+DEFAULT_SITE_NAME = "frontend"
+
 # Key used to store the customisations of an unauthenticated user.
 GUEST_KEY = "guest"
 
@@ -58,7 +62,13 @@ REPLACE_RETRY_DELAY = 0.01
 # Keys written in each file. `version` is duplicated on purpose: every file
 # is self-describing and a mismatch between the three versions is easy to see.
 SERVER_KEYS = ("version", "server")
-SETTINGS_KEYS = ("version", "available_languages", "language", "max_avatar_file_size")
+SETTINGS_KEYS = (
+    "version",
+    "available_languages",
+    "language",
+    "site_name",
+    "max_avatar_file_size",
+)
 DATA_KEYS = ("version", "accounts", "groups", "games")
 
 
@@ -149,6 +159,7 @@ class FrontendConfig:
             "version": CONFIG_VERSION,
             "available_languages": list(DEFAULT_AVAILABLE_LANGUAGES),
             "language": DEFAULT_LANGUAGE,
+            "site_name": "",
             "max_avatar_file_size": DEFAULT_MAX_AVATAR_FILE_SIZE,
             "server": {
                 "host": DEFAULT_SERVER_HOST,
@@ -486,6 +497,41 @@ class FrontendConfig:
                 f"{', '.join(self.available_languages)}."
             )
         self.__data["language"] = code
+        self._touch()
+
+    # ------------------------------------------------------------------ #
+    # Site name
+    # ------------------------------------------------------------------ #
+    @property
+    def site_name(self) -> str:
+        """The name chosen for the site, shown in the browser navigation bar.
+
+        An empty value means that the name of the connected multiplayer
+        server is used, or `frontend` when the frontend is disconnected. That
+        effective name is computed by `ApplicationState.site_name`.
+
+        Returns:
+            str: The configured name, or an empty string when the name is
+            automatic.
+        """
+        name = self.__data.get("site_name")
+        return name if isinstance(name, str) else ""
+
+    @site_name.setter
+    def site_name(self, name: str) -> None:
+        """Changes the name shown in the browser navigation bar.
+
+        Args:
+            name (str): The new name. An empty string restores the automatic
+                name, that is the name of the connected multiplayer server, or
+                `frontend` when disconnected.
+
+        Raises:
+            TypeError: If the name is not a string.
+        """
+        if not isinstance(name, str):
+            raise TypeError(f"The site name must be a string, got {name!r}.")
+        self.__data["site_name"] = name.strip()
         self._touch()
 
     # ------------------------------------------------------------------ #

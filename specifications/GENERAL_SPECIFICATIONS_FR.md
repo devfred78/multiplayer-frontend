@@ -604,7 +604,7 @@ La cohérence de chaque option (compatibilité entre le type de l'option et l'at
 
 Ce mode, accessible uniquement par l'administrateur du serveur, permet de configurer les paramètres du frontend et ceux du serveur multiplayer. Il est accessible en cliquant sur le bouton `Réglages du serveur` dans la zone de menu. La page présente deux sections distinctes, chacune avec son propre bouton d'enregistrement. Dans la section du serveur, chaque case à cocher porte un libellé court et une pastille d'information : en glissant le curseur sur la pastille, une petite fenêtre détaille la signification et les effets du paramètre. Cette fenêtre reste toujours dans la partie visible du navigateur, en s'ouvrant au-dessus de la pastille lorsqu'il n'y a pas assez de place en dessous.
 
-La section `Paramètres du frontend` contient la taille maximale d'un avatar téléversé, en mégaoctets (10 par défaut) : ce réglage est local au frontend et est enregistré dans `frontend-settings.json`. Elle comporte un bouton `Enregistrer les paramètres du frontend`.
+La section `Paramètres du frontend` contient le nom du site affiché dans la barre de navigation du navigateur et la taille maximale d'un avatar téléversé, en mégaoctets (10 par défaut) : ces réglages sont locaux au frontend et sont enregistrés dans `frontend-settings.json`. Le nom du site est vide par défaut : le navigateur affiche alors le nom du serveur multiplayer connecté, ou `frontend` lorsque le frontend n'est pas connecté. Saisir un nom remplace ce nom automatique. Elle comporte un bouton `Enregistrer les paramètres du frontend`.
 
 La section `Paramètres du serveur multiplayer` est divisée en cinq groupes :
 - `Identification` : nom du serveur et mot de passe du serveur.
@@ -615,7 +615,7 @@ La section `Paramètres du serveur multiplayer` est divisée en cinq groupes :
 
 Un bouton `Enregistrer les paramètres du serveur` transmet les modifications au serveur multiplayer.
 
-Toutes les modifications du serveur doivent être transmises au serveur multiplayer pour être prises en compte. La taille maximale des avatars est, elle, enregistrée uniquement dans le fichier `frontend-settings.json`.
+Toutes les modifications du serveur doivent être transmises au serveur multiplayer pour être prises en compte. Le nom du site et la taille maximale des avatars sont, eux, enregistrés uniquement dans le fichier `frontend-settings.json`.
 L'état de la configuration du serveur, telle qu'affichée sur cette page, est récupérée depuis le serveur multiplayer.
 
 ### Authentification et gestion des comptes utilisateurs

@@ -24,7 +24,7 @@ from .avatar_upload import (
     is_uploaded_avatar,
     parse_reference,
 )
-from .config import FrontendConfig
+from .config import DEFAULT_SITE_NAME, FrontendConfig
 from .constants import (
     FACTORY_UPDATE_NOTIFICATION,
     GAME_CREATION_FACTORY_UPDATE_NOTIFICATION,
@@ -348,6 +348,33 @@ class ApplicationState:
         if isinstance(stored, str) and stored:
             return stored
         return f"{self.session.host}:{self.session.port}"
+
+    @property
+    def default_site_name(self) -> str:
+        """The name used in the browser when no name is configured.
+
+        It is the name of the connected multiplayer server, or `frontend`
+        when there is no connection.
+
+        Returns:
+            str: The automatic name of the site.
+        """
+        if self.is_connected:
+            return self.server_display_name
+        return DEFAULT_SITE_NAME
+
+    @property
+    def site_name(self) -> str:
+        """The name shown in the browser navigation bar.
+
+        The name configured in the frontend preferences takes precedence.
+        When it is empty, the name of the connected multiplayer server is
+        used, and `frontend` when the frontend is disconnected.
+
+        Returns:
+            str: The effective name of the site.
+        """
+        return self.config.site_name or self.default_site_name
 
     @property
     def avatar(self) -> str | None:
@@ -1922,6 +1949,7 @@ class ApplicationState:
             self.show_finished_games,
             self.translator.language,
             self.mode,
+            self.config.site_name,
             self.server_display_name,
             self.connected_users,
             tuple(

@@ -394,6 +394,8 @@
   "settings.title": "Settings",
   "settings.server_section": "Multiplayer server settings",
   "settings.frontend_section": "Frontend settings",
+  "settings.site_name": "Site name (browser tab)",
+  "settings.site_name_hint": "Frontend setting, stored locally: title of the browser tab. Leave empty to use the name of the connected multiplayer server, or \"frontend\" when the frontend is disconnected.",
   "settings.identification_section": "Identification",
   "settings.server_name": "Server name",
   "settings.server_password": "Server password",

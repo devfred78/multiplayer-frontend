@@ -451,6 +451,14 @@ class SettingsArea:
             ui.label(state.translate("settings.frontend_section")).classes(
                 "text-lg font-medium text-gray-700"
             )
+            site_name = ui.input(
+                label=state.translate("settings.site_name"),
+                value=state.config.site_name,
+                placeholder=state.default_site_name,
+            ).classes("w-full")
+            ui.label(state.translate("settings.site_name_hint")).classes(
+                "text-xs text-gray-500"
+            )
             max_avatar_size = ui.number(
                 label=state.translate("settings.avatar_max_size"),
                 value=state.config.max_avatar_file_size / BYTES_PER_MB,
@@ -474,14 +482,21 @@ class SettingsArea:
                     )
                     return
                 size = typed_size * BYTES_PER_MB
-                if size == state.config.max_avatar_file_size:
+                name = (site_name.value or "").strip()
+                if (
+                    size == state.config.max_avatar_file_size
+                    and name == state.config.site_name
+                ):
                     ui.notify(
                         state.translate("settings.nothing_to_save"), type="warning"
                     )
                     return
 
                 def store() -> None:
-                    state.config.max_avatar_file_size = size
+                    if size != state.config.max_avatar_file_size:
+                        state.config.max_avatar_file_size = size
+                    if name != state.config.site_name:
+                        state.config.site_name = name
 
                 succeeded, _ = await guarded(
                     state, store, failure_key="settings.frontend_failed"

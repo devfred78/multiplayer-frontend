@@ -246,6 +246,61 @@ def test_a_stored_language_outside_the_available_ones_is_ignored(
     assert config.language == DEFAULT_LANGUAGE
 
 
+def test_the_site_name_is_empty_by_default(
+    config: FrontendConfig, settings_config_path: Path
+) -> None:
+    """An empty name lets the frontend use the automatic name."""
+    assert config.site_name == ""
+    assert json.loads(settings_config_path.read_text(encoding="utf-8"))["site_name"] == ""
+
+
+def test_a_stored_site_name_is_loaded(
+    config_path: Path, settings_config_path: Path
+) -> None:
+    """The name written in the preferences file is read."""
+    settings_config_path.write_text(
+        json.dumps({"site_name": "My site"}), encoding="utf-8"
+    )
+
+    config = FrontendConfig(config_path)
+
+    assert config.site_name == "My site"
+
+
+def test_the_site_name_is_saved_on_change(
+    config: FrontendConfig, settings_config_path: Path
+) -> None:
+    """Changing the name writes it to the preferences file at once."""
+    config.site_name = "  My site  "
+
+    assert config.site_name == "My site"
+    assert json.loads(settings_config_path.read_text(encoding="utf-8"))["site_name"] == (
+        "My site"
+    )
+
+
+def test_an_invalid_site_name_raises(config: FrontendConfig) -> None:
+    """The name must be a string, empty allowed to restore the default."""
+    with pytest.raises(TypeError):
+        config.site_name = None  # type: ignore[assignment]
+
+    config.site_name = ""
+    assert config.site_name == ""
+
+
+def test_an_invalid_stored_site_name_is_ignored(
+    config_path: Path, settings_config_path: Path
+) -> None:
+    """A name of the wrong type falls back to the automatic name."""
+    settings_config_path.write_text(
+        json.dumps({"site_name": 42}), encoding="utf-8"
+    )
+
+    config = FrontendConfig(config_path)
+
+    assert config.site_name == ""
+
+
 def test_remembering_a_server(config: FrontendConfig) -> None:
     """The characteristics of a connection are stored."""
     config.remember_server(

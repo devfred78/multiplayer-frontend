@@ -125,7 +125,7 @@ The frontend persists its data in three JSON files under `/data`:
 | File | Content |
 | --- | --- |
 | `frontend-server.json` | Connection to the multiplayer server |
-| `frontend-settings.json` | Language and other local preferences |
+| `frontend-settings.json` | Language, site name shown in the browser and other local preferences |
 | `frontend-data.json` | Accounts, groups and games |
 
 A former single `frontend.json` is detected at start-up, split into these

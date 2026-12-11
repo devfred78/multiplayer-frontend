@@ -96,9 +96,7 @@ def index() -> None:
     Raises:
         ConfigurationError: If the state of the application cannot be built.
     """
-    shared = state()
-    ui.page_title(shared.translate("app.title"))
-    PageView(shared)
+    PageView(state())
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -202,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     ui.run(
         host=arguments.host,
         port=arguments.port,
-        title=_state.translate("app.title"),
+        title=_state.site_name,
         show=not arguments.no_browser,
         reload=False,
         favicon="🎲",

@@ -138,9 +138,10 @@ async def test_the_page_shows_the_window_of_the_shared_state(
     monkeypatch.setattr(application, "_state", shared)
 
     async with user_simulation(root=application.index) as user:
-        await user.open("/")
+        client = await user.open("/")
         await user.should_see(shared.translate("connect.title"))
         await user.should_see(shared.translate("menu.title"))
+        assert client.title == "frontend"
 
 
 # ---------------------------------------------------------------------- #
@@ -229,7 +230,7 @@ def test_the_frontend_starts_its_web_server(
     assert options["port"] == 9000
     assert options["show"] is False
     assert options["reload"] is False
-    assert options["title"] == application.state().translate("app.title")
+    assert options["title"] == application.state().site_name
 
 
 def test_a_missing_images_directory_is_reported(

@@ -258,6 +258,43 @@ def test_an_administrator_reads_the_real_name_of_the_server(
     assert admin_state.connected_users is not None
 
 
+def test_the_site_name_is_frontend_without_a_connection(
+    state: ApplicationState,
+) -> None:
+    """A disconnected frontend shows `frontend` until a name is configured."""
+    assert state.default_site_name == "frontend"
+    assert state.site_name == "frontend"
+
+
+def test_the_site_name_follows_the_connected_server(
+    connected_state: ApplicationState, admin_state: ApplicationState
+) -> None:
+    """Without a configured name, the server names the site."""
+    assert connected_state.site_name == connected_state.server_display_name
+    assert admin_state.site_name == "Test server"
+
+
+def test_a_configured_site_name_overrides_the_server_name(
+    admin_state: ApplicationState,
+) -> None:
+    """A configured name is used whether the frontend is connected or not."""
+    admin_state.config.site_name = "My site"
+
+    assert admin_state.site_name == "My site"
+    admin_state.disconnect()
+    assert admin_state.site_name == "My site"
+
+
+def test_an_empty_site_name_restores_the_automatic_name(
+    state: ApplicationState,
+) -> None:
+    """Clearing the name gives the default back."""
+    state.config.site_name = "My site"
+    state.config.site_name = ""
+
+    assert state.site_name == "frontend"
+
+
 # ---------------------------------------------------------------------- #
 # Language, accounts and profile
 # ---------------------------------------------------------------------- #

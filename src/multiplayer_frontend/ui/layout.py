@@ -45,6 +45,7 @@ class PageView:
         self.state: ApplicationState = state
         self.__client_id: str = ui.context.client.id
         ui.add_head_html(STYLE_SHEET)
+        ui.page_title(state.site_name)
 
         with ui.column().classes("w-full p-4 gap-4"):
             with ui.row().classes("w-full items-start justify-between gap-4"):
@@ -73,7 +74,8 @@ class PageView:
     # Drawing
     # ------------------------------------------------------------------ #
     def render(self) -> None:
-        """Redraws every area of the window."""
+        """Redraws every area of the window and its browser title."""
+        ui.page_title(self.state.site_name)
         self.__server_info.render()
         self.__finished_games.render()
         self.__connection.render()

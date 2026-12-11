@@ -91,6 +91,8 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.password_not_set",
         "settings.persistence_enabled",
         "settings.avatar_max_size",
+        "settings.site_name",
+        "settings.site_name_hint",
         "settings.save_server",
         "settings.save_frontend",
     ):
@@ -319,6 +321,30 @@ async def test_the_frontend_setting_is_stored_by_its_own_button(
     await notified(ui_user, ui_state.translate("settings.frontend_saved"))
     assert ui_state.config.max_avatar_file_size == 3 * BYTES_PER_MB
     assert ui_state.session.get_server_config().user_registration_enabled is True
+
+
+async def test_the_site_name_is_stored_and_shown_in_the_browser(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A configured site name replaces the automatic browser title."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    assert ui_user.client is not None
+    assert ui_user.client.title == "Test server"
+
+    await fill(ui_user, ui_state.translate("settings.site_name"), " My site ")
+    await press(ui_user, ui_state.translate("settings.save_frontend"))
+
+    await notified(ui_user, ui_state.translate("settings.frontend_saved"))
+    assert ui_state.config.site_name == "My site"
+    assert ui_user.client.title == "My site"
+
+    await fill(ui_user, ui_state.translate("settings.site_name"), "")
+    await press(ui_user, ui_state.translate("settings.save_frontend"))
+
+    await eventually(lambda: ui_state.config.site_name == "")
+    assert ui_user.client.title == "Test server"
 
 
 async def test_the_deletion_authority_is_revealed_by_the_checkbox(
