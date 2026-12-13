@@ -159,6 +159,14 @@ STYLE_SHEET = """
     color: #374151;
     font-weight: normal;
 }
+.mf-game-table { width: 100%; border-collapse: separate; border-spacing: 0 0.35rem; }
+.mf-game-table th { text-align: left; padding: 0.25rem 0.6rem; font-size: 0.8rem; color: #4b5563; }
+.mf-game-table td { padding: 0.4rem 0.6rem; vertical-align: middle; }
+.mf-game-row { color: #ffffff; border-radius: 0.375rem; }
+.mf-game-row td:first-child { border-top-left-radius: 0.375rem; border-bottom-left-radius: 0.375rem; }
+.mf-game-row td:last-child { border-top-right-radius: 0.375rem; border-bottom-right-radius: 0.375rem; }
+.mf-game-row-name { font-weight: 600; }
+.mf-count-current { font-size: 1.1em; font-weight: 700; }
 </style>
 """
 

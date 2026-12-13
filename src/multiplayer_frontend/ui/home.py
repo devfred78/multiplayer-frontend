@@ -31,6 +31,7 @@ from ..models import (
     GroupSummary,
     PlayerOption,
     PlayerRecord,
+    UserAccount,
 )
 from ..state import ApplicationState
 from ..viewmodel import (
@@ -49,6 +50,7 @@ from ..viewmodel import (
     visible_games,
 )
 from .components import (
+    GAME_COLOR_CLASSES,
     ImagePicker,
     ask_password,
     capacity_label,
@@ -112,7 +114,9 @@ class HomeArea:
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
         self.__show_new_game: bool = False
+        self.__new_game_group_id: str | None = None
         self.__show_new_group: bool = False
+        self.__group_game_filters: dict[str, set[str]] = {}
         self.__container: ui.element = ui.column().classes("w-full gap-4")
         self.render()
 
@@ -370,29 +374,223 @@ class HomeArea:
                 if group.group_id in state.open_groups:
                     self._render_group_games(group)
 
+    def _group_administrators(self, group: GroupSummary) -> list[UserAccount]:
+        """Returns the known administrators of a group.
+
+        Args:
+            group (GroupSummary): The group.
+
+        Returns:
+            list[UserAccount]: The administrators assigned to the group.
+        """
+        state = self.__state
+        admins = [user for user in state.users if group.group_id in user.managed_groups]
+        me = state.session.user
+        if (
+            me is not None
+            and group.group_id in me.managed_groups
+            and all(user.username != me.username for user in admins)
+        ):
+            admins.insert(0, me)
+        # Avoid duplicates while preserving order.
+        seen: set[str] = set()
+        unique: list[UserAccount] = []
+        for user in admins:
+            if user.username in seen:
+                continue
+            seen.add(user.username)
+            unique.append(user)
+        return unique
+
+    def _filtered_group_games(self, group: GroupSummary) -> list[GameSummary]:
+        """Returns the games of a group after applying the active filters.
+
+        When no filter is active, every visible game is returned. When at
+        least one filter is active, a game is kept when it matches at least
+        one of the active filters.
+
+        Args:
+            group (GroupSummary): The opened group.
+
+        Returns:
+            list[GameSummary]: The games to display.
+        """
+        state = self.__state
+        games = visible_games(
+            state.games_of_group(group.group_id), state.show_finished_games
+        )
+        active = self.__group_game_filters.get(group.group_id, set())
+        if not active:
+            return games
+
+        created_ids = set(state.created_game_ids())
+        selected: list[GameSummary] = []
+        for game in games:
+            participation = state.participation(game.game_id)
+            matches = False
+            if "created" in active and game.game_id in created_ids:
+                matches = True
+            if "player" in active and participation is ParticipationRole.PLAYER:
+                matches = True
+            if "observer" in active and participation is ParticipationRole.OBSERVER:
+                matches = True
+            if matches:
+                selected.append(game)
+        return selected
+
+    async def _delete_group_direct(self, group: GroupSummary) -> None:
+        """Deletes a group, after confirmation.
+
+        Args:
+            group (GroupSummary): The group to delete.
+        """
+        state = self.__state
+        if not await confirm(
+            state, state.translate("group.confirm_delete", name=group.name)
+        ):
+            return
+        succeeded, _ = await guarded(state, lambda: state.delete_group(group.group_id))
+        if succeeded:
+            ui.notify(
+                state.translate("group.deleted", name=group.name),
+                type="positive",
+            )
+            self.__on_change()
+
     def _render_group_games(self, group: GroupSummary) -> None:
-        """Draws the area holding the games of an opened group.
+        """Draws the area holding the details and games of an opened group.
+
+        The area shows the group identity and administrators, the actions
+        available on the group, then the filtered table of its games.
 
         Args:
             group (GroupSummary): The opened group.
         """
         state = self.__state
-        with ui.column().classes("mf-panel w-full gap-2"):
-            ui.label(state.translate("group.opened", name=group.name)).classes(
-                "font-medium"
-            )
+        can_create = (
+            state.access_level >= AccessLevel.PLAYER
+            or state.server_config is None
+            or state.server_config.unauthenticated_game_creation_allowed
+        )
+        can_edit = can_administer_group(
+            state.access_level, group.group_id, state.managed_groups
+        )
+        can_delete = state.access_level >= AccessLevel.ADMIN
+        admins = self._group_administrators(group)
+
+        with ui.column().classes("mf-panel w-full gap-4"):
+            # First row: group icon (left) + name and administrators (right).
+            with ui.row().classes("w-full gap-4 items-start flex-wrap"):
+                illustration = state.assets.illustration_url(
+                    state.config.group_illustration(group.group_id)
+                )
+                with ui.element("div").classes(
+                    "flex items-center justify-center rounded"
+                ).style(
+                    "width: 11rem; height: 11rem; min-width: 11rem; min-height: 11rem;"
+                    " background: #e5e7eb;"
+                ):
+                    if illustration:
+                        ui.image(illustration).style(
+                            "width: 11rem; height: 11rem; object-fit: contain;"
+                        )
+                    else:
+                        ui.icon("groups").style("font-size: 4rem; color: #6b7280;")
+
+                with ui.column().classes("gap-2"):
+                    ui.label(group.name).classes("text-2xl font-semibold")
+                    ui.label(state.translate("group.administrators")).classes(
+                        "text-sm font-medium text-gray-600"
+                    )
+                    if admins:
+                        with ui.column().classes("gap-1"):
+                            for admin in admins:
+                                with ui.row().classes("items-center gap-2"):
+                                    render_avatar(
+                                        state.assets,
+                                        state.config.account_avatar(admin.username)
+                                        or state.assets.default_avatar,
+                                        is_admin=(admin.role == UserRole.SERVER_ADMIN),
+                                        size=28,
+                                    )
+                                    ui.label(admin.username).classes("text-sm")
+                    else:
+                        ui.label(state.translate("group.no_administrator")).classes(
+                            "text-sm text-gray-500"
+                        )
+
+            # Second row: actions.
+            with ui.row().classes("gap-2 flex-wrap"):
+                if can_create:
+                    ui.button(
+                        state.translate("group.create_game"),
+                        icon="add",
+                        on_click=lambda _=None, gid=group.group_id: self._toggle_new_game(
+                            gid
+                        ),
+                    ).props("color=primary")
+                if can_edit:
+                    ui.button(
+                        state.translate("group.edit"),
+                        icon="edit",
+                        on_click=lambda _=None, g=group: self._open_group_management(g),
+                    ).props("outline")
+                if can_delete:
+                    ui.button(
+                        state.translate("group.delete"),
+                        icon="delete",
+                        on_click=lambda _=None, g=group: self._delete_group_direct(g),
+                    ).props("color=negative outline")
+
+            # Third row: games table with filters.
             games = visible_games(
                 state.games_of_group(group.group_id), state.show_finished_games
             )
-            if not games:
-                ui.label(state.translate("home.no_game")).classes(
-                    "text-sm text-gray-500"
+            filtered = self._filtered_group_games(group)
+            with ui.column().classes("w-full gap-2"):
+                ui.label(state.translate("group.games_table")).classes(
+                    "text-lg font-medium text-gray-700"
                 )
-                return
-            with ui.row().classes("gap-3 flex-wrap"):
-                for game in games:
-                    self._render_game_square(game)
-            for game in games:
+                with ui.row().classes("gap-4 items-center flex-wrap"):
+                    active = self.__group_game_filters.setdefault(group.group_id, set())
+
+                    def toggle_filter(key: str, value: bool, gid: str = group.group_id) -> None:
+                        current = self.__group_game_filters.setdefault(gid, set())
+                        if value:
+                            current.add(key)
+                        else:
+                            current.discard(key)
+                        self.__on_change()
+
+                    ui.checkbox(
+                        state.translate("group.filter_created"),
+                        value="created" in active,
+                        on_change=lambda e: toggle_filter("created", bool(e.value)),
+                    )
+                    ui.checkbox(
+                        state.translate("group.filter_player"),
+                        value="player" in active,
+                        on_change=lambda e: toggle_filter("player", bool(e.value)),
+                    )
+                    ui.checkbox(
+                        state.translate("group.filter_observer"),
+                        value="observer" in active,
+                        on_change=lambda e: toggle_filter("observer", bool(e.value)),
+                    )
+
+                if not filtered:
+                    ui.label(
+                        state.translate("group.no_game")
+                        if games
+                        else state.translate("home.no_game")
+                    ).classes("text-sm text-gray-500")
+                else:
+                    self._render_games_table(filtered)
+
+            # Keep open game details below the table.
+            for game in visible_games(
+                state.games_of_group(group.group_id), state.show_finished_games
+            ):
                 if game.game_id in state.open_games:
                     self._render_game_details(game)
 
@@ -731,6 +929,64 @@ class HomeArea:
             for game in games:
                 if game.game_id in state.open_games:
                     self._render_game_details(game)
+
+    def _render_games_table(self, games: list[GameSummary]) -> None:
+        """Draws the table of games for the opened group.
+
+        Args:
+            games (list[GameSummary]): The games to display.
+        """
+        state = self.__state
+        unlimited = state.translate("game.unlimited")
+
+        def players_cell(game: GameSummary) -> str:
+            minimum = game.min_players
+            current = game.players_count
+            maximum = unlimited if game.max_players is None else game.max_players
+            return (
+                f"<span>{minimum} &gt; </span>"
+                f"<span class='mf-count-current'>{current}</span>"
+                f"<span> &gt; {maximum}</span>"
+            )
+
+        def observers_cell(game: GameSummary) -> str:
+            current = game.observers_count
+            maximum = unlimited if game.max_observers is None else game.max_observers
+            return (
+                f"<span class='mf-count-current'>{current}</span>"
+                f"<span> &gt; {maximum}</span>"
+            )
+
+        with ui.element("table").classes("mf-game-table"):
+            with ui.element("thead"):
+                with ui.element("tr"):
+                    for key in ("group.col_game", "group.col_players", "group.col_observers"):
+                        with ui.element("th"):
+                            ui.label(state.translate(key))
+            with ui.element("tbody"):
+                for game in games:
+                    color_class = GAME_COLOR_CLASSES.get(game.color, "mf-game-green")
+                    row = ui.element("tr").classes(f"mf-game-row {color_class}")
+                    row.style("cursor: pointer;")
+                    row.on("click", lambda _=None, g=game: self._click_game(g))
+                    with row:
+                        with ui.element("td"):
+                            with ui.row().classes("items-center gap-2"):
+                                illustration = state.assets.illustration_url(
+                                    state.illustration_of_game(game)
+                                )
+                                if illustration:
+                                    ui.image(illustration).style(
+                                        "width: 2rem; height: 2rem; object-fit: contain;"
+                                    )
+                                else:
+                                    ui.icon("sports_esports").style("font-size: 1.5rem;")
+                                ui.label(game.name).classes("mf-game-row-name")
+                        with ui.element("td"):
+                            ui.html(players_cell(game), sanitize=False)
+                        with ui.element("td"):
+                            ui.html(observers_cell(game), sanitize=False)
+
 
     def _render_game_square(self, game: GameSummary) -> None:
         """Draws the square of a game, framed in gold when the user created it.
@@ -1167,13 +1423,26 @@ class HomeArea:
     # ------------------------------------------------------------------ #
     # Creation forms
     # ------------------------------------------------------------------ #
-    def _toggle_new_game(self) -> None:
+    def _toggle_new_game(self, group_id: str | None = None) -> None:
         """Shows or hides the area used to create a game.
 
         Only this area is redrawn: redrawing the whole window would rebuild
         it from scratch and forget that the creation area is shown.
+
+        Args:
+            group_id (str | None): The group the created game must belong to.
+                When provided, the form is fixed to that group. Defaults to
+                `None`. Ignored when it is not a string (NiceGUI click event).
         """
-        self.__show_new_game = not self.__show_new_game
+        if not isinstance(group_id, str):
+            group_id = None
+        if group_id is not None:
+            # Open (or keep open) the form fixed to this group.
+            self.__show_new_game = True
+            self.__new_game_group_id = group_id
+        else:
+            self.__show_new_game = not self.__show_new_game
+            self.__new_game_group_id = None
         self.render()
 
     def _toggle_new_group(self) -> None:
@@ -1194,13 +1463,26 @@ class HomeArea:
         keeps the values of the template when it creates the game.
         """
         state = self.__state
+        fixed_group_id = self.__new_game_group_id
         orphan_allowed = (
             state.server_config is None or state.server_config.orphan_games_allowed
         )
         options: dict[str, str] = {
-            group.group_id: group.name for group in state.groups
+            group_item.group_id: group_item.name for group_item in state.groups
         }
-        if orphan_allowed:
+        if fixed_group_id:
+            # The game is created from inside a group: it must belong to it.
+            options = {
+                gid: name for gid, name in options.items() if gid == fixed_group_id
+            }
+            if not options:
+                fixed_group = state.group(fixed_group_id)
+                options = {
+                    fixed_group_id: (
+                        fixed_group.name if fixed_group is not None else fixed_group_id
+                    )
+                }
+        elif orphan_allowed:
             options[""] = state.translate("new_game.no_group")
         # The form of the template of the chosen group, once read, and a
         # counter telling apart the successive readings of the forms.
@@ -1210,10 +1492,12 @@ class HomeArea:
             ui.label(state.translate("new_game.title")).classes("text-lg font-medium")
             group = ui.select(
                 options=options,
-                value=next(iter(options), ""),
+                value=fixed_group_id or next(iter(options), ""),
                 label=state.translate("new_game.group"),
                 on_change=lambda event: load_form(event.value or ""),
             ).classes("w-64")
+            if fixed_group_id:
+                group.disable()
             standard = ui.column().classes("w-full gap-2")
             factory_area = ui.column().classes("w-full gap-2")
             factory_area.set_visibility(False)
