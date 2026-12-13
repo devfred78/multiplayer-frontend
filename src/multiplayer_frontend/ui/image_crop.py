@@ -16,7 +16,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from nicegui import ui
 from nicegui.events import MouseEventArguments
@@ -32,6 +32,18 @@ logger = logging.getLogger(__name__)
 # Fraction of the smallest side of the image covered by the initial selection.
 # It leaves room around the frame, including for its corner handles.
 INITIAL_AREA_RATIO = 0.6
+
+
+class StagedImageStore(Protocol):
+    """Storage holding the original image while it is being cropped."""
+
+    def read(self, path: Path) -> bytes:
+        """Reads the original image."""
+        ...
+
+    def discard(self, path: Path | None) -> None:
+        """Removes the original image once the crop is over."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -88,14 +100,17 @@ def crop_image(
     area: CropArea,
     image_format: str,
     size: int = AVATAR_OUTPUT_SIZE,
+    output_format: str | None = None,
 ) -> bytes:
-    """Crops and resizes an image into a square avatar.
+    """Crops and resizes an image into a square picture.
 
     Args:
         data (bytes): The content of the original image.
         area (CropArea): The square area to keep.
         image_format (str): The format of the original image, `JPEG` or `PNG`.
         size (int): The side of the resulting image. Defaults to 512 pixels.
+        output_format (str | None): The format of the result, `JPEG` or
+            `PNG`. Defaults to the format of the original image.
 
     Returns:
         bytes: The encoded cropped image.
@@ -116,7 +131,7 @@ def crop_image(
         if result.size != (size, size):
             result = result.resize((size, size), Image.Resampling.LANCZOS)
         buffer = io.BytesIO()
-        if image_format == "JPEG":
+        if (output_format or image_format) == "JPEG":
             result.convert("RGB").save(buffer, format="JPEG", quality=90)
         else:
             result.save(buffer, format="PNG")
@@ -178,6 +193,9 @@ class CropDialog:
         staged_path: Path,
         on_accept: Callable[[UploadedAvatar], Any],
         on_cancel: Callable[[], Any],
+        store: StagedImageStore | None = None,
+        output_format: str | None = None,
+        output_size: int | None = None,
     ):
         """Builds and opens the window.
 
@@ -189,15 +207,22 @@ class CropDialog:
             on_accept (Callable[[UploadedAvatar], Any]): Called with the
                 cropped image when the user validates.
             on_cancel (Callable[[], Any]): Called when the user cancels.
+            store (StagedImageStore | None): The store holding the original.
+                Defaults to the avatar store of the state.
+            output_format (str | None): The format of the result, `JPEG` or
+                `PNG`. Defaults to the format of the original image.
+            output_size (int | None): The side of the result, in pixels.
+                Defaults to 512 pixels.
 
         Raises:
             AvatarUploadError: If the original image cannot be read.
         """
         self.__state = state
+        self.__store = store if store is not None else state.avatar_store
         self.__staged_path: Path | None = staged_path
         self.__on_accept = on_accept
         self.__on_cancel = on_cancel
-        self.__original = state.avatar_store.read(staged_path)
+        self.__original = self.__store.read(staged_path)
         image: Image.Image | None = None
         oriented: Image.Image | None = None
         try:
@@ -215,6 +240,8 @@ class CropDialog:
             if image is not None:
                 image.close()
 
+        self.__output_format = output_format or self.__format
+        self.__output_size = output_size or AVATAR_OUTPUT_SIZE
         self.area = initial_area(self.__width, self.__height)
         self.__handle = max(8, round(min(self.__width, self.__height) / 25))
         self.__drag: str | None = None
@@ -253,9 +280,21 @@ class CropDialog:
         Returns:
             UploadedAvatar: The cropped image, ready to be stored.
         """
-        data = crop_image(self.__original, self.area, self.__format)
-        content_type = "image/jpeg" if self.__format == "JPEG" else "image/png"
-        return UploadedAvatar("avatar-cropped", content_type, data)
+        if (
+            self.__output_format == self.__format
+            and self.__output_size == AVATAR_OUTPUT_SIZE
+        ):
+            data = crop_image(self.__original, self.area, self.__format)
+        else:
+            data = crop_image(
+                self.__original,
+                self.area,
+                self.__format,
+                self.__output_size,
+                self.__output_format,
+            )
+        content_type = "image/jpeg" if self.__output_format == "JPEG" else "image/png"
+        return UploadedAvatar("cropped", content_type, data)
 
     def _set_area(self, area: CropArea) -> None:
         """Keeps a selected area inside the boundaries of the image.
@@ -371,6 +410,6 @@ class CropDialog:
         """Closes the window and deletes the original file in all cases."""
         path, self.__staged_path = self.__staged_path, None
         try:
-            self.__state.avatar_store.discard(path)
+            self.__store.discard(path)
         finally:
             self.__dialog.close()

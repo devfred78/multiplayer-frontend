@@ -231,6 +231,31 @@ def test_the_frontend_starts_its_web_server(
     assert options["show"] is False
     assert options["reload"] is False
     assert options["title"] == application.state().site_name
+    assert options["favicon"] == (application.state().site_icon_file or "🎲")
+
+
+def test_the_configured_icon_is_used_as_favicon(
+    started: dict[str, Recorder],
+    config_path: Path,
+    settings_config_path: Path,
+    tmp_path: Path,
+) -> None:
+    """The icon selected in the settings is served as the favicon."""
+    settings_config_path.write_text(
+        json.dumps({"site_icon": "presets/star.svg"}), encoding="utf-8"
+    )
+    images = tmp_path / "images"
+    presets = images / "site-icons" / "presets"
+    presets.mkdir(parents=True)
+    (presets / "star.svg").write_text("<svg/>", encoding="utf-8")
+
+    code = application.main(
+        ["--config", str(config_path), "--images", str(images), "--no-browser"]
+    )
+
+    assert code == 0
+    [(_, options)] = started["run"].calls
+    assert options["favicon"] == presets / "star.svg"
 
 
 def test_a_missing_images_directory_is_reported(

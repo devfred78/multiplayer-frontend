@@ -23,7 +23,7 @@ from nicegui import ui
 from ..constants import BYTES_PER_MB, AccessLevel, FinishedGameDeletionAuthority
 from ..models import ServerConfig
 from ..state import ApplicationState
-from .components import INFO_BADGE_MOUSE_ENTER, guarded
+from .components import INFO_BADGE_MOUSE_ENTER, SiteIconPicker, guarded
 
 logger = logging.getLogger(__name__)
 
@@ -459,6 +459,7 @@ class SettingsArea:
             ui.label(state.translate("settings.site_name_hint")).classes(
                 "text-xs text-gray-500"
             )
+            icon_picker = SiteIconPicker(state, state.config.site_icon)
             max_avatar_size = ui.number(
                 label=state.translate("settings.avatar_max_size"),
                 value=state.config.max_avatar_file_size / BYTES_PER_MB,
@@ -483,9 +484,13 @@ class SettingsArea:
                     return
                 size = typed_size * BYTES_PER_MB
                 name = (site_name.value or "").strip()
+                icon = icon_picker.value
+                icon_upload = icon_picker.upload
                 if (
                     size == state.config.max_avatar_file_size
                     and name == state.config.site_name
+                    and icon == state.config.site_icon
+                    and icon_upload is None
                 ):
                     ui.notify(
                         state.translate("settings.nothing_to_save"), type="warning"
@@ -497,6 +502,7 @@ class SettingsArea:
                         state.config.max_avatar_file_size = size
                     if name != state.config.site_name:
                         state.config.site_name = name
+                    state.set_site_icon(icon, icon_upload)
 
                 succeeded, _ = await guarded(
                     state, store, failure_key="settings.frontend_failed"

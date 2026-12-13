@@ -4,10 +4,14 @@ Every test drives the real NiceGUI page through a simulated browser, while
 the frontend talks to a real `multiplayer.server.GameServer`.
 """
 
+import io
+from pathlib import Path
+
 from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ServerHandle,
+    click_image,
     eventually,
     fill,
     notified,
@@ -16,9 +20,18 @@ from conftest import (
     toggle_persistence_mode,
 )
 from nicegui import ElementFilter, ui
+from nicegui.elements.upload import Upload
+from nicegui.elements.upload_files import SmallFileUpload
 from nicegui.testing.user import User
+from PIL import Image
 
+from multiplayer_frontend.assets import AssetLibrary
 from multiplayer_frontend.constants import BYTES_PER_MB, MainAreaMode
+from multiplayer_frontend.site_icon import (
+    UPLOADED_SITE_ICON_NAME,
+    SiteIconStore,
+    preset_reference,
+)
 from multiplayer_frontend.state import ApplicationState
 from multiplayer_frontend.ui.components import INFO_BADGE_MOUSE_ENTER
 
@@ -93,10 +106,15 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.avatar_max_size",
         "settings.site_name",
         "settings.site_name_hint",
+        "settings.site_icon_presets",
+        "settings.site_icon_custom",
         "settings.save_server",
         "settings.save_frontend",
     ):
         await ui_user.should_see(ui_state.translate(key))
+    await ui_user.should_see(
+        ui_state.translate("settings.site_icon_hint", size=10)
+    )
 
     await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
     await ui_user.should_see(ui_state.translate("settings.persistence_periodic"))
@@ -345,6 +363,82 @@ async def test_the_site_name_is_stored_and_shown_in_the_browser(
 
     await eventually(lambda: ui_state.config.site_name == "")
     assert ui_user.client.title == "Test server"
+
+
+async def test_the_preset_icons_form_a_two_by_five_grid(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The ten preset icons are shown in two rows of five pictures."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    with ui_user:
+        grids = [
+            element
+            for element in ElementFilter(kind=ui.element, only_visible=True)
+            if "nicegui-grid" in element.classes
+        ]
+        icons = [
+            image
+            for image in ElementFilter(kind=ui.image, only_visible=True)
+            if "mf-picker-image" in image.classes
+        ]
+    assert len(grids) == 1
+    assert grids[0]._style["grid-template-columns"] == "repeat(5, minmax(0, 1fr))"
+    assert grids[0]._style["grid-template-rows"] == "repeat(2, minmax(0, 1fr))"
+    assert len(icons) == 11  # ten presets and the personal icon preview
+
+
+async def test_a_preset_icon_is_selected_from_the_grid(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Clicking a preset and saving changes the browser icon."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    reference = preset_reference("trophy")
+    await click_image(ui_user, ui_state.assets.site_icon_url(reference) or "")
+    await press(ui_user, ui_state.translate("settings.save_frontend"))
+
+    await notified(ui_user, ui_state.translate("settings.frontend_saved"))
+    assert ui_state.config.site_icon == reference
+
+
+async def test_a_personal_icon_is_cropped_and_stored(
+    ui_user: User,
+    ui_state: ApplicationState,
+    running_server: ServerHandle,
+    tmp_path: Path,
+) -> None:
+    """An uploaded image is cropped to a square and saved locally."""
+    ui_state.assets = AssetLibrary(tmp_path)
+    ui_state.site_icon_store = SiteIconStore(tmp_path)
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 48), "blue").save(buffer, "PNG")
+    with ui_user:
+        uploader = [
+            element for element in ElementFilter(kind=Upload, only_visible=True)
+        ][-1]
+        await uploader.handle_uploads(
+            [
+                SmallFileUpload(
+                    name="icon.png", content_type="image/png", _data=buffer.getvalue()
+                )
+            ]
+        )
+    await ui_user.should_see(ui_state.translate("crop.title"))
+    await press(ui_user, ui_state.translate("crop.validate"))
+    await notified(ui_user, ui_state.translate("account.upload_ready"))
+    await press(ui_user, ui_state.translate("settings.save_frontend"))
+
+    await notified(ui_user, ui_state.translate("settings.frontend_saved"))
+    assert ui_state.config.site_icon == UPLOADED_SITE_ICON_NAME
+    path = ui_state.site_icon_store.path(UPLOADED_SITE_ICON_NAME)
+    assert path is not None
+    assert Image.open(path).size == (64, 64)
 
 
 async def test_the_deletion_authority_is_revealed_by_the_checkbox(

@@ -603,7 +603,7 @@ The consistency of each option (compatibility between the type of the option and
 
 This mode, accessible only to the server administrator, allows the settings of the frontend and those of the multiplayer server to be configured. It is accessible by clicking the `Server settings` button in the menu area. The page shows two separate sections, each with its own save button. In the server section, every checkbox has a short label and an information badge: hovering the badge opens a small window detailing the meaning and the effects of the setting. The window always stays inside the visible part of the browser, opening above the badge when there is not enough room below it.
 
-The `Frontend settings` section contains the site name shown in the browser navigation bar and the maximum size of an uploaded avatar, in megabytes (10 by default): these settings are local to the frontend and are saved in `frontend-settings.json`. The site name is left empty by default: the browser then shows the name of the connected multiplayer server, or `frontend` when the frontend is disconnected. Setting a name replaces this automatic name. It has its own `Save frontend settings` button.
+The `Frontend settings` section contains the site name and the site icon shown in the browser navigation bar, and the maximum size of an uploaded avatar, in megabytes (10 by default): these settings are local to the frontend and are saved in `frontend-settings.json`. The site name is left empty by default: the browser then shows the name of the connected multiplayer server, or `frontend` when the frontend is disconnected. Setting a name replaces this automatic name. The site icon is chosen in a panel of ten preset icons arranged in two rows of five; the default icon is the dice. A personal ICO, BMP, JPEG or PNG image may be uploaded instead, with the same maximum size as an avatar, and must be cropped to a square as for an avatar. It has its own `Save frontend settings` button.
 
 The `Multiplayer server settings` section is divided into five groups:
 - `Identification`: server name and server password.
@@ -614,7 +614,7 @@ The `Multiplayer server settings` section is divided into five groups:
 
 A `Save server settings` button sends the changes to the multiplayer server.
 
-All the server changes must be sent to the multiplayer server to take effect. The site name and the maximum avatar size are only recorded in the `frontend-settings.json` file.
+All the server changes must be sent to the multiplayer server to take effect. The site name, the site icon reference and the maximum avatar size are only recorded in the `frontend-settings.json` file; a personal icon is stored in the images directory.
 The server configuration state displayed on this page is retrieved from the multiplayer server.
 
 ### User authentication and account management

@@ -370,8 +370,8 @@ Structure of the connection file:
 }
 ```
 
-`frontend-settings.json` contains `version`, `available_languages`, `language`
-and `max_avatar_file_size`. `frontend-data.json` contains `version`,
+`frontend-settings.json` contains `version`, `available_languages`, `language`,
+`site_name`, `site_icon` and `max_avatar_file_size`. `frontend-data.json` contains `version`,
 `accounts`, `groups` and `games`.
 
 > Edit these files **with the container stopped**: the application rewrites

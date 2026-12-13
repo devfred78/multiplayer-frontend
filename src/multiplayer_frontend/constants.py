@@ -469,6 +469,7 @@ GAME_DELETED_NOTIFICATION = "GAME_DELETED"
 
 # Subdirectories of the images directory.
 AVATARS_DIR_NAME = "avatars"
+SITE_ICONS_DIR_NAME = "site-icons"
 ILLUSTRATIONS_DIR_NAME = "illustrations"
 MASTERS_DIR_NAME = "masters"
 BACKGROUNDS_DIR_NAME = "backgrounds"
@@ -494,6 +495,23 @@ DEFAULT_MAX_AVATAR_FILE_SIZE = 10 * BYTES_PER_MB
 
 # Dimension, in pixels, of the square image produced by a crop.
 AVATAR_OUTPUT_SIZE = 512
+
+# Dimension, in pixels, of a cropped site icon.
+SITE_ICON_OUTPUT_SIZE = 64
+
+# The ten icons offered in the frontend settings, in display order.
+SITE_ICON_PRESETS = (
+    "dice",
+    "crown",
+    "star",
+    "heart",
+    "shield",
+    "rocket",
+    "globe",
+    "flame",
+    "rook",
+    "trophy",
+)
 
 # Directory holding the original images while they are being cropped.
 CROP_STAGING_DIR_NAME = ".staging"

@@ -30,8 +30,10 @@ from .constants import (
     ILLUSTRATIONS_DIR_NAME,
     IMAGES_URL_PREFIX,
     MANIFEST_FILE_NAME,
+    SITE_ICONS_DIR_NAME,
     images_directory,
 )
+from .site_icon import is_valid_reference
 
 logger = logging.getLogger(__name__)
 
@@ -405,6 +407,43 @@ class AssetLibrary:
         except OSError:
             version = "0"
         return f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{relative}?v={version}"
+
+    def site_icon_file(self, reference: str | None) -> Path | None:
+        """Returns the path of a site icon, when the file exists.
+
+        Args:
+            reference (str | None): The reference stored in the preferences.
+
+        Returns:
+            Path | None: The path of the icon, or `None` when the reference
+            is invalid or the file is missing.
+        """
+        if not reference or not is_valid_reference(reference):
+            return None
+        path = self.root / SITE_ICONS_DIR_NAME / reference
+        return path if path.is_file() else None
+
+    def site_icon_url(self, reference: str | None) -> str | None:
+        """Returns the URL of a site icon, with a cache-busting version.
+
+        Args:
+            reference (str | None): The reference stored in the preferences.
+
+        Returns:
+            str | None: The versioned URL of the icon, or `None` when the
+            reference is invalid or the file is missing.
+        """
+        path = self.site_icon_file(reference)
+        if path is None:
+            return None
+        try:
+            details = path.stat()
+            version = f"{details.st_mtime_ns}-{details.st_size}"
+        except OSError:
+            version = "0"
+        return (
+            f"{IMAGES_URL_PREFIX}/{SITE_ICONS_DIR_NAME}/{reference}?v={version}"
+        )
 
     def avatar_urls(
         self, avatar: str | None, size: int = 32

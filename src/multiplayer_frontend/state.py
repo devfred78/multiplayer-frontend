@@ -14,6 +14,7 @@ and refreshes itself once they return.
 import dataclasses
 import logging
 import socket
+from pathlib import Path
 from typing import Any
 
 from . import constants
@@ -55,9 +56,13 @@ from .models import (
     UserAccount,
 )
 from .session import FrontendSession
+from .site_icon import SiteIconStore, preset_reference
 from .viewmodel import show_finished_games_switch, visible_groups
 
 logger = logging.getLogger(__name__)
+
+# Icon selected when the preferences do not name one.
+DEFAULT_SITE_ICON_REFERENCE = preset_reference("dice")
 
 
 class ApplicationState:
@@ -68,6 +73,7 @@ class ApplicationState:
         translator (Translator): The provider of the localised texts.
         assets (AssetLibrary): The available avatars and illustrations.
         avatar_store (UserAvatarStore): The images uploaded by the users.
+        site_icon_store (SiteIconStore): The personal icon of the site.
         session (FrontendSession): The dialogue with the multiplayer server.
         mode (MainAreaMode): The mode currently selected in the menu area.
         groups (list[GroupSummary]): The groups published by the server.
@@ -132,6 +138,7 @@ class ApplicationState:
         )
         self.assets: AssetLibrary = assets if assets is not None else AssetLibrary()
         self.avatar_store: UserAvatarStore = UserAvatarStore(self.assets.root)
+        self.site_icon_store: SiteIconStore = SiteIconStore(self.assets.root)
         self.session: FrontendSession = (
             session if session is not None else FrontendSession()
         )
@@ -375,6 +382,52 @@ class ApplicationState:
             str: The effective name of the site.
         """
         return self.config.site_name or self.default_site_name
+
+    @property
+    def site_icon_file(self) -> Path | None:
+        """The local file of the icon shown in the browser, when it exists.
+
+        Returns:
+            Path | None: The file of the configured icon, or of the default
+            dice icon, or `None` when no icon file is available.
+        """
+        reference = self.config.site_icon or DEFAULT_SITE_ICON_REFERENCE
+        return self.assets.site_icon_file(reference)
+
+    @property
+    def site_icon_url(self) -> str | None:
+        """The versioned URL of the icon shown in the browser.
+
+        Returns:
+            str | None: The URL of the configured icon, or of the default
+            dice icon, or `None` when no icon file is available.
+        """
+        reference = self.config.site_icon or DEFAULT_SITE_ICON_REFERENCE
+        return self.assets.site_icon_url(reference)
+
+    def set_site_icon(
+        self, reference: str, upload: UploadedAvatar | None = None
+    ) -> None:
+        """Stores the icon chosen in the frontend settings.
+
+        A personal icon is written to the images directory before its
+        reference is saved. Selecting another icon removes the previous
+        personal image, so only one copy is kept on disk.
+
+        Args:
+            reference (str): The reference of the selected icon, or an empty
+                string for the default icon.
+            upload (UploadedAvatar | None): The cropped personal icon, when
+                one was just uploaded. Defaults to `None`.
+        """
+        previous = self.config.site_icon
+        if upload is not None:
+            reference = self.site_icon_store.store(
+                upload, previous, self.config.max_avatar_file_size
+            )
+        self.config.site_icon = reference
+        if reference != previous:
+            self.site_icon_store.delete(previous)
 
     @property
     def avatar(self) -> str | None:
@@ -1950,6 +2003,8 @@ class ApplicationState:
             self.translator.language,
             self.mode,
             self.config.site_name,
+            self.config.site_icon,
+            self.site_icon_url,
             self.server_display_name,
             self.connected_users,
             tuple(

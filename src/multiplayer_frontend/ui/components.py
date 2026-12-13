@@ -20,9 +20,21 @@ from ..avatar_upload import (
     normalize_image,
     validate_avatar,
 )
-from ..constants import BYTES_PER_MB, GameColor, TemplateKind
+from ..constants import (
+    BYTES_PER_MB,
+    SITE_ICON_OUTPUT_SIZE,
+    SITE_ICON_PRESETS,
+    GameColor,
+    TemplateKind,
+)
 from ..exceptions import AvatarUploadError, FrontendError
 from ..models import GameSummary, GroupSummary
+from ..site_icon import (
+    UPLOADED_SITE_ICON_NAME,
+    normalize_site_icon,
+    preset_reference,
+    validate_site_icon,
+)
 from ..state import ApplicationState
 from ..viewmodel import format_capacity, game_state_label_key
 from .image_crop import CropDialog
@@ -782,6 +794,158 @@ class ImagePicker:
         self._fill_panel()
         if self.__on_change is not None:
             self.__on_change(name)
+
+
+class SiteIconPicker:
+    """Grid of preset site icons and zone to upload a personal icon.
+
+    The ten preset icons are drawn as two rows of five clickable pictures. A
+    personal image may be uploaded instead; it is cropped to a square by the
+    same window as the avatars and kept pending until the settings are saved.
+
+    Attributes:
+        value (str): The reference of the selected icon.
+        upload (UploadedAvatar | None): The cropped personal icon, waiting to
+            be stored when the settings are saved.
+    """
+
+    def __init__(self, state: ApplicationState, value: str | None = None):
+        """Builds the icon picker.
+
+        Args:
+            state (ApplicationState): The state providing the icons, the
+                texts and the icon storage.
+            value (str | None): The reference initially selected. Defaults to
+                `None`, which selects the default icon.
+        """
+        self.__state = state
+        self.value: str = value or ""
+        self.upload: UploadedAvatar | None = None
+        self.__staged_path: Path | None = None
+        self.__preset_images: dict[str, ui.image] = {}
+
+        with ui.column().classes("w-full gap-2"):
+            ui.label(state.translate("settings.site_icon_presets")).classes(
+                "text-sm font-medium text-gray-700"
+            )
+            with ui.grid(rows=2, columns=5).classes("w-full gap-2 justify-items-center"):
+                for name in SITE_ICON_PRESETS:
+                    reference = preset_reference(name)
+                    image = ui.image(
+                        state.assets.site_icon_url(reference) or ""
+                    ).classes("mf-picker-image")
+                    image.on(
+                        "click",
+                        lambda _=None, chosen=reference: self._select(chosen),
+                    )
+                    self.__preset_images[reference] = image
+
+            ui.label(state.translate("settings.site_icon_custom")).classes(
+                "text-sm font-medium text-gray-700"
+            )
+            ui.label(
+                state.translate(
+                    "settings.site_icon_hint",
+                    size=state.config.max_avatar_file_size // BYTES_PER_MB,
+                )
+            ).classes("text-xs text-gray-500")
+            ui.upload(
+                on_upload=self._on_upload,
+                on_rejected=self._on_rejected,
+                auto_upload=True,
+                max_files=1,
+                max_file_size=state.config.max_avatar_file_size,
+            ).props(
+                'accept=".ico,.bmp,.jpg,.jpeg,.png,image/x-icon,image/bmp,'
+                'image/jpeg,image/png" flat dense'
+            )
+            self.__upload_image = ui.image("").classes("mf-picker-image")
+        self._refresh()
+
+    def _refresh(self) -> None:
+        """Highlights the selected icon and shows a pending personal icon."""
+        for reference, image in self.__preset_images.items():
+            if reference == self.value and self.upload is None:
+                image.classes(add="mf-selected")
+            else:
+                image.classes(remove="mf-selected")
+        if self.upload is None:
+            self.__upload_image.set_source("")
+            self.__upload_image.classes(remove="mf-selected")
+        else:
+            self.__upload_image.set_source(self.upload.data_url)
+            self.__upload_image.classes(add="mf-selected")
+
+    def _select(self, reference: str) -> None:
+        """Selects a preset icon, giving up a pending personal image.
+
+        Args:
+            reference (str): The reference of the selected icon.
+        """
+        self.value = reference
+        self.upload = None
+        self._refresh()
+
+    async def _on_upload(self, event: Any) -> None:
+        """Accepts an image and opens the window cropping it to a square.
+
+        Args:
+            event (Any): The NiceGUI upload event holding the image.
+        """
+        data = await event.file.read()
+        try:
+            upload = UploadedAvatar(event.file.name, event.file.content_type, data)
+            validate_site_icon(upload, self.__state.config.max_avatar_file_size)
+            upload = UploadedAvatar(
+                event.file.name, "image/png", normalize_site_icon(data)
+            )
+            staged_path = self.__state.site_icon_store.stage(upload)
+        except AvatarUploadError as exc:
+            ui.notify(self.__state.translate(exc.reason_key), type="negative")
+            return
+        self.upload = None
+        self.__staged_path = staged_path
+        try:
+            CropDialog(
+                self.__state,
+                upload,
+                staged_path,
+                self._accept_crop,
+                self._cancel_crop,
+                store=self.__state.site_icon_store,
+                output_format="PNG",
+                output_size=SITE_ICON_OUTPUT_SIZE,
+            )
+        except Exception:
+            self.__state.site_icon_store.discard(staged_path)
+            self.__staged_path = None
+            raise
+
+    def _accept_crop(self, cropped: UploadedAvatar) -> None:
+        """Keeps the cropped image as the personal icon.
+
+        Args:
+            cropped (UploadedAvatar): The image produced by the crop window.
+        """
+        self.upload = cropped
+        self.value = UPLOADED_SITE_ICON_NAME
+        self.__staged_path = None
+        ui.notify(self.__state.translate("account.upload_ready"), type="positive")
+        self._refresh()
+
+    def _cancel_crop(self) -> None:
+        """Gives up the upload and restores the previous icon."""
+        self.upload = None
+        self.__staged_path = None
+        self._refresh()
+
+    def _on_rejected(self, event: Any) -> None:
+        """Reports an image refused by the uploader before it arrives.
+
+        Args:
+            event (Any): The NiceGUI rejection event.
+        """
+        ui.notify(self.__state.translate("account.upload_rejected"), type="warning")
 
 
 class LanguageSelect:

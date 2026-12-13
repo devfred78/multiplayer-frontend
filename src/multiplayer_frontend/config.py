@@ -35,6 +35,7 @@ from .constants import (
     split_config_paths,
 )
 from .exceptions import ConfigurationError
+from .site_icon import is_valid_reference
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,7 @@ SETTINGS_KEYS = (
     "available_languages",
     "language",
     "site_name",
+    "site_icon",
     "max_avatar_file_size",
 )
 DATA_KEYS = ("version", "accounts", "groups", "games")
@@ -160,6 +162,7 @@ class FrontendConfig:
             "available_languages": list(DEFAULT_AVAILABLE_LANGUAGES),
             "language": DEFAULT_LANGUAGE,
             "site_name": "",
+            "site_icon": "",
             "max_avatar_file_size": DEFAULT_MAX_AVATAR_FILE_SIZE,
             "server": {
                 "host": DEFAULT_SERVER_HOST,
@@ -532,6 +535,38 @@ class FrontendConfig:
         if not isinstance(name, str):
             raise TypeError(f"The site name must be a string, got {name!r}.")
         self.__data["site_name"] = name.strip()
+        self._touch()
+
+    @property
+    def site_icon(self) -> str:
+        """The reference of the icon shown in the browser navigation bar.
+
+        An empty value selects the default dice icon. Preset icons are
+        referenced as `presets/<name>.svg` and a personal icon as
+        `site-icon.png`.
+
+        Returns:
+            str: The configured reference, or an empty string for the
+            default icon.
+        """
+        reference = self.__data.get("site_icon")
+        return reference if isinstance(reference, str) else ""
+
+    @site_icon.setter
+    def site_icon(self, reference: str) -> None:
+        """Changes the icon shown in the browser navigation bar.
+
+        Args:
+            reference (str): The new reference, or an empty string to select
+                the default icon.
+
+        Raises:
+            ValueError: If the reference does not designate an icon of the
+                icons directory.
+        """
+        if reference and not is_valid_reference(reference):
+            raise ValueError(f"Invalid site icon reference: {reference!r}.")
+        self.__data["site_icon"] = reference
         self._touch()
 
     # ------------------------------------------------------------------ #

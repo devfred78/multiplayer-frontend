@@ -203,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
         title=_state.site_name,
         show=not arguments.no_browser,
         reload=False,
-        favicon="🎲",
+        favicon=_state.site_icon_file or "🎲",
     )
     return 0
 

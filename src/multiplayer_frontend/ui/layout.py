@@ -9,6 +9,7 @@ they are only queued there: a timer owned by this class reads that queue and
 refreshes the interface when a group, a game or the server itself changed.
 """
 
+import json
 import logging
 from typing import Any
 
@@ -28,6 +29,30 @@ from .users import UsersArea
 
 logger = logging.getLogger(__name__)
 
+# URL serving the favicon chosen when the frontend starts. NiceGUI registers
+# that route from the `favicon` option of `ui.run`.
+DEFAULT_FAVICON_URL = "/favicon.ico"
+
+
+def _set_site_icon(url: str | None) -> None:
+    """Updates the icon of the browser tab for the current client.
+
+    NiceGUI sets the favicon when the page is built, but offers no runtime
+    equivalent of `ui.page_title`. The link emitted in the page head is
+    therefore updated in place, so changing the icon does not add a new link
+    at every redraw.
+
+    Args:
+        url (str | None): The URL of the icon, or `None` for the default one.
+    """
+    href = json.dumps(url or DEFAULT_FAVICON_URL)
+    ui.context.client.run_javascript(
+        "(() => { let link = document.querySelector(\"link[rel~='icon']\");"
+        " if (!link) { link = document.createElement('link');"
+        " link.rel = 'icon'; document.head.appendChild(link); }"
+        f" link.href = {href}; }})()"
+    )
+
 
 class PageView:
     """Draws the whole window for one browser session.
@@ -46,6 +71,7 @@ class PageView:
         self.__client_id: str = ui.context.client.id
         ui.add_head_html(STYLE_SHEET)
         ui.page_title(state.site_name)
+        _set_site_icon(state.site_icon_url)
 
         with ui.column().classes("w-full p-4 gap-4"):
             with ui.row().classes("w-full items-start justify-between gap-4"):
@@ -74,8 +100,9 @@ class PageView:
     # Drawing
     # ------------------------------------------------------------------ #
     def render(self) -> None:
-        """Redraws every area of the window and its browser title."""
+        """Redraws every area of the window and its browser title and icon."""
         ui.page_title(self.state.site_name)
+        _set_site_icon(self.state.site_icon_url)
         self.__server_info.render()
         self.__finished_games.render()
         self.__connection.render()
