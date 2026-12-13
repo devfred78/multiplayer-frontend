@@ -1218,7 +1218,7 @@ def test_a_deleted_game_forgets_its_local_data(
     state_factory: Callable[[FrontendSession | None], ApplicationState],
 ) -> None:
     """A deletion notification releases the data attached to the game."""
-    state = state_factory()
+    state = state_factory(None)
     state.config.add_created_game(None, "game-1")
     state.open_games.add("game-1")
 
