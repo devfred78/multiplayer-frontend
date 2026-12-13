@@ -94,6 +94,8 @@ async def test_the_settings_show_the_configuration_of_the_server(
         "settings.guest_section",
         "settings.finished_games_section",
         "settings.finished_game_deletion",
+        "settings.pending_games_section",
+        "settings.pending_game_deletion",
         "settings.misc_section",
         "settings.warning",
         "settings.user_registration",
@@ -138,6 +140,7 @@ async def test_each_server_checkbox_has_a_detailed_info_badge(
         "settings.orphan_games_hint",
         "settings.participants_visible_hint",
         "settings.finished_game_deletion_hint",
+        "settings.pending_game_deletion_hint",
     )
     with ui_user:
         badges = [
@@ -510,3 +513,76 @@ async def test_deletion_can_be_disabled_from_the_settings(
     await notified(ui_user, ui_state.translate("settings.saved"))
     config = ui_state.session.get_server_config()
     assert config.finished_game_deletion_allowed is False
+
+
+async def test_the_pending_deletion_choices_are_revealed_by_the_checkbox(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The pending-game authority choices appear only when deletion is on."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await ui_user.should_not_see(
+        ui_state.translate("settings.pending_game_deletion_authority")
+    )
+    for key in (
+        "settings.pending_game_deletion_server_admin",
+        "settings.pending_game_deletion_group_admin",
+        "settings.pending_game_deletion_creator",
+    ):
+        await ui_user.should_not_see(ui_state.translate(key))
+
+    await tick(ui_user, ui_state.translate("settings.pending_game_deletion"))
+
+    await ui_user.should_see(
+        ui_state.translate("settings.pending_game_deletion_authority")
+    )
+    for key in (
+        "settings.pending_game_deletion_server_admin",
+        "settings.pending_game_deletion_group_admin",
+        "settings.pending_game_deletion_creator",
+    ):
+        await ui_user.should_see(ui_state.translate(key))
+
+
+async def test_the_pending_deletion_settings_are_sent_to_the_server(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The pending-game checkbox and authority are both applied."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.pending_game_deletion"))
+    with ui_user:
+        radios = list(ElementFilter(kind=ui.radio))
+        assert len(radios) == 2
+        radios[1].value = 2
+    await press(ui_user, ui_state.translate("settings.save_server"))
+
+    await notified(ui_user, ui_state.translate("settings.saved"))
+    config = ui_state.session.get_server_config()
+    assert config.pending_game_deletion_allowed is True
+    assert config.pending_game_deletion_authority == 2
+    assert config.finished_game_deletion_allowed is False
+
+
+async def test_pending_deletion_can_be_disabled_from_the_settings(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Clearing the pending checkbox forbids deletion again on the server."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    ui_state.session.set_server_config(
+        pending_game_deletion_allowed=True,
+        pending_game_deletion_authority=2,
+    )
+    ui_state.refresh()
+    ui_state.mode = MainAreaMode.SERVER_SETTINGS
+    await ui_user.open("/")
+
+    await tick(ui_user, ui_state.translate("settings.pending_game_deletion"))
+    await press(ui_user, ui_state.translate("settings.save_server"))
+
+    await notified(ui_user, ui_state.translate("settings.saved"))
+    config = ui_state.session.get_server_config()
+    assert config.pending_game_deletion_allowed is False

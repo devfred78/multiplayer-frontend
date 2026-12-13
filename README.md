@@ -1,6 +1,6 @@
 # Multiplayer Frontend
 
-Web interface to access a server created by the [`multiplayer`](https://github.com/devfred78/multiplayer) library (version 3.0 or newer, see the [releases](https://github.com/devfred78/multiplayer/releases)).
+Web interface to access a server created by the [`multiplayer`](https://github.com/devfred78/multiplayer) library (version 3.3 or newer, see the [releases](https://github.com/devfred78/multiplayer/releases)).
 
 ## About
 

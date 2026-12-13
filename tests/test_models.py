@@ -96,6 +96,8 @@ def test_the_configuration_of_a_server_is_parsed() -> None:
             "participants_visible_to_all": True,
             "finished_game_deletion_allowed": True,
             "finished_game_deletion_authority": 2,
+            "pending_game_deletion_allowed": True,
+            "pending_game_deletion_authority": 1,
             "hidden": True,
             "persistence_enabled": True,
             "persistence_periodicity": 30,
@@ -112,6 +114,8 @@ def test_the_configuration_of_a_server_is_parsed() -> None:
     assert config.participants_visible_to_all is True
     assert config.finished_game_deletion_allowed is True
     assert config.finished_game_deletion_authority == 2
+    assert config.pending_game_deletion_allowed is True
+    assert config.pending_game_deletion_authority == 1
     assert config.hidden is True
     assert config.persistence_enabled is True
     assert config.persistence_periodicity == 30
@@ -131,6 +135,8 @@ def test_an_empty_configuration_allows_everything() -> None:
     assert config.persistence_on_change is False
     assert config.finished_game_deletion_allowed is False
     assert config.finished_game_deletion_authority == 0
+    assert config.pending_game_deletion_allowed is False
+    assert config.pending_game_deletion_authority == 0
     assert config.server_password_set is False
 
 
@@ -142,6 +148,13 @@ def test_an_unknown_deletion_authority_falls_back_to_the_default() -> None:
 
     assert config.finished_game_deletion_allowed is True
     assert config.finished_game_deletion_authority == 0
+
+    config = ServerConfig.from_payload(
+        {"pending_game_deletion_allowed": True, "pending_game_deletion_authority": 7}
+    )
+
+    assert config.pending_game_deletion_allowed is True
+    assert config.pending_game_deletion_authority == 0
 
 
 def test_a_group_summary_is_parsed() -> None:

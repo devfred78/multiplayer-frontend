@@ -20,7 +20,12 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import BYTES_PER_MB, AccessLevel, FinishedGameDeletionAuthority
+from ..constants import (
+    BYTES_PER_MB,
+    AccessLevel,
+    FinishedGameDeletionAuthority,
+    PendingGameDeletionAuthority,
+)
 from ..models import ServerConfig
 from ..state import ApplicationState
 from .components import INFO_BADGE_MOUSE_ENTER, SiteIconPicker, guarded
@@ -123,17 +128,72 @@ class SettingsArea:
             "text-base font-medium text-gray-700"
         )
 
+    def _deletion_controls(
+        self,
+        state: ApplicationState,
+        *,
+        section_key: str,
+        deletion_key: str,
+        hint_key: str,
+        authority_key: str,
+        authority_labels: tuple[tuple[int, str], ...],
+        allowed: bool,
+        authority: int,
+    ) -> tuple[ui.checkbox, ui.radio]:
+        """Draws an enabling checkbox and the exclusive choice it reveals.
+
+        The same presentation is used for the deletion of finished games and
+        for the deletion of pending games.
+
+        Args:
+            state (ApplicationState): The state providing the translations.
+            section_key (str): Translation key of the title of the group.
+            deletion_key (str): Translation key of the enabling checkbox.
+            hint_key (str): Translation key of the detailed description.
+            authority_key (str): Translation key of the choice label.
+            authority_labels (tuple[tuple[int, str], ...]): The values and
+                translation keys of the proposed authorities.
+            allowed (bool): Whether deletion is initially enabled.
+            authority (int): The authority initially selected.
+
+        Returns:
+            tuple[ui.checkbox, ui.radio]: The checkbox and the choice, read by
+            the save button.
+        """
+        with ui.column().classes("w-full gap-2"):
+            self._section_title(state, section_key)
+            deletion_allowed = self._checkbox(state, deletion_key, hint_key, allowed)
+            with ui.column().classes("w-full gap-1 pl-6") as details:
+                ui.label(state.translate(authority_key)).classes(
+                    "text-xs text-gray-500"
+                )
+                radio = ui.radio(
+                    {
+                        value: state.translate(label)
+                        for value, label in authority_labels
+                    },
+                    value=authority,
+                ).props("dense")
+
+            def refresh() -> None:
+                """Shows the authorized actors only when deletion is on."""
+                details.set_visibility(bool(deletion_allowed.value))
+
+            deletion_allowed.on_value_change(lambda _event: refresh())
+            refresh()
+        return deletion_allowed, radio
+
     def _render_server_settings(self, config: ServerConfig) -> None:
         """Draws the settings owned by the multiplayer server.
 
-        They are split into five groups: identification, persistence, guest
-        access, finished games and miscellaneous settings. Persistence and the
-        deletion of finished games are each presented as an enabling checkbox
-        and an exclusive choice revealed when the checkbox is ticked. The
-        persistence controls map to the server's `persistence_enabled` setting,
-        its periodicity and its on-change flag; the finished-game controls map
-        to `finished_game_deletion_allowed` and
-        `finished_game_deletion_authority`.
+        They are split into six groups: identification, persistence, guest
+        access, finished games, pending games and miscellaneous settings.
+        Persistence and the deletion of finished or pending games are each
+        presented as an enabling checkbox and an exclusive choice revealed
+        when the checkbox is ticked. The persistence controls map to the
+        server's `persistence_enabled` setting, its periodicity and its
+        on-change flag; the deletion controls map to the matching
+        `*_game_deletion_allowed` and `*_game_deletion_authority` settings.
 
         Args:
             config (ServerConfig): The configuration read from the server.
@@ -270,50 +330,70 @@ class SettingsArea:
             # Finished games: an enabling checkbox, then one exclusive choice
             # of the actors allowed to delete a finished game.
             initial_deletion_allowed = config.finished_game_deletion_allowed
-            initial_authority = FinishedGameDeletionAuthority.from_value(
-                config.finished_game_deletion_authority
+            initial_authority = int(
+                FinishedGameDeletionAuthority.from_value(
+                    config.finished_game_deletion_authority
+                )
             )
-            with ui.column().classes("w-full gap-2"):
-                self._section_title(state, "settings.finished_games_section")
-                deletion_allowed = self._checkbox(
+            deletion_allowed, deletion_authority = self._deletion_controls(
+                state,
+                section_key="settings.finished_games_section",
+                deletion_key="settings.finished_game_deletion",
+                hint_key="settings.finished_game_deletion_hint",
+                authority_key="settings.finished_game_deletion_authority",
+                authority_labels=(
+                    (
+                        int(FinishedGameDeletionAuthority.SERVER_ADMIN),
+                        "settings.finished_game_deletion_server_admin",
+                    ),
+                    (
+                        int(FinishedGameDeletionAuthority.GROUP_ADMIN),
+                        "settings.finished_game_deletion_group_admin",
+                    ),
+                    (
+                        int(FinishedGameDeletionAuthority.CREATOR),
+                        "settings.finished_game_deletion_creator",
+                    ),
+                ),
+                allowed=initial_deletion_allowed,
+                authority=initial_authority,
+            )
+
+            ui.separator()
+
+            # Pending games: the same controls, for games which have not
+            # started yet.
+            initial_pending_allowed = config.pending_game_deletion_allowed
+            initial_pending_authority = int(
+                PendingGameDeletionAuthority.from_value(
+                    config.pending_game_deletion_authority
+                )
+            )
+            pending_deletion_allowed, pending_deletion_authority = (
+                self._deletion_controls(
                     state,
-                    "settings.finished_game_deletion",
-                    "settings.finished_game_deletion_hint",
-                    initial_deletion_allowed,
+                    section_key="settings.pending_games_section",
+                    deletion_key="settings.pending_game_deletion",
+                    hint_key="settings.pending_game_deletion_hint",
+                    authority_key="settings.pending_game_deletion_authority",
+                    authority_labels=(
+                        (
+                            int(PendingGameDeletionAuthority.SERVER_ADMIN),
+                            "settings.pending_game_deletion_server_admin",
+                        ),
+                        (
+                            int(PendingGameDeletionAuthority.GROUP_ADMIN),
+                            "settings.pending_game_deletion_group_admin",
+                        ),
+                        (
+                            int(PendingGameDeletionAuthority.CREATOR),
+                            "settings.pending_game_deletion_creator",
+                        ),
+                    ),
+                    allowed=initial_pending_allowed,
+                    authority=initial_pending_authority,
                 )
-                with ui.column().classes("w-full gap-1 pl-6") as deletion_details:
-                    ui.label(
-                        state.translate("settings.finished_game_deletion_authority")
-                    ).classes("text-xs text-gray-500")
-                    deletion_authority = ui.radio(
-                        {
-                            int(level): state.translate(label_key)
-                            for level, label_key in (
-                                (
-                                    FinishedGameDeletionAuthority.SERVER_ADMIN,
-                                    "settings.finished_game_deletion_server_admin",
-                                ),
-                                (
-                                    FinishedGameDeletionAuthority.GROUP_ADMIN,
-                                    "settings.finished_game_deletion_group_admin",
-                                ),
-                                (
-                                    FinishedGameDeletionAuthority.CREATOR,
-                                    "settings.finished_game_deletion_creator",
-                                ),
-                            )
-                        },
-                        value=int(initial_authority),
-                    ).props("dense")
-
-                def refresh_deletion() -> None:
-                    """Shows the authorized actors only when deletion is on."""
-                    deletion_details.set_visibility(bool(deletion_allowed.value))
-
-                deletion_allowed.on_value_change(
-                    lambda _event: refresh_deletion()
-                )
-                refresh_deletion()
+            )
 
             ui.separator()
 
@@ -378,17 +458,38 @@ class SettingsArea:
                     ):
                         changes["persistence_periodicity"] = typed_periodicity
 
-                allow_deletion = bool(deletion_allowed.value)
-                authority = FinishedGameDeletionAuthority.from_value(
-                    int(deletion_authority.value or 0)
+                def collect_deletion(
+                    checkbox: ui.checkbox,
+                    radio: ui.radio,
+                    initially_allowed: bool,
+                    initial_value: int,
+                    allowed_key: str,
+                    authority_key: str,
+                ) -> None:
+                    """Adds the modified deletion settings to the changes."""
+                    allowed = bool(checkbox.value)
+                    value = int(radio.value or 0)
+                    if allowed != initially_allowed:
+                        changes[allowed_key] = allowed
+                    if allowed and value != initial_value:
+                        changes[authority_key] = value
+
+                collect_deletion(
+                    deletion_allowed,
+                    deletion_authority,
+                    initial_deletion_allowed,
+                    initial_authority,
+                    "finished_game_deletion_allowed",
+                    "finished_game_deletion_authority",
                 )
-                if allow_deletion != initial_deletion_allowed:
-                    changes["finished_game_deletion_allowed"] = allow_deletion
-                if (
-                    allow_deletion
-                    and int(authority) != int(initial_authority)
-                ):
-                    changes["finished_game_deletion_authority"] = int(authority)
+                collect_deletion(
+                    pending_deletion_allowed,
+                    pending_deletion_authority,
+                    initial_pending_allowed,
+                    initial_pending_authority,
+                    "pending_game_deletion_allowed",
+                    "pending_game_deletion_authority",
+                )
 
                 for key, field, current in (
                     (

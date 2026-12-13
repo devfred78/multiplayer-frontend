@@ -27,6 +27,7 @@ from multiplayer_frontend.constants import (
     Command,
     FinishedGameDeletionAuthority,
     GameState,
+    PendingGameDeletionAuthority,
     UserRole,
     config_path,
     data_config_path,
@@ -57,6 +58,24 @@ def test_the_deletion_authorities_are_cumulative() -> None:
     )
     assert Command.GAME_DELETE == "GAME_DELETE"
     assert "GAME_DELETED" in WATCHED_NOTIFICATIONS
+
+
+def test_the_pending_deletion_authorities_are_cumulative() -> None:
+    """Pending-game deletion mirrors the finished-game authorities."""
+    assert (
+        PendingGameDeletionAuthority.SERVER_ADMIN
+        < PendingGameDeletionAuthority.GROUP_ADMIN
+        < PendingGameDeletionAuthority.CREATOR
+    )
+    assert (
+        PendingGameDeletionAuthority.from_value(1)
+        is PendingGameDeletionAuthority.GROUP_ADMIN
+    )
+    assert (
+        PendingGameDeletionAuthority.from_value(9)
+        is PendingGameDeletionAuthority.SERVER_ADMIN
+    )
+    assert Command.GAME_DELETE_PENDING == "GAME_DELETE_PENDING"
 
 
 # ---------------------------------------------------------------------- #

@@ -18,6 +18,7 @@ from .constants import (
     OptionKind,
     OptionTarget,
     ParticipationRole,
+    PendingGameDeletionAuthority,
     UserRole,
 )
 
@@ -215,6 +216,11 @@ class ServerConfig:
         finished_game_deletion_authority (int): Who may delete a finished game
             when deletion is allowed: the server administrator alone, the
             administrators of the group of the game, and its creator.
+        pending_game_deletion_allowed (bool): Whether pending games may be
+            deleted.
+        pending_game_deletion_authority (int): Who may delete a pending game
+            when deletion is allowed: the server administrator alone, the
+            administrators of the group of the game, and its creator.
         hidden (bool): Whether the server is hidden on the network.
         persistence_enabled (bool): Whether persistence is currently active on
             the server.
@@ -234,6 +240,8 @@ class ServerConfig:
     participants_visible_to_all: bool = False
     finished_game_deletion_allowed: bool = False
     finished_game_deletion_authority: int = FinishedGameDeletionAuthority.SERVER_ADMIN
+    pending_game_deletion_allowed: bool = False
+    pending_game_deletion_authority: int = PendingGameDeletionAuthority.SERVER_ADMIN
     hidden: bool = False
     persistence_enabled: bool = False
     persistence_periodicity: int = 0
@@ -296,6 +304,20 @@ class ServerConfig:
                     payload.get(
                         "finished_game_deletion_authority",
                         defaults.finished_game_deletion_authority,
+                    )
+                )
+            ),
+            pending_game_deletion_allowed=bool(
+                payload.get(
+                    "pending_game_deletion_allowed",
+                    defaults.pending_game_deletion_allowed,
+                )
+            ),
+            pending_game_deletion_authority=PendingGameDeletionAuthority.from_value(
+                _as_int(
+                    payload.get(
+                        "pending_game_deletion_authority",
+                        defaults.pending_game_deletion_authority,
                     )
                 )
             ),

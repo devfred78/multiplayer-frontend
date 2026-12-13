@@ -1720,6 +1720,22 @@ class ApplicationState:
         self.config.remove_created_game(self.username, game_id)
         self.refresh()
 
+    def delete_pending_game(self, game_id: str) -> None:
+        """Deletes a pending game and forgets the local data about it.
+
+        Args:
+            game_id (str): The identifier of the pending game to delete.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the deletion.
+        """
+        self.session.delete_pending_game(game_id)
+        self.session.forget_participation(game_id)
+        self.open_games.discard(game_id)
+        self.config.remove_created_game(self.username, game_id)
+        self.refresh()
+
     def kick(self, game_id: str, target_id: str, reason: str | None = None) -> None:
         """Bans a player or a spectator from a game.
 
@@ -1888,6 +1904,8 @@ class ApplicationState:
         participants_visible_to_all: bool | None = None,
         finished_game_deletion_allowed: bool | None = None,
         finished_game_deletion_authority: int | None = None,
+        pending_game_deletion_allowed: bool | None = None,
+        pending_game_deletion_authority: int | None = None,
         persistence_enabled: bool | None = None,
         persistence_periodicity: int | None = None,
         persistence_on_change: bool | None = None,
@@ -1919,6 +1937,10 @@ class ApplicationState:
                 games may be deleted. Defaults to `None`.
             finished_game_deletion_authority (int | None): Who may delete a
                 finished game when deletion is allowed. Defaults to `None`.
+            pending_game_deletion_allowed (bool | None): Whether pending games
+                may be deleted. Defaults to `None`.
+            pending_game_deletion_authority (int | None): Who may delete a
+                pending game when deletion is allowed. Defaults to `None`.
             persistence_enabled (bool | None): Whether the server persists its
                 data. Defaults to `None`.
             persistence_periodicity (int | None): The periodicity of automatic
@@ -1949,6 +1971,8 @@ class ApplicationState:
             participants_visible_to_all=participants_visible_to_all,
             finished_game_deletion_allowed=finished_game_deletion_allowed,
             finished_game_deletion_authority=finished_game_deletion_authority,
+            pending_game_deletion_allowed=pending_game_deletion_allowed,
+            pending_game_deletion_authority=pending_game_deletion_authority,
             persistence_enabled=persistence_enabled,
             persistence_periodicity=persistence_periodicity,
             persistence_on_change=persistence_on_change,

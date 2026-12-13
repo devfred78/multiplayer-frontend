@@ -25,6 +25,7 @@ from .constants import (
     OptionKind,
     OptionTarget,
     ParticipationRole,
+    PendingGameDeletionAuthority,
     TemplateKind,
     UserRole,
 )
@@ -373,6 +374,52 @@ def can_delete_finished_game(
     )
 
 
+def can_delete_pending_game(
+    level: AccessLevel,
+    config: ServerConfig | None = None,
+    *,
+    is_creator: bool = False,
+    administers_group: bool = False,
+) -> bool:
+    """Whether the user may delete a pending game.
+
+    A server administrator always may, as soon as the server allows the
+    deletion of pending games. Depending on the authority chosen on the
+    server, administrators of the group holding the game and its creator may
+    also do it.
+
+    Args:
+        level (AccessLevel): The current access level of the frontend.
+        config (ServerConfig | None): The configuration of the server, when
+            known. Defaults to `None`.
+        is_creator (bool): Whether the user created the game. Defaults to
+            `False`.
+        administers_group (bool): Whether the user administers the group of
+            the game. Defaults to `False`.
+
+    Returns:
+        bool: `True` when the user may delete a pending game.
+    """
+    if config is None or not config.pending_game_deletion_allowed:
+        return False
+    if level >= AccessLevel.ADMIN:
+        return True
+    authority = PendingGameDeletionAuthority.from_value(
+        config.pending_game_deletion_authority
+    )
+    if (
+        authority >= PendingGameDeletionAuthority.GROUP_ADMIN
+        and level >= AccessLevel.GROUP_ADMIN
+        and administers_group
+    ):
+        return True
+    return (
+        authority >= PendingGameDeletionAuthority.CREATOR
+        and level >= AccessLevel.BASE
+        and is_creator
+    )
+
+
 def group_click_behaviour(
     group: GroupSummary,
     level: AccessLevel,
@@ -453,11 +500,22 @@ def game_actions(
 
     if is_creator or administers_group or level >= AccessLevel.ADMIN:
         actions.append(GameActionKind.MANAGE)
-    if game.state is GameState.FINISHED and can_delete_finished_game(
-        level,
-        config,
-        is_creator=is_creator,
-        administers_group=administers_group,
+    if (
+        game.state is GameState.FINISHED
+        and can_delete_finished_game(
+            level,
+            config,
+            is_creator=is_creator,
+            administers_group=administers_group,
+        )
+    ) or (
+        game.state is GameState.PENDING
+        and can_delete_pending_game(
+            level,
+            config,
+            is_creator=is_creator,
+            administers_group=administers_group,
+        )
     ):
         actions.append(GameActionKind.DELETE)
     return tuple(actions)

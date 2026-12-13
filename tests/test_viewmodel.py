@@ -10,6 +10,7 @@ from multiplayer_frontend.constants import (
     MainAreaMode,
     OptionTarget,
     ParticipationRole,
+    PendingGameDeletionAuthority,
     UserRole,
 )
 from multiplayer_frontend.models import (
@@ -26,6 +27,7 @@ from multiplayer_frontend.viewmodel import (
     can_administer_group,
     can_create_account,
     can_delete_finished_game,
+    can_delete_pending_game,
     displayed_player_options,
     format_capacity,
     game_action_enabled,
@@ -627,6 +629,83 @@ def test_only_a_finished_game_offers_deletion() -> None:
     assert GameActionKind.DELETE in actions
     assert GameActionKind.MANAGE in actions
     assert game_action_enabled(game(state=GameState.FINISHED), GameActionKind.DELETE)
+
+
+@pytest.mark.parametrize(
+    ("allowed", "authority", "level", "is_creator", "administers", "expected"),
+    [
+        (False, 2, AccessLevel.ADMIN, True, True, False),
+        (True, 0, AccessLevel.ADMIN, False, False, True),
+        (True, 0, AccessLevel.GROUP_ADMIN, False, True, False),
+        (True, 0, AccessLevel.BASE, True, False, False),
+        (True, 1, AccessLevel.GROUP_ADMIN, False, True, True),
+        (True, 1, AccessLevel.GROUP_ADMIN, False, False, False),
+        (True, 1, AccessLevel.BASE, True, False, False),
+        (True, 2, AccessLevel.BASE, True, False, True),
+        (True, 2, AccessLevel.PLAYER, False, False, False),
+        (True, 2, AccessLevel.BASE, False, False, False),
+    ],
+)
+def test_who_may_delete_a_pending_game(
+    allowed: bool,
+    authority: int,
+    level: AccessLevel,
+    is_creator: bool,
+    administers: bool,
+    expected: bool,
+) -> None:
+    """The pending-game setting decides which actors may delete the game."""
+    config = ServerConfig(
+        pending_game_deletion_allowed=allowed,
+        pending_game_deletion_authority=authority,
+    )
+
+    assert (
+        can_delete_pending_game(
+            level,
+            config,
+            is_creator=is_creator,
+            administers_group=administers,
+        )
+        is expected
+    )
+
+
+def test_pending_deletion_is_refused_without_a_configuration() -> None:
+    """A server whose configuration is unknown never offers pending deletion."""
+    assert (
+        can_delete_pending_game(
+            AccessLevel.ADMIN, None, is_creator=True, administers_group=True
+        )
+        is False
+    )
+
+
+def test_only_a_pending_game_offers_pending_deletion() -> None:
+    """The pending setting adds deletion on a game which has not started."""
+    config = ServerConfig(
+        pending_game_deletion_allowed=True,
+        pending_game_deletion_authority=PendingGameDeletionAuthority.CREATOR,
+    )
+
+    for state in (
+        GameState.IN_PROGRESS,
+        GameState.PAUSING,
+        GameState.FINISHED,
+    ):
+        assert GameActionKind.DELETE not in game_actions(
+            game(state=state), AccessLevel.ADMIN, config, is_creator=True
+        )
+
+    actions = game_actions(
+        game(state=GameState.PENDING),
+        AccessLevel.ADMIN,
+        config,
+        is_creator=True,
+    )
+    assert GameActionKind.DELETE in actions
+    assert GameActionKind.PLAY in actions
+    assert game_action_enabled(game(state=GameState.PENDING), GameActionKind.DELETE)
 
 
 @pytest.mark.parametrize(

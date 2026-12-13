@@ -1229,3 +1229,20 @@ def test_a_deleted_game_forgets_its_local_data(
     assert reload is True
     assert state.open_games == set()
     assert state.config.created_games(None) == ()
+
+
+def test_deleting_a_pending_game_forgets_its_local_data(
+    admin_state: ApplicationState,
+) -> None:
+    """The state forgets a pending game deleted by its own request."""
+    game_id = admin_state.create_game(unique_name("game"), max_players=2)
+    admin_state.config.add_created_game(ADMIN_USERNAME, game_id)
+    admin_state.open_games.add(game_id)
+    admin_state.session.set_server_config(pending_game_deletion_allowed=True)
+    admin_state.refresh()
+
+    admin_state.delete_pending_game(game_id)
+
+    assert game_id not in {game.game_id for game in admin_state.games}
+    assert admin_state.open_games == set()
+    assert admin_state.config.created_games(ADMIN_USERNAME) == ()

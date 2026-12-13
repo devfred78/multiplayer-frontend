@@ -2058,6 +2058,23 @@ class FrontendSession:
             raise ValueError("A game identifier is required to delete a game.")
         self._request(Command.GAME_DELETE, game_id=game_id)
 
+    def delete_pending_game(self, game_id: str) -> None:
+        """Deletes a game that has not started yet from the server.
+
+        The server only accepts the request when the deletion of pending games
+        is enabled and the connected actor is authorized to do it.
+
+        Args:
+            game_id (str): The identifier of the pending game to delete.
+
+        Raises:
+            ValueError: If the identifier is empty.
+            ServerCommunicationError: If the server refuses the deletion.
+        """
+        if not game_id:
+            raise ValueError("A game identifier is required to delete a game.")
+        self._request(Command.GAME_DELETE_PENDING, game_id=game_id)
+
     def kick(self, game_id: str, target_id: str, reason: str | None = None) -> None:
         """Bans a player or a spectator from a game.
 
@@ -2134,6 +2151,8 @@ class FrontendSession:
         participants_visible_to_all: bool | None = None,
         finished_game_deletion_allowed: bool | None = None,
         finished_game_deletion_authority: int | None = None,
+        pending_game_deletion_allowed: bool | None = None,
+        pending_game_deletion_authority: int | None = None,
         persistence_enabled: bool | None = None,
         persistence_periodicity: int | None = None,
         persistence_on_change: bool | None = None,
@@ -2168,6 +2187,10 @@ class FrontendSession:
                 games may be deleted. Defaults to `None`.
             finished_game_deletion_authority (int | None): Who may delete a
                 finished game when deletion is allowed. Defaults to `None`.
+            pending_game_deletion_allowed (bool | None): Whether pending games
+                may be deleted. Defaults to `None`.
+            pending_game_deletion_authority (int | None): Who may delete a
+                pending game when deletion is allowed. Defaults to `None`.
             persistence_enabled (bool | None): Whether the server persists its
                 data. Defaults to `None`.
             persistence_periodicity (int | None): The periodicity of automatic
@@ -2203,6 +2226,8 @@ class FrontendSession:
                 "participants_visible_to_all": participants_visible_to_all,
                 "finished_game_deletion_allowed": finished_game_deletion_allowed,
                 "finished_game_deletion_authority": finished_game_deletion_authority,
+                "pending_game_deletion_allowed": pending_game_deletion_allowed,
+                "pending_game_deletion_authority": pending_game_deletion_authority,
                 "persistence_enabled": persistence_enabled,
                 "persistence_periodicity": persistence_periodicity,
                 "persistence_on_change": persistence_on_change,

@@ -1116,3 +1116,59 @@ async def test_an_administrator_can_delete_a_finished_game(
 
     await notified(ui_user, ui_state.translate("game.deleted", name=name))
     assert name not in {game.name for game in ui_state.session.list_games()}
+
+
+# ---------------------------------------------------------------------- #
+# Pending games
+# ---------------------------------------------------------------------- #
+def _create_pending_game(
+    ui_state: ApplicationState, running_server: ServerHandle
+) -> str:
+    """Creates a pending orphan game, authenticated as the administrator.
+
+    Args:
+        ui_state (ApplicationState): The state displayed by the browser.
+        running_server (ServerHandle): The running multiplayer server.
+
+    Returns:
+        str: The name of the pending game.
+    """
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name, max_players=2)
+    ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    assert _game_state(ui_state, game_id) is GameState.PENDING
+    return name
+
+
+async def test_no_pending_deletion_action_when_deletion_is_disabled(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """An administrator cannot delete a pending game by default."""
+    name = _create_pending_game(ui_state, running_server)
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+
+    await ui_user.should_not_see(ui_state.translate("game.delete"))
+
+
+async def test_an_administrator_can_delete_a_pending_game(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The delete action asks for confirmation and removes the pending game."""
+    name = _create_pending_game(ui_state, running_server)
+    ui_state.session.set_server_config(pending_game_deletion_allowed=True)
+    ui_state.refresh()
+    await ui_user.open("/")
+
+    await click_on(ui_user, name)
+    await press(ui_user, ui_state.translate("game.delete"))
+    await ui_user.should_see(
+        ui_state.translate("game.confirm_delete_pending", name=name)
+    )
+    await press(ui_user, ui_state.translate("common.confirm"))
+
+    await notified(ui_user, ui_state.translate("game.deleted", name=name))
+    assert name not in {game.name for game in ui_state.session.list_games()}

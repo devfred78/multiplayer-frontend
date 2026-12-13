@@ -213,6 +213,34 @@ class FinishedGameDeletionAuthority(IntEnum):
             return cls.SERVER_ADMIN
 
 
+class PendingGameDeletionAuthority(IntEnum):
+    """Actors allowed to delete a pending game, when deletion is enabled.
+
+    The values are cumulative: each level includes the actors of the previous
+    one. They mirror the values used by the multiplayer server.
+    """
+
+    SERVER_ADMIN = 0
+    GROUP_ADMIN = 1
+    CREATOR = 2
+
+    @classmethod
+    def from_value(cls, value: int) -> PendingGameDeletionAuthority:
+        """Converts a value read from the server into a member.
+
+        Args:
+            value (int): The value sent in the server configuration.
+
+        Returns:
+            PendingGameDeletionAuthority: The matching member, or
+            `SERVER_ADMIN` when the value is unknown.
+        """
+        try:
+            return cls(value)
+        except ValueError:
+            return cls.SERVER_ADMIN
+
+
 class GameColor(StrEnum):
     """Colour of the square representing a game in the user interface."""
 
@@ -422,6 +450,7 @@ class Command(StrEnum):
     GAME_LEAVE = "GAME_LEAVE"
     GAME_CONTROL = "GAME_CONTROL"
     GAME_DELETE = "GAME_DELETE"
+    GAME_DELETE_PENDING = "GAME_DELETE_PENDING"
     GAME_KICK = "GAME_KICK"
     GAME_FACTORY_GET = "GAME_FACTORY_GET"
     GAME_FACTORY_JOIN = "GAME_FACTORY_JOIN"
@@ -464,7 +493,8 @@ FACTORY_UPDATE_NOTIFICATION = "GAME_FACTORY_UPDATED"
 # changed.
 GAME_CREATION_FACTORY_UPDATE_NOTIFICATION = "GAME_CREATION_FACTORY_UPDATED"
 
-# Notification type announcing that a finished game was deleted from the server.
+# Notification type announcing that a finished or pending game was deleted
+# from the server. Both deletion requests emit the same notification.
 GAME_DELETED_NOTIFICATION = "GAME_DELETED"
 
 # Subdirectories of the images directory.

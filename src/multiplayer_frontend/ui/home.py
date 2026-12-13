@@ -949,7 +949,10 @@ class HomeArea:
             self._open_game_management(game)
             return
         if action is GameActionKind.DELETE:
-            await self._delete(game)
+            if game.state is GameState.PENDING:
+                await self._delete_pending(game)
+            else:
+                await self._delete(game)
             return
         if action is GameActionKind.LEAVE:
             succeeded, _ = await guarded(
@@ -999,6 +1002,26 @@ class HomeArea:
         succeeded, _ = await guarded(
             state,
             lambda: state.delete_game(game.game_id),
+            failure_key="game.delete_failed",
+        )
+        if succeeded:
+            ui.notify(state.translate("game.deleted", name=game.name), type="positive")
+        self.__on_change()
+
+    async def _delete_pending(self, game: GameSummary) -> None:
+        """Deletes a pending game, after confirmation.
+
+        Args:
+            game (GameSummary): The pending game to delete.
+        """
+        state = self.__state
+        if not await confirm(
+            state, state.translate("game.confirm_delete_pending", name=game.name)
+        ):
+            return
+        succeeded, _ = await guarded(
+            state,
+            lambda: state.delete_pending_game(game.game_id),
             failure_key="game.delete_failed",
         )
         if succeeded:
