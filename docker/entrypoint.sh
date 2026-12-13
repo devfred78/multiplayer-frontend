@@ -26,10 +26,41 @@ export UI_PORT LOG_LEVEL
 mkdir -p "$(dirname "$CONFIG_FILE")" "$(dirname "$SETTINGS_FILE")" \
     "$(dirname "$DATA_FILE")" "$IMAGES_DIR"
 
-# On a brand-new volume, copy the shipped illustrations and default avatars.
-if [ -z "$(ls -A "$IMAGES_DIR")" ]; then
-    cp -a /app/images/. "$IMAGES_DIR/" 2>/dev/null || true
-fi
+# Refresh shipped images on every start so upgrades bring new assets, but keep
+# user uploads (avatars/users) and temporary crop staging directories.
+IMAGES_DIR="$IMAGES_DIR" python - <<'PY'
+import os
+import shutil
+import sys
+from pathlib import Path
+
+source = Path("/app/images")
+destination = Path(os.environ["IMAGES_DIR"])
+staging_name = ".staging"
+
+
+def ignore(directory: str, names: list[str]) -> set[str]:
+    ignored = {name for name in names if name == staging_name}
+    if Path(directory) == source / "avatars" and "users" in names:
+        ignored.add("users")
+    return ignored
+
+
+try:
+    if source.is_dir():
+        shutil.copytree(source, destination, dirs_exist_ok=True, ignore=ignore)
+        shipped_users = source / "avatars" / "users"
+        users_dir = destination / "avatars" / "users"
+        if shipped_users.is_dir() and not users_dir.exists():
+            shutil.copytree(
+                shipped_users,
+                users_dir,
+                dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns(staging_name),
+            )
+except Exception as error:
+    print(f"Warning: cannot seed images into {destination}: {error}", file=sys.stderr)
+PY
 
 # Python's ssl module honours SSL_CERT_FILE: this allows a private CA to be
 # used for TLS connections to the multiplayer server without rebuilding the
