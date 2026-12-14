@@ -1041,35 +1041,52 @@ class HomeArea:
             participation=participation,
         )
 
-        with ui.column().classes("mf-panel w-full gap-2"):
-            ui.label(game.name).classes("text-lg font-medium")
-            with ui.row().classes("gap-2 flex-wrap items-center"):
-                ui.label(
-                    f"{state.translate('game.state')}: "
-                    f"{state.translate(game_state_label_key(game.state))}"
+        with ui.column().classes("mf-panel w-full gap-3"):
+            # Line 1: icon on the left, name/state/counts on the right.
+            with ui.row().classes("gap-4 items-center flex-wrap"):
+                illustration = state.assets.illustration_url(
+                    state.illustration_of_game(game)
                 )
-                ui.label(
-                    f"{state.translate('game.participants')}: "
-                    f"{capacity_label(game.players_count, game.max_players)} / "
-                    f"{capacity_label(game.observers_count, game.max_observers)}"
-                ).classes("text-sm text-gray-600")
-                if game.min_players > 0:
-                    ui.label(
-                        state.translate("game.min_players", minimum=game.min_players)
-                    ).classes("text-sm text-gray-600")
-            if game.has_player_factory:
-                ui.label(state.translate("game.player_form")).classes(
-                    "text-xs text-gray-500"
-                )
-            if participation is ParticipationRole.PLAYER:
-                ui.label(state.translate("game.you_play")).classes("text-sm")
-            elif participation is ParticipationRole.OBSERVER:
-                ui.label(state.translate("game.you_spectate")).classes("text-sm")
+                if illustration:
+                    ui.image(illustration).style(
+                        "width: 4rem; height: 4rem; object-fit: contain;"
+                    )
+                else:
+                    ui.icon("sports_esports").style("font-size: 2.5rem;")
+                with ui.column().classes("gap-1"):
+                    ui.label(game.name).classes("text-lg font-medium")
+                    with ui.row().classes("gap-3 flex-wrap items-center"):
+                        ui.label(
+                            f"{state.translate('game.state')}: "
+                            f"{state.translate(game_state_label_key(game.state))}"
+                        ).classes("text-sm")
+                        ui.label(
+                            f"{state.translate('group.col_players')}: "
+                            f"{capacity_label(game.players_count, game.max_players)}"
+                        ).classes("text-sm")
+                        ui.label(
+                            f"{state.translate('group.col_observers')}: "
+                            f"{capacity_label(game.observers_count, game.max_observers)}"
+                        ).classes("text-sm")
+                    if game.min_players > 0:
+                        ui.label(
+                            state.translate("game.min_players", minimum=game.min_players)
+                        ).classes("text-xs text-gray-500")
+                    if game.has_player_factory:
+                        ui.label(state.translate("game.player_form")).classes(
+                            "text-xs text-gray-500"
+                        )
+                    if participation is ParticipationRole.PLAYER:
+                        ui.label(state.translate("game.you_play")).classes("text-sm")
+                    elif participation is ParticipationRole.OBSERVER:
+                        ui.label(state.translate("game.you_spectate")).classes("text-sm")
 
+            # Line 2: participants.
             self._render_participants(
                 game, can_ban=GameActionKind.MANAGE in actions
             )
 
+            # Line 3: action buttons.
             with ui.row().classes("gap-2 flex-wrap"):
                 for action in actions:
                     button = ui.button(
