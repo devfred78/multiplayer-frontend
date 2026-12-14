@@ -1151,7 +1151,7 @@ class HomeArea:
             for account in state.users
         )
         is_self = player.name == state.username
-        with ui.row().classes("w-full items-center gap-2 no-wrap"):
+        with ui.row().classes("w-full items-center gap-2 no-wrap bg-gray-100 rounded px-2 py-1"):
             render_avatar(
                 state.assets,
                 state.config.account_avatar(player.name) or state.assets.default_avatar,
