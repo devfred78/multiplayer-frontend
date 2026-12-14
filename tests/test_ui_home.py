@@ -568,6 +568,50 @@ async def test_the_group_game_filters_can_be_toggled(
     await ui_user.should_see(game_name)
 
 
+async def test_the_player_filter_matches_a_previously_joined_game(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A game joined as a player is matched by the player filter."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    game_name = unique_name("game")
+    group_id = ui_state.create_group(group_name)
+    game_id = ui_state.create_game(game_name, group_id=group_id)
+    ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    ui_state.logout()
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await ui_user.should_see(game_name)
+
+    await tick(ui_user, ui_state.translate("group.filter_player"))
+    await ui_user.should_see(game_name)
+
+
+async def test_the_observer_filter_matches_a_previously_joined_game(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A game joined as an observer is matched by the observer filter."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    game_name = unique_name("game")
+    group_id = ui_state.create_group(group_name)
+    game_id = ui_state.create_game(game_name, group_id=group_id)
+    ui_state.join_game(game_id, ParticipationRole.OBSERVER)
+    ui_state.logout()
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await ui_user.should_see(game_name)
+
+    await tick(ui_user, ui_state.translate("group.filter_observer"))
+    await ui_user.should_see(game_name)
+
+
 async def test_opening_a_group_closes_the_other_group(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:

@@ -1126,6 +1126,9 @@ class ApplicationState:
             for game in games_of_group
         }
         self.orphan_games = [game for game in self.games if game.game_id not in grouped]
+        for game in games:
+            if game.game_id not in self.__game_participants:
+                self.load_participants(game.game_id)
         try:
             self.session.subscribe_group(group_id, password)
         except ServerCommunicationError as exc:
@@ -1237,11 +1240,15 @@ class ApplicationState:
             self._synchronize_participation(game_id)
 
     def _refresh_participants(self) -> None:
-        """Reloads the participants of the opened games."""
+        """Reloads the participants of the opened games and opened groups."""
         known = {game.game_id for game in self.games}
         self.__game_participants = {}
         for game_id in sorted(self.open_games & known):
             self.load_participants(game_id)
+        for group_id in sorted(self.open_groups):
+            for game in self.games_of_group(group_id):
+                if game.game_id in known and game.game_id not in self.__game_participants:
+                    self.load_participants(game.game_id)
 
     def user_names(self) -> list[str]:
         """Returns the names of the user accounts known by the server.
@@ -1781,12 +1788,24 @@ class ApplicationState:
             not take part in the game.
         """
         own = set(self.session.player_ids)
-        if not own:
-            return None
         participants = self.participants(game_id)
         if participants is not None:
-            found = self._own_participation(participants, own)
-            return found[1] if found is not None else None
+            if own:
+                found = self._own_participation(participants, own)
+                if found is not None:
+                    return found[1]
+            else:
+                username = self.username
+                if username:
+                    for player, role in participants:
+                        if player.name == username:
+                            try:
+                                return ParticipationRole(role)
+                            except ValueError:
+                                logger.debug("Unknown participation role '%s'.", role)
+            return None
+        if not own:
+            return None
         return self.session.participations().get(game_id)
 
     def created_game_ids(self) -> tuple[str, ...]:
