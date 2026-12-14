@@ -257,6 +257,29 @@ async def test_a_group_administrator_sees_their_groups_among_the_server_ones(
     await ui_user.should_see(group_name)
 
 
+async def test_a_player_sees_the_administrators_of_a_group(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The administrator list of a group is displayed to every account."""
+    manager = unique_name("manager")
+    player = unique_name("player")
+    group_name = unique_name("group")
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    ui_state.create_account(manager, "secret")
+    ui_state.create_account(player, "secret")
+    group_id = ui_state.create_group(group_name)
+    ui_state.assign_group_administrators(group_id, [manager])
+    ui_state.logout()
+    ui_state.login(player, "secret")
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+
+    await ui_user.should_see(ui_state.translate("group.administrators"))
+    await ui_user.should_see(manager)
+
+
 async def test_the_refresh_button_reloads_the_server_data(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:

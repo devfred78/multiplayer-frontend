@@ -479,6 +479,19 @@ def test_a_deleted_account_is_forgotten(admin_state: ApplicationState) -> None:
     assert admin_state.config.account_avatar(username) is None
 
 
+def test_a_guest_can_read_every_registered_account(
+    admin_state: ApplicationState,
+) -> None:
+    """Every client learns the accounts and the groups they administer."""
+    username = unique_name("player")
+    admin_state.create_account(username, "secret")
+    admin_state.logout()
+
+    assert admin_state.access_level is AccessLevel.BASE
+    assert username in admin_state.user_names()
+    assert username in {user.username for user in admin_state.users}
+
+
 # ---------------------------------------------------------------------- #
 # Groups
 # ---------------------------------------------------------------------- #

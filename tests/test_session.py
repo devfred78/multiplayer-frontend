@@ -553,14 +553,18 @@ def test_every_account_is_listed_to_an_administrator(
     assert {ADMIN_USERNAME, username} <= accounts
 
 
-def test_listing_every_account_is_refused_below_the_administration_level(
-    connected_session: FrontendSession,
+def test_every_account_is_listed_to_a_basic_connection(
+    admin_session: FrontendSession,
 ) -> None:
-    """A basic connection may not list the registered accounts."""
-    with pytest.raises(ServerCommunicationError) as raised:
-        connected_session.list_all_users()
+    """Every connected client may list the accounts and their groups."""
+    username = unique_name("player")
+    admin_session.create_account(username, "secret")
+    admin_session.logout()
 
-    assert "access level" in str(raised.value).lower()
+    accounts = {account.username: account for account in admin_session.list_all_users()}
+
+    assert {ADMIN_USERNAME, username} <= set(accounts)
+    assert accounts[ADMIN_USERNAME].role is UserRole.SERVER_ADMIN
 
 
 def test_the_players_are_listed_to_an_administrator(

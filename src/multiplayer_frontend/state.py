@@ -997,27 +997,28 @@ class ApplicationState:
     def _refresh_accounts(self) -> None:
         """Reloads the user accounts and the players known by the server.
 
-        The interface reads those two lists while it draws itself, so they are
-        cached here instead of being requested from the drawing code. The
-        number of connected users comes from the same request when the access
-        level is not high enough to read the status of the server.
+        The interface reads those lists while it draws itself, so they are
+        cached here instead of being requested from the drawing code. Every
+        client may read all the accounts, including their role and the groups
+        they administer. The number of connected users comes from the list of
+        connected users when the server status is not available.
         """
         self.users = []
         self.players = []
+        try:
+            self.users = self.session.list_all_users()
+        except ServerCommunicationError as exc:
+            logger.info("The accounts could not be listed: %s", exc)
         if self.access_level >= AccessLevel.ADMIN:
             try:
-                self.users = self.session.list_all_users()
                 self.players = self.session.list_all_players()
             except ServerCommunicationError as exc:
-                logger.info("The accounts could not be listed: %s", exc)
-            return
-        if self.access_level >= AccessLevel.PLAYER:
+                logger.info("The players could not be listed: %s", exc)
+        elif self.access_level >= AccessLevel.PLAYER:
             try:
-                self.users = self.session.list_users()
+                self.connected_users = len(self.session.list_users())
             except ServerCommunicationError as exc:
                 logger.info("The connected users could not be listed: %s", exc)
-            else:
-                self.connected_users = len(self.users)
 
     def _refresh_groups(self) -> None:
         """Reloads the groups published by the server."""
@@ -1237,9 +1238,8 @@ class ApplicationState:
     def user_names(self) -> list[str]:
         """Returns the names of the user accounts known by the server.
 
-        The names come from the data loaded by the last refresh: every
-        registered account for an administrator, and only the connected users
-        below that access level.
+        The names come from the accounts loaded by the last refresh: every
+        account registered on the server is readable by every client.
 
         Returns:
             list[str]: The account names, possibly empty.

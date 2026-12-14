@@ -375,7 +375,7 @@ class HomeArea:
                     self._render_group_games(group)
 
     def _group_administrators(self, group: GroupSummary) -> list[UserAccount]:
-        """Returns the known administrators of a group.
+        """Returns the administrators of a group, as told by the server.
 
         Args:
             group (GroupSummary): The group.

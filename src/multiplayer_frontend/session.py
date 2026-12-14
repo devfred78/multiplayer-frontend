@@ -996,7 +996,7 @@ class FrontendSession:
 
         Raises:
             ServerCommunicationError: If the server refuses the request, which
-                happens below the `ADMIN` access level.
+                happens before the client passes the server password.
         """
         payload = self._request(Command.USER_LIST_ALL)
         users = payload.get("users")
