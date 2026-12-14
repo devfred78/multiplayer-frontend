@@ -80,6 +80,17 @@ is moved or copied into these subdirectories on start-up. The root of the data
 directory can be changed with `--data-dir`, and each path can be overridden
 individually with `--persistence-file`, `--config` and `--images`.
 
+To populate the stack with reproducible test data, run:
+
+```sh
+uv run python scripts/seed_local_stack.py
+```
+
+This adds five accounts `user1` to `user5` (each with its username as password),
+a group administered by `user1` and `user2`, and ten games in that group spread
+over the four game states. The script can be run again safely: it updates the
+same records rather than duplicating them.
+
 ## Docker
 
 A container image is published to `ghcr.io/devfred78/multiplayer-frontend` on
