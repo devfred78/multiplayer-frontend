@@ -120,8 +120,6 @@ class HomeArea:
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
-        self.__show_new_game: bool = False
-        self.__new_game_group_id: str | None = None
         self.__show_new_group: bool = False
         self.__group_game_filters: dict[str, set[str]] = (
             group_game_filters if group_game_filters is not None else {}
@@ -159,7 +157,7 @@ class HomeArea:
                     ui.button(
                         state.translate("home.new_game"),
                         icon="add",
-                        on_click=self._toggle_new_game,
+                        on_click=self._open_new_game_dialog,
                     ).props("color=primary")
                 if sections.new_group_button:
                     ui.button(
@@ -173,8 +171,6 @@ class HomeArea:
                     on_click=self._refresh,
                 ).props("flat")
 
-            if self.__show_new_game:
-                self._render_new_game_form()
             if self.__show_new_group:
                 self._render_new_group_form()
 
@@ -537,9 +533,7 @@ class HomeArea:
                     ui.button(
                         state.translate("group.create_game"),
                         icon="add",
-                        on_click=lambda _=None, gid=group.group_id: self._toggle_new_game(
-                            gid
-                        ),
+                        on_click=lambda _=None, gid=group.group_id: self._open_new_game_dialog(gid),
                     ).props("color=primary")
                 if can_edit:
                     ui.button(
@@ -1414,11 +1408,13 @@ class HomeArea:
     # ------------------------------------------------------------------ #
     # Creation forms
     # ------------------------------------------------------------------ #
-    def _toggle_new_game(self, group_id: str | None = None) -> None:
-        """Shows or hides the area used to create a game.
+    def _open_new_game_dialog(self, group_id: str | None = None) -> None:
+        """Opens the window used to create a game.
 
-        Only this area is redrawn: redrawing the whole window would rebuild
-        it from scratch and forget that the creation area is shown.
+        When the chosen group was created with a game creation template, the
+        standard fields are replaced by the fields built from the options of
+        that template, the illustration of the game excepted: the server only
+        keeps the values of the template when it creates the game.
 
         Args:
             group_id (str | None): The group the created game must belong to.
@@ -1427,34 +1423,8 @@ class HomeArea:
         """
         if not isinstance(group_id, str):
             group_id = None
-        if group_id is not None:
-            # Open (or keep open) the form fixed to this group.
-            self.__show_new_game = True
-            self.__new_game_group_id = group_id
-        else:
-            self.__show_new_game = not self.__show_new_game
-            self.__new_game_group_id = None
-        self.render()
-
-    def _toggle_new_group(self) -> None:
-        """Shows or hides the area used to create a group.
-
-        Only this area is redrawn: redrawing the whole window would rebuild
-        it from scratch and forget that the creation area is shown.
-        """
-        self.__show_new_group = not self.__show_new_group
-        self.render()
-
-    def _render_new_game_form(self) -> None:
-        """Draws the area holding the options of a new game.
-
-        When the chosen group was created with a game creation template, the
-        standard fields are replaced by the fields built from the options of
-        that template, the illustration of the game excepted: the server only
-        keeps the values of the template when it creates the game.
-        """
         state = self.__state
-        fixed_group_id = self.__new_game_group_id
+        fixed_group_id = group_id
         orphan_allowed = (
             state.server_config is None or state.server_config.orphan_games_allowed
         )
@@ -1479,7 +1449,7 @@ class HomeArea:
         # counter telling apart the successive readings of the forms.
         current: dict[str, Any] = {"fields": None, "loading": 0}
 
-        with ui.column().classes("mf-panel w-full gap-2"):
+        with ui.dialog() as dialog, ui.card().classes("w-[42rem] max-w-full gap-2"):
             ui.label(state.translate("new_game.title")).classes("text-lg font-medium")
             group = ui.select(
                 options=options,
@@ -1664,7 +1634,7 @@ class HomeArea:
                         else state.translate("new_game.created_from_form"),
                         type="positive",
                     )
-                    self.__show_new_game = False
+                    dialog.close()
                     self.__on_change()
                     return
                 # A value may have been taken meanwhile: the form is read again
@@ -1726,7 +1696,7 @@ class HomeArea:
                         state.translate("new_game.created", name=title),
                         type="positive",
                     )
-                    self.__show_new_game = False
+                    dialog.close()
                 self.__on_change()
 
             ui.button(
@@ -1734,6 +1704,16 @@ class HomeArea:
             ).props("color=primary")
             if uses_game_form(group.value or ""):
                 ui.timer(0, lambda: load_form(group.value or ""), once=True)
+        dialog.open()
+
+    def _toggle_new_group(self) -> None:
+        """Shows or hides the area used to create a group.
+
+        Only this area is redrawn: redrawing the whole window would rebuild
+        it from scratch and forget that the creation area is shown.
+        """
+        self.__show_new_group = not self.__show_new_group
+        self.render()
 
     def _render_new_group_form(self) -> None:
         """Draws the area holding the options of a new group."""

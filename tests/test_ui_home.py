@@ -464,18 +464,16 @@ async def test_a_new_group_needs_a_name(
     await notified(ui_user, ui_state.translate("new_group.name_required"))
 
 
-async def test_the_new_game_area_can_be_closed(
+async def test_the_new_game_button_opens_a_dialog(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """Pressing the new game button again hides its area."""
+    """The new game button opens the creation form in a dialog."""
     ui_state.connect(running_server.host, running_server.port)
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("home.new_game"))
-    await ui_user.should_see(ui_state.translate("new_game.title"))
-    await press(ui_user, ui_state.translate("home.new_game"))
 
-    await ui_user.should_not_see(ui_state.translate("new_game.title"))
+    await ui_user.should_see(ui_state.translate("new_game.title"))
 
 
 # ---------------------------------------------------------------------- #
