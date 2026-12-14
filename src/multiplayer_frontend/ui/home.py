@@ -599,13 +599,6 @@ class HomeArea:
                 else:
                     self._render_games_table(filtered)
 
-            # Keep open game details below the table.
-            for game in visible_games(
-                state.games_of_group(group.group_id), state.show_finished_games
-            ):
-                if game.game_id in state.open_games:
-                    self._render_game_details(game)
-
     async def _click_group(self, group: GroupSummary) -> None:
         """Handles a click on a group square.
 
@@ -978,6 +971,12 @@ class HomeArea:
                             )
                         with ui.element("td"):
                             ui.html(observers_cell(game), sanitize=False)
+                    if game.game_id in state.open_games:
+                        with (
+                            ui.element("tr").classes("mf-game-details-row"),
+                            ui.element("td").props("colspan=4"),
+                        ):
+                            self._render_game_details(game)
 
 
     def _render_game_square(self, game: GameSummary) -> None:
