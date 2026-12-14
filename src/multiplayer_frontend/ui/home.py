@@ -388,7 +388,7 @@ class HomeArea:
         me = state.session.user
         if (
             me is not None
-            and group.group_id in me.managed_groups
+            and group.group_id in state.managed_groups
             and all(user.username != me.username for user in admins)
         ):
             admins.insert(0, me)

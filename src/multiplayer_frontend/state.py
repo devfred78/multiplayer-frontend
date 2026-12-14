@@ -220,11 +220,19 @@ class ApplicationState:
     def managed_groups(self) -> tuple[str, ...]:
         """The groups assigned to the authenticated user.
 
+        The authentication response does not carry the administered groups,
+        but every client may now list all the accounts with those groups.
+
         Returns:
             tuple[str, ...]: The identifiers of the administered groups.
         """
         user = self.session.user
-        return user.managed_groups if user is not None else ()
+        if user is None:
+            return ()
+        for account in self.users:
+            if account.username == user.username:
+                return account.managed_groups
+        return user.managed_groups
 
     @property
     def is_connected(self) -> bool:

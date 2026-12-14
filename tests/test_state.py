@@ -413,6 +413,21 @@ def test_the_role_and_the_administered_groups_are_exposed(
     assert admin_state.managed_groups == ()
 
 
+def test_a_group_administrator_knows_the_groups_they_administer(
+    admin_state: ApplicationState,
+) -> None:
+    """The administered groups are read from the account list after login."""
+    username = unique_name("manager")
+    group_id = admin_state.create_group(unique_name("group"))
+    admin_state.create_account(username, "secret", role=UserRole.GROUP_ADMIN)
+    admin_state.assign_group_administrators(group_id, [username])
+    admin_state.logout()
+    admin_state.login(username, "secret")
+
+    assert admin_state.access_level is AccessLevel.GROUP_ADMIN
+    assert admin_state.managed_groups == (group_id,)
+
+
 def test_an_administrator_creates_an_account_with_a_role(
     admin_state: ApplicationState,
 ) -> None:
