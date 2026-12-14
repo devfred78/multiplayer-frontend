@@ -678,7 +678,7 @@ requires-dist = [
 dev = [
     { name = "mypy", specifier = ">=2.1.0" },
     { name = "pytest", specifier = ">=9.0.3" },
-    { name = "ruff", specifier = ">=0.15.16" },
+    { name = "ruff", specifier = "==0.16.6" },
 ]
 
 [[package]]

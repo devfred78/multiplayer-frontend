@@ -412,6 +412,8 @@ class GameSummary:
             or `None` when the game is orphan or its group is unknown.
         has_player_factory (bool): Whether the players of the game are
             created through a form built from a player creation template.
+        creator (str | None): The username of the user who created the game,
+            or `None` when unknown.
     """
 
     game_id: str
@@ -425,6 +427,7 @@ class GameSummary:
     requires_password: bool = False
     group_id: str | None = None
     has_player_factory: bool = False
+    creator: str | None = None
 
     @classmethod
     def from_payload(
@@ -442,6 +445,7 @@ class GameSummary:
         Returns:
             GameSummary: The built snapshot.
         """
+        creator = payload.get("creator")
         return cls(
             game_id=_as_str(payload.get("game_id")),
             name=_as_str(payload.get("name")),
@@ -454,6 +458,7 @@ class GameSummary:
             requires_password=bool(payload.get("requires_password", False)),
             group_id=group_id,
             has_player_factory=bool(payload.get("has_player_factory", False)),
+            creator=_as_str(creator) or None if creator is not None else None,
         )
 
     @property

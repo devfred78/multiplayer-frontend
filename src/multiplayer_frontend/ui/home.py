@@ -927,7 +927,12 @@ class HomeArea:
 
         with ui.element("table").classes("mf-game-table"):
             with ui.element("thead"), ui.element("tr"):
-                for key in ("group.col_game", "group.col_players", "group.col_observers"):
+                for key in (
+                    "group.col_game",
+                    "group.col_creator",
+                    "group.col_players",
+                    "group.col_observers",
+                ):
                     with ui.element("th"):
                         ui.label(state.translate(key))
             with ui.element("tbody"):
@@ -948,6 +953,8 @@ class HomeArea:
                             else:
                                 ui.icon("sports_esports").style("font-size: 1.5rem;")
                             ui.label(game.name).classes("mf-game-row-name")
+                        with ui.element("td"):
+                            ui.label(game.creator or "")
                         with ui.element("td"):
                             ui.html(players_cell(game), sanitize=False).mark(
                                 state.translate(

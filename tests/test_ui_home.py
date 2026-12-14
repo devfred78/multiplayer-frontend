@@ -525,6 +525,25 @@ async def test_clicking_a_group_displays_its_games_in_a_table(
     await ui_user.should_see(game2_name)
 
 
+async def test_the_group_games_table_shows_the_creator(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The group games table includes the creator of each game."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    game_name = unique_name("game")
+    group_id = ui_state.create_group(group_name)
+    ui_state.create_game(game_name, group_id=group_id)
+    ui_state.logout()
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+
+    await ui_user.should_see(ui_state.translate("group.col_creator"))
+    await ui_user.should_see(ADMIN_USERNAME)
+
+
 async def test_opening_a_group_closes_the_other_group(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:

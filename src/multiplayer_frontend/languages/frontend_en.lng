@@ -165,6 +165,7 @@
   "group.games_table": "Group games",
   "group.no_game": "No game in this group.",
   "group.col_game": "Game",
+  "group.col_creator": "Creator",
   "group.col_players": "Players",
   "group.col_observers": "Observers",
   "group.manage_title": "Manage the group '{name}'",

@@ -165,6 +165,7 @@
   "group.games_table": "Parties du groupe",
   "group.no_game": "Aucune partie dans ce groupe.",
   "group.col_game": "Partie",
+  "group.col_creator": "Créateur",
   "group.col_players": "Joueurs",
   "group.col_observers": "Observateurs",
   "group.manage_title": "Gérer le groupe « {name} »",
