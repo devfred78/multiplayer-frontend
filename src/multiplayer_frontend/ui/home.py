@@ -478,7 +478,10 @@ class HomeArea:
         can_delete = state.access_level >= AccessLevel.ADMIN
         admins = self._group_administrators(group)
 
-        with ui.column().classes("mf-panel w-full gap-4"):
+        panel = ui.column().classes("mf-panel w-full gap-4").mark(
+            state.translate("group.opened", name=group.name)
+        )
+        with panel:
             # First row: group icon (left) + name and administrators (right).
             with ui.row().classes("w-full gap-4 items-start flex-wrap"):
                 illustration = state.assets.illustration_url(
@@ -958,11 +961,10 @@ class HomeArea:
             )
 
         with ui.element("table").classes("mf-game-table"):
-            with ui.element("thead"):
-                with ui.element("tr"):
-                    for key in ("group.col_game", "group.col_players", "group.col_observers"):
-                        with ui.element("th"):
-                            ui.label(state.translate(key))
+            with ui.element("thead"), ui.element("tr"):
+                for key in ("group.col_game", "group.col_players", "group.col_observers"):
+                    with ui.element("th"):
+                        ui.label(state.translate(key))
             with ui.element("tbody"):
                 for game in games:
                     color_class = GAME_COLOR_CLASSES.get(game.color, "mf-game-green")
@@ -970,20 +972,29 @@ class HomeArea:
                     row.style("cursor: pointer;")
                     row.on("click", lambda _=None, g=game: self._click_game(g))
                     with row:
-                        with ui.element("td"):
-                            with ui.row().classes("items-center gap-2"):
-                                illustration = state.assets.illustration_url(
-                                    state.illustration_of_game(game)
+                        with ui.element("td"), ui.row().classes("items-center gap-2"):
+                            illustration = state.assets.illustration_url(
+                                state.illustration_of_game(game)
+                            )
+                            if illustration:
+                                ui.image(illustration).style(
+                                    "width: 2rem; height: 2rem; object-fit: contain;"
                                 )
-                                if illustration:
-                                    ui.image(illustration).style(
-                                        "width: 2rem; height: 2rem; object-fit: contain;"
-                                    )
-                                else:
-                                    ui.icon("sports_esports").style("font-size: 1.5rem;")
-                                ui.label(game.name).classes("mf-game-row-name")
+                            else:
+                                ui.icon("sports_esports").style("font-size: 1.5rem;")
+                            ui.label(game.name).classes("mf-game-row-name")
                         with ui.element("td"):
-                            ui.html(players_cell(game), sanitize=False)
+                            ui.html(players_cell(game), sanitize=False).mark(
+                                state.translate(
+                                    "game.players",
+                                    count=game.players_count,
+                                    maximum=(
+                                        str(game.max_players)
+                                        if game.max_players is not None
+                                        else state.translate("game.unlimited")
+                                    ),
+                                )
+                            )
                         with ui.element("td"):
                             ui.html(observers_cell(game), sanitize=False)
 

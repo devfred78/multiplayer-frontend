@@ -210,7 +210,7 @@ async def test_a_server_shutdown_is_announced(
 async def test_a_notification_redraws_the_changed_game(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """A player joining a game of a followed group updates its square."""
+    """A player joining a game of a followed group updates its table row."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     group_name = unique_name("group")

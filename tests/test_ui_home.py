@@ -453,10 +453,10 @@ async def test_clicking_a_group_opens_its_games(
     )
 
 
-async def test_clicking_a_group_displays_games_in_a_wrapping_row(
+async def test_clicking_a_group_displays_its_games_in_a_table(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """An opened group lays out multiple games in a horizontal wrapping row."""
+    """An opened group lists its games in a table."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     group_name = unique_name("group")
