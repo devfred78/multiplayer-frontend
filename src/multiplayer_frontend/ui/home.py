@@ -928,6 +928,7 @@ class HomeArea:
                     "group.col_creator",
                     "group.col_players",
                     "group.col_observers",
+                    "group.col_paused",
                 ):
                     with ui.element("th"):
                         ui.label(state.translate(key))
@@ -965,10 +966,17 @@ class HomeArea:
                             )
                         with ui.element("td"):
                             ui.html(observers_cell(game), sanitize=False)
+                        with ui.element("td"):
+                            if game.state is GameState.PAUSING:
+                                ui.icon("pause_circle").tooltip(
+                                    state.translate("game.state_pausing")
+                                )
+                            else:
+                                ui.label("")
                     if game.game_id in state.open_games:
                         with (
                             ui.element("tr").classes("mf-game-details-row"),
-                            ui.element("td").props("colspan=4"),
+                            ui.element("td").props("colspan=5"),
                         ):
                             self._render_game_details(game)
 

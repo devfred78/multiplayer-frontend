@@ -168,6 +168,7 @@
   "group.col_creator": "Créateur",
   "group.col_players": "Joueurs",
   "group.col_observers": "Observateurs",
+  "group.col_paused": "En pause",
   "group.manage_title": "Gérer le groupe « {name} »",
   "group.name": "Nom du groupe",
   "group.rename_unavailable": "Le protocole multijoueur ne propose aucune requête pour renommer un groupe.",

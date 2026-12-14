@@ -168,6 +168,7 @@
   "group.col_creator": "Creator",
   "group.col_players": "Players",
   "group.col_observers": "Observers",
+  "group.col_paused": "Paused",
   "group.manage_title": "Manage the group '{name}'",
   "group.name": "Group name",
   "group.rename_unavailable": "The multiplayer protocol offers no request to rename a group.",
