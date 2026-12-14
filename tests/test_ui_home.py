@@ -20,6 +20,7 @@ from conftest import (
     notified,
     press,
     shows_button,
+    tick,
     toggle_switch,
     unique_name,
     value_of,
@@ -542,6 +543,29 @@ async def test_the_group_games_table_shows_the_creator(
 
     await ui_user.should_see(ui_state.translate("group.col_creator"))
     await ui_user.should_see(ADMIN_USERNAME)
+
+
+async def test_the_group_game_filters_can_be_toggled(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Game filters keep their state and filter the table."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_name = unique_name("group")
+    game_name = unique_name("game")
+    group_id = ui_state.create_group(group_name)
+    ui_state.create_game(game_name, group_id=group_id)
+    ui_state.logout()
+    await ui_user.open("/")
+
+    await click_on(ui_user, group_name)
+    await ui_user.should_see(game_name)
+
+    await tick(ui_user, ui_state.translate("group.filter_player"))
+    await ui_user.should_not_see(game_name)
+
+    await tick(ui_user, ui_state.translate("group.filter_player"))
+    await ui_user.should_see(game_name)
 
 
 async def test_opening_a_group_closes_the_other_group(

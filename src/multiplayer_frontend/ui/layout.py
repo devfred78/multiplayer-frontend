@@ -90,6 +90,7 @@ class PageView:
         self.__users: UsersArea | None = None
         self.__settings: SettingsArea | None = None
         self.__templates: TemplatesArea | None = None
+        self.__group_game_filters: dict[str, set[str]] = {}
         self.__signature: tuple[Any, ...] = state.signature()
         self.render_main()
 
@@ -129,7 +130,7 @@ class PageView:
                     self.state, self.render, kind=TemplateKind.GAME
                 )
             else:
-                self.__home = HomeArea(self.state, self.render)
+                self.__home = HomeArea(self.state, self.render, self.__group_game_filters)
 
     # ------------------------------------------------------------------ #
     # Automatic updates

@@ -103,20 +103,29 @@ def _player_option_text(state: ApplicationState, option: PlayerOption) -> str:
 class HomeArea:
     """Draws and redraws the main area in "Home" mode."""
 
-    def __init__(self, state: ApplicationState, on_change: Callable[[], Any]):
+    def __init__(
+        self,
+        state: ApplicationState,
+        on_change: Callable[[], Any],
+        group_game_filters: dict[str, set[str]] | None = None,
+    ):
         """Builds the empty area.
 
         Args:
             state (ApplicationState): The state to display.
             on_change (Callable[[], Any]): The callable redrawing the whole
                 window after the area triggered a change.
+            group_game_filters (dict[str, set[str]] | None): The active game
+                filters per group, preserved across redraws. Defaults to `None`.
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
         self.__show_new_game: bool = False
         self.__new_game_group_id: str | None = None
         self.__show_new_group: bool = False
-        self.__group_game_filters: dict[str, set[str]] = {}
+        self.__group_game_filters: dict[str, set[str]] = (
+            group_game_filters if group_game_filters is not None else {}
+        )
         self.__container: ui.element = ui.column().classes("w-full gap-4")
         self.render()
 
