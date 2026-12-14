@@ -610,14 +610,8 @@ class HomeArea:
             return
 
         behaviour = group_click_behaviour(
-            group,
-            state.access_level,
-            state.managed_groups,
-            authorized=state.is_group_authorized(group.group_id),
+            group, authorized=not state.group_requires_password(group.group_id)
         )
-        if behaviour is GroupClickBehaviour.CHOOSE:
-            self._open_group_choice_dialog(group)
-            return
         password: str | None = None
         if behaviour is GroupClickBehaviour.ASK_PASSWORD:
             password = await ask_password(
@@ -646,35 +640,6 @@ class HomeArea:
                     state.open_games.discard(opened_game.game_id)
             state.open_groups = {group.group_id}
         self.__on_change()
-
-    def _open_group_choice_dialog(self, group: GroupSummary) -> None:
-        """Opens the window offering to manage or to join a group.
-
-        Args:
-            group (GroupSummary): The clicked group.
-        """
-        state = self.__state
-        with ui.dialog() as dialog, ui.card():
-            ui.label(group.name).classes("text-lg font-medium")
-            with ui.row().classes("gap-2"):
-
-                def manage() -> None:
-                    """Opens the management window of the group."""
-                    dialog.close()
-                    self._open_group_management(group)
-
-                async def join() -> None:
-                    """Opens the area holding the games of the group."""
-                    dialog.close()
-                    await self._open_group(group, state.group_password(group.group_id))
-
-                ui.button(
-                    state.translate("group.manage"), on_click=manage
-                ).props("outline")
-                ui.button(
-                    state.translate("group.join"), on_click=join
-                ).props("color=primary")
-        dialog.open()
 
     def _open_group_management(self, group: GroupSummary) -> None:
         """Opens the window used to manage a group.

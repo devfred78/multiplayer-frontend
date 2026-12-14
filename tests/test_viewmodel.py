@@ -367,39 +367,23 @@ def test_who_may_administer_a_group(
 
 def test_clicking_an_open_group_lists_its_games() -> None:
     """An unprotected group opens its games directly."""
-    behaviour = group_click_behaviour(group(), AccessLevel.BASE)
+    behaviour = group_click_behaviour(group())
 
     assert behaviour is GroupClickBehaviour.OPEN_GAMES
 
 
 def test_clicking_a_protected_group_asks_for_its_password() -> None:
     """A protected group asks for its password first."""
-    behaviour = group_click_behaviour(group(protected=True), AccessLevel.BASE)
+    behaviour = group_click_behaviour(group(protected=True))
 
     assert behaviour is GroupClickBehaviour.ASK_PASSWORD
 
 
 def test_a_protected_group_is_opened_once_its_password_was_accepted() -> None:
     """A group whose password was accepted opens its games directly."""
-    behaviour = group_click_behaviour(
-        group(protected=True), AccessLevel.BASE, authorized=True
-    )
+    behaviour = group_click_behaviour(group(protected=True), authorized=True)
 
     assert behaviour is GroupClickBehaviour.OPEN_GAMES
-
-
-def test_clicking_an_administered_group_offers_a_choice() -> None:
-    """An administered group offers to manage it or to join it."""
-    assert (
-        group_click_behaviour(
-            group(protected=True), AccessLevel.GROUP_ADMIN, ("group-1",)
-        )
-        is GroupClickBehaviour.CHOOSE
-    )
-    assert (
-        group_click_behaviour(group(protected=True), AccessLevel.ADMIN)
-        is GroupClickBehaviour.CHOOSE
-    )
 
 
 def test_a_banned_user_does_not_see_the_group() -> None:

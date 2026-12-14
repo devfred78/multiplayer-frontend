@@ -356,22 +356,18 @@ Groups are represented as blue squares with:
 - The number of games in the group at the bottom of the square.
 - An illustration representing the group in the center of the square (64-pixel image by default).
 
-Clicking a group behaves differently depending on the client's access level:
-- Access level `BASE`, `PLAYER`, or `GROUP_ADMIN` without being an administrator of the group in question:
-     - Opens a window asking for the group password (if the group is password-protected)
-     - If the password is correct, opens an area below where the group's games are displayed
-- Access level `GROUP_ADMIN` while being an administrator of the group in question, or `ADMIN`: A window opens with two buttons: `Manage group` and `Join group`
-     - The `Manage group` button opens a window for managing the group:
-          - Group name
-          - Group password
-          - Group illustration
-          - Game creation template (offered when the server provides the `game_factory` feature): see below
-          - Ban a user from the group
-          - Remove a user's ban from the group
-          - Delete the group (`ADMIN` only)
-     - The `Join group` button opens an area below where the group's games are displayed.
+Clicking a group directly opens an area below where the group's games are displayed. If the group is password-protected and its password has not been accepted during this session, a window first asks for that password.
 
-> In the `Manage group` window, the game creation template is presented as a drop-down list of the game creation templates of the server, presented by their name, completed with the "None" choice (which removes the template from the group). The list is preselected on the current template of the group, which the server gives in the group list (`game_factory_template_id` field of the `GROUP_LIST_RESPONSE` response), or on "None" when the group has no template. When the group holds a game factory but its template is no longer available (template deleted since the group was created, or identifier not provided by the server), the list is preselected on a "Current template (unchanged)" choice, the group keeping its copy of the options of this template. The current template may have been modified since it was assigned to the group; the group nonetheless keeps the options it had at that time, so leaving that same template selected in the list is not sent to the server. This field can only be changed as long as the group holds no game: otherwise, it is disabled and a message explains why. Choosing another template replaces the game factory of the group by a factory built from a copy of the options of this template (`GROUP_FACTORY_SET` request); choosing "None" removes it. The users preparing a game in this group then see their creation form updated. When the server refuses the change (for example because a game has just been created in the group, `GROUP_HAS_GAMES` code), its error message is displayed and the template of the group is left unchanged.
+The opened area also offers management actions when the client administers the group (access level `GROUP_ADMIN` and group assigned to the account) or administers the server (`ADMIN`): `Edit group`, plus `Delete the group` for server administrators. The `Edit group` button opens a window for managing the group:
+     - Group name
+     - Group password
+     - Group illustration
+     - Game creation template (offered when the server provides the `game_factory` feature): see below
+     - Ban a user from the group
+     - Remove a user's ban from the group
+     - Delete the group (`ADMIN` only)
+
+> In the `Edit group` window, the game creation template is presented as a drop-down list of the game creation templates of the server, presented by their name, completed with the "None" choice (which removes the template from the group). The list is preselected on the current template of the group, which the server gives in the group list (`game_factory_template_id` field of the `GROUP_LIST_RESPONSE` response), or on "None" when the group has no template. When the group holds a game factory but its template is no longer available (template deleted since the group was created, or identifier not provided by the server), the list is preselected on a "Current template (unchanged)" choice, the group keeping its copy of the options of this template. The current template may have been modified since it was assigned to the group; the group nonetheless keeps the options it had at that time, so leaving that same template selected in the list is not sent to the server. This field can only be changed as long as the group holds no game: otherwise, it is disabled and a message explains why. Choosing another template replaces the game factory of the group by a factory built from a copy of the options of this template (`GROUP_FACTORY_SET` request); choosing "None" removes it. The users preparing a game in this group then see their creation form updated. When the server refuses the change (for example because a game has just been created in the group, `GROUP_HAS_GAMES` code), its error message is displayed and the template of the group is left unchanged.
 
 ###### Games
 
@@ -541,7 +537,7 @@ Clicking the `New group` button opens an area displaying the options for creatin
 - Game creation template (optional, offered when the server provides the `game_factory` feature and defines at least one game creation template): a drop-down list of the game creation templates of the server, presented by their name, with the "None" choice by default
 - A `Create` button for creating the group
 
-> The chosen game creation template is sent to the server when the group is created (`game_factory_template_id` field of the `GROUP_CREATE` request). The group then receives a game factory built from a copy of the options of the template: a later change or deletion of the template has no effect on the group. All the games created afterwards in this group are created through the form built from these options (see "Creating a game in a group with a game creation template"). The template can then be replaced or removed from the `Manage group` window, as long as the group holds no game.
+> The chosen game creation template is sent to the server when the group is created (`game_factory_template_id` field of the `GROUP_CREATE` request). The group then receives a game factory built from a copy of the options of the template: a later change or deletion of the template has no effect on the group. All the games created afterwards in this group are created through the form built from these options (see "Creating a game in a group with a game creation template"). The template can then be replaced or removed from the `Edit group` window, as long as the group holds no game.
 
 #### Main area in "User management" mode
 

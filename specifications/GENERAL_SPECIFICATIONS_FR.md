@@ -356,22 +356,18 @@ Les groupes sont représentés sous forme d'un carré de couleur bleue, avec:
 - En bas du carré, le nombre de parties dans le groupe.
 - Au centre du carré, une illustration représentant le groupe (image de 64 pixels par défaut).
 
-Un clic sur un groupe a un comportement différent selon le niveau d'accès du client:
-- Niveau d'accès `BASE`, `PLAYER` ou `GROUP_ADMIN` sans être administrateur du groupe en question:
-     - Ouvre une fenêtre demandant le mot de passe du groupe (si le groupe est protégé par un mot de passe)
-     - Si le mot de passe est le bon, ouvre une zone en-dessous où sont affichées les parties du groupe.
-- Niveau d'accès `GROUP_ADMIN` en êtant administrateur du groupe en question, ou `ADMIN`: Une fenêtre s'ouvre avec 2 boutons: `Gérer le groupe` et `Rejoindre le groupe`
-     - Le bouton `Gérer le groupe` ouvre une fenêtre permettant de gérer le groupe:
-          - Nom du groupe
-          - Mot de passe du groupe
-          - Illustration du groupe
-          - Modèle de création de partie (proposé lorsque le serveur offre la fonctionnalité `game_factory`): voir ci-dessous
-          - Bannir un utilisateur du groupe
-          - Supprimer le bannissement d'un utilisateur pour le groupe
-          - Supprimer le groupe (uniquement si `ADMIN`)
-     - Le bouton `Rejoindre le groupe` ouvre une zone en-dessous où sont affichées parties du groupe.
+Un clic sur un groupe ouvre directement une zone en-dessous où sont affichées les parties du groupe. Si le groupe est protégé par un mot de passe qui n'a pas encore été accepté lors de cette session, une fenêtre demande d'abord ce mot de passe.
 
-> Dans la fenêtre `Gérer le groupe`, le modèle de création de partie se présente comme une liste déroulante des modèles de création de partie du serveur, présentés par leur nom, complétée du choix "Aucun" (qui retire le modèle du groupe). La liste est pré-sélectionnée sur le modèle actuel du groupe, que le serveur indique dans la liste des groupes (champ `game_factory_template_id` de la réponse `GROUP_LIST_RESPONSE`), ou sur "Aucun" si le groupe n'a pas de modèle. Lorsque le groupe est doté d'une factory de parties mais que son modèle n'est plus disponible (modèle supprimé depuis la création du groupe, ou identifiant non fourni par le serveur), la liste est pré-sélectionnée sur un choix "Modèle actuel (inchangé)", le groupe conservant sa copie des options de ce modèle. Le modèle actuel peut avoir été modifié depuis son affectation au groupe ; le groupe n'en conserve pas moins les options qu'il avait lors de cette affectation, et le choix de ce même modèle dans la liste n'est donc pas transmis au serveur s'il n'a pas été changé. Ce champ n'est modifiable que tant que le groupe ne compte aucune partie : dans le cas contraire, il est désactivé et un message en indique la raison. Le choix d'un autre modèle remplace la factory de parties du groupe par une factory construite à partir d'une copie des options de ce modèle (requête `GROUP_FACTORY_SET`) ; le choix "Aucun" la retire. Les utilisateurs qui préparent alors une partie dans ce groupe voient leur formulaire de création mis à jour. Si le serveur refuse la modification (par exemple parce qu'une partie vient d'être créée dans le groupe, code `GROUP_HAS_GAMES`), son message d'erreur est affiché et le modèle du groupe reste inchangé.
+La zone ouverte propose en outre des actions de gestion lorsque le client est administrateur du groupe (niveau d'accès `GROUP_ADMIN` et groupe assigné à son compte) ou administrateur du serveur (`ADMIN`): `Modifier le groupe`, et `Supprimer le groupe` pour les administrateurs du serveur. Le bouton `Modifier le groupe` ouvre une fenêtre permettant de gérer le groupe:
+     - Nom du groupe
+     - Mot de passe du groupe
+     - Illustration du groupe
+     - Modèle de création de partie (proposé lorsque le serveur offre la fonctionnalité `game_factory`): voir ci-dessous
+     - Bannir un utilisateur du groupe
+     - Supprimer le bannissement d'un utilisateur pour le groupe
+     - Supprimer le groupe (uniquement si `ADMIN`)
+
+> Dans la fenêtre `Modifier le groupe`, le modèle de création de partie se présente comme une liste déroulante des modèles de création de partie du serveur, présentés par leur nom, complétée du choix "Aucun" (qui retire le modèle du groupe). La liste est pré-sélectionnée sur le modèle actuel du groupe, que le serveur indique dans la liste des groupes (champ `game_factory_template_id` de la réponse `GROUP_LIST_RESPONSE`), ou sur "Aucun" si le groupe n'a pas de modèle. Lorsque le groupe est doté d'une factory de parties mais que son modèle n'est plus disponible (modèle supprimé depuis la création du groupe, ou identifiant non fourni par le serveur), la liste est pré-sélectionnée sur un choix "Modèle actuel (inchangé)", le groupe conservant sa copie des options de ce modèle. Le modèle actuel peut avoir été modifié depuis son affectation au groupe ; le groupe n'en conserve pas moins les options qu'il avait lors de cette affectation, et le choix de ce même modèle dans la liste n'est donc pas transmis au serveur s'il n'a pas été changé. Ce champ n'est modifiable que tant que le groupe ne compte aucune partie : dans le cas contraire, il est désactivé et un message en indique la raison. Le choix d'un autre modèle remplace la factory de parties du groupe par une factory construite à partir d'une copie des options de ce modèle (requête `GROUP_FACTORY_SET`) ; le choix "Aucun" la retire. Les utilisateurs qui préparent alors une partie dans ce groupe voient leur formulaire de création mis à jour. Si le serveur refuse la modification (par exemple parce qu'une partie vient d'être créée dans le groupe, code `GROUP_HAS_GAMES`), son message d'erreur est affiché et le modèle du groupe reste inchangé.
 
 ###### Parties
 
@@ -542,7 +538,7 @@ Un clic sur le bouton `Nouveau groupe` ouvre une zone où sont affichées les op
 - Modèle de création de partie (optionnel, proposé lorsque le serveur offre la fonctionnalité `game_factory` et définit au moins un modèle de création de partie): liste déroulante des modèles de création de partie du serveur, présentés par leur nom, avec le choix "Aucun" par défaut
 - Un bouton `Créer` pour créer le groupe
 
-> Le modèle de création de partie choisi est transmis au serveur lors de la création du groupe (champ `game_factory_template_id` de la requête `GROUP_CREATE`). Le groupe reçoit alors une factory de parties construite à partir d'une copie des options du modèle : une modification ou une suppression ultérieure du modèle est sans effet sur le groupe. Toutes les parties créées ensuite dans ce groupe le sont au travers du formulaire construit à partir de ces options (voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »). Le modèle peut ensuite être remplacé ou retiré depuis la fenêtre `Gérer le groupe`, tant que le groupe ne compte aucune partie.
+> Le modèle de création de partie choisi est transmis au serveur lors de la création du groupe (champ `game_factory_template_id` de la requête `GROUP_CREATE`). Le groupe reçoit alors une factory de parties construite à partir d'une copie des options du modèle : une modification ou une suppression ultérieure du modèle est sans effet sur le groupe. Toutes les parties créées ensuite dans ce groupe le sont au travers du formulaire construit à partir de ces options (voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »). Le modèle peut ensuite être remplacé ou retiré depuis la fenêtre `Modifier le groupe`, tant que le groupe ne compte aucune partie.
 
 #### Zone principale en mode "Gestion des utilisateurs"
 

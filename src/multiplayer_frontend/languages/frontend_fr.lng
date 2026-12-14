@@ -167,8 +167,6 @@
   "group.col_game": "Partie",
   "group.col_players": "Joueurs",
   "group.col_observers": "Observateurs",
-  "group.manage": "Gérer le groupe",
-  "group.join": "Rejoindre le groupe",
   "group.manage_title": "Gérer le groupe « {name} »",
   "group.name": "Nom du groupe",
   "group.rename_unavailable": "Le protocole multijoueur ne propose aucune requête pour renommer un groupe.",

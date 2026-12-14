@@ -535,10 +535,10 @@ async def test_a_protected_group_asks_for_its_password(
     )
 
 
-async def test_an_administrator_chooses_between_managing_and_joining(
+async def test_an_administrator_opens_the_group_and_can_edit_it(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """A group administered by the user offers to join it."""
+    """Clicking an administered group opens it with its management action."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     group_name = unique_name("group")
@@ -546,12 +546,11 @@ async def test_an_administrator_chooses_between_managing_and_joining(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await ui_user.should_see(ui_state.translate("group.manage"))
-    await press(ui_user, ui_state.translate("group.join"))
 
     await ui_user.should_see(
         ui_state.translate("group.opened", name=group_name), retries=50
     )
+    await ui_user.should_see(ui_state.translate("group.edit"))
 
 
 async def test_the_management_window_protects_a_group_and_bans_a_user(
@@ -567,7 +566,7 @@ async def test_the_management_window_protects_a_group_and_bans_a_user(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await ui_user.should_see(
         ui_state.translate("group.manage_title", name=group_name)
     )
@@ -597,14 +596,16 @@ async def test_the_management_window_lifts_a_ban_and_removes_a_password(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await wait_for_button(ui_user, ui_state.translate("common.ok"))
+    await fill(ui_user, ui_state.translate("connection.password"), "secret")
+    await press(ui_user, ui_state.translate("common.ok"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await fill(ui_user, ui_state.translate("group.unban_user"), username)
     await press(ui_user, ui_state.translate("common.save"))
     await notified(ui_user, ui_state.translate("group.unbanned", username=username))
     assert username not in ui_state.config.banned_users(group_id)
 
-    await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await press(ui_user, ui_state.translate("group.remove_password"))
     await notified(ui_user, ui_state.translate("group.password_updated"))
     await eventually(
@@ -626,7 +627,7 @@ async def test_the_management_window_chooses_an_illustration(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await press(ui_user, ui_state.translate("group.illustration"))
     await click_image(ui_user, ui_state.assets.illustration_url(illustrations[0]) or "")
     await press(ui_user, ui_state.translate("common.save"))
@@ -646,7 +647,7 @@ async def test_a_group_is_deleted_after_confirmation(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await press(ui_user, ui_state.translate("group.delete"))
     await ui_user.should_see(
         ui_state.translate("group.confirm_delete", name=group_name)
@@ -668,7 +669,7 @@ async def test_cancelling_the_deletion_keeps_the_group(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await press(ui_user, ui_state.translate("group.delete"))
     await ui_user.should_see(
         ui_state.translate("group.confirm_delete", name=group_name)

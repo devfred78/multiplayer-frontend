@@ -63,7 +63,6 @@ class GroupClickBehaviour(StrEnum):
 
     ASK_PASSWORD = "ask_password"
     OPEN_GAMES = "open_games"
-    CHOOSE = "choose"
 
 
 @dataclass(frozen=True)
@@ -422,28 +421,22 @@ def can_delete_pending_game(
 
 def group_click_behaviour(
     group: GroupSummary,
-    level: AccessLevel,
-    managed_groups: tuple[str, ...] = (),
-    *,
     authorized: bool = False,
 ) -> GroupClickBehaviour:
     """Returns what a click on a group square must trigger.
 
+    The management actions offered to an administrator are displayed in the
+    area opened by the click, so every user follows the same flow.
+
     Args:
         group (GroupSummary): The clicked group.
-        level (AccessLevel): The current access level of the frontend.
-        managed_groups (tuple[str, ...]): The identifiers of the groups
-            assigned to the authenticated user. Defaults to `()`.
         authorized (bool): Whether the password of the group has already been
             accepted during this session. Defaults to `False`.
 
     Returns:
-        GroupClickBehaviour: `CHOOSE` when the user administers the group and
-        must choose between managing and joining it, `ASK_PASSWORD` when the
-        password of the group is still required, and `OPEN_GAMES` otherwise.
+        GroupClickBehaviour: `ASK_PASSWORD` when the password of the group is
+        still required, and `OPEN_GAMES` otherwise.
     """
-    if can_administer_group(level, group.group_id, managed_groups):
-        return GroupClickBehaviour.CHOOSE
     if group.requires_password and not authorized:
         return GroupClickBehaviour.ASK_PASSWORD
     return GroupClickBehaviour.OPEN_GAMES

@@ -666,7 +666,7 @@ async def test_the_template_of_a_group_is_changed_from_its_management_window(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await wait_for_button(ui_user, ui_state.translate("common.save"))
     assert await value_of(ui_user, ui_state.translate("group.game_template_field")) == ""
     await fill(ui_user, ui_state.translate("group.game_template_field"), template_id)
@@ -696,7 +696,7 @@ async def test_the_template_of_a_group_holding_games_is_locked(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await ui_user.should_see(ui_state.translate("group.game_template_locked"))
     assert (
         await value_of(ui_user, ui_state.translate("group.game_template_field"))
@@ -729,7 +729,7 @@ async def test_a_deleted_template_is_shown_as_the_current_one(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.manage"))
+    await press(ui_user, ui_state.translate("group.edit"))
     await wait_for_button(ui_user, ui_state.translate("common.save"))
 
     assert await value_of(ui_user, ui_state.translate("group.game_template_field")) == (
