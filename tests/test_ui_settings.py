@@ -6,6 +6,7 @@ the frontend talks to a real `multiplayer.server.GameServer`.
 
 import io
 from pathlib import Path
+from typing import Any
 
 from conftest import (
     ADMIN_PASSWORD,
@@ -249,20 +250,25 @@ async def test_persistence_can_be_deactivated_from_the_settings(
     _open_settings(ui_state, running_server)
     await ui_user.open("/")
 
-    def persistence_checkbox_is_checked() -> bool:
+    def newest_persistence_checkbox() -> Any:
         with ui_user:
             checkboxes = [
                 element
                 for element in ElementFilter(kind=ui.checkbox)
                 if element.text == ui_state.translate("settings.persistence_enabled")
             ]
-        return bool(max(checkboxes, key=lambda element: element.id).value)
+        return max(checkboxes, key=lambda element: element.id)
 
     await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
+    ticked_checkbox_id = newest_persistence_checkbox().id
     await press(ui_user, ui_state.translate("settings.save_server"))
+    # Saving redraws the panel, which replaces the checkbox. Wait for the new
+    # one: clicking the old one, about to disappear, would be lost and the
+    # second save would then have nothing to send.
     await eventually(
         lambda: ui_state.session.get_server_config().persistence_enabled
-        and persistence_checkbox_is_checked()
+        and newest_persistence_checkbox().id > ticked_checkbox_id
+        and bool(newest_persistence_checkbox().value)
     )
 
     await tick(ui_user, ui_state.translate("settings.persistence_enabled"))
@@ -364,8 +370,12 @@ async def test_the_site_name_is_stored_and_shown_in_the_browser(
     await fill(ui_user, ui_state.translate("settings.site_name"), "")
     await press(ui_user, ui_state.translate("settings.save_frontend"))
 
-    await eventually(lambda: ui_state.config.site_name == "")
-    assert ui_user.client.title == "Test server"
+    # The title is refreshed once the settings are saved and the page redrawn,
+    # a moment after the preference itself has been cleared.
+    await eventually(
+        lambda: ui_state.config.site_name == ""
+        and ui_user.client.title == "Test server"
+    )
 
 
 async def test_the_preset_icons_form_a_two_by_five_grid(
