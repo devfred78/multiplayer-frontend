@@ -88,7 +88,7 @@ uv run python scripts/seed_local_stack.py
 
 This adds five accounts `user1` to `user5` (each with its username as password),
 a group administered by `user1` and `user2`, and ten games in that group spread
-over the four game states. The script can be run again safely: it updates the
+over the four game states (three of them protected by the password `pwd`). The script can be run again safely: it updates the
 same records rather than duplicating them.
 
 ## Docker
