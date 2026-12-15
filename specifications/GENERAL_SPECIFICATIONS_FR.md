@@ -356,9 +356,16 @@ Les groupes sont représentés sous forme d'un carré de couleur bleue, avec:
 - En bas du carré, le nombre de parties dans le groupe.
 - Au centre du carré, une illustration représentant le groupe (image de 64 pixels par défaut).
 
-Un clic sur un groupe ouvre directement une zone en-dessous où sont affichées les parties du groupe. Si le groupe est protégé par un mot de passe qui n'a pas encore été accepté lors de cette session, une fenêtre demande d'abord ce mot de passe.
+Un clic sur un groupe ouvre directement une zone en-dessous où le groupe est présenté et où sont affichées ses parties. Si le groupe est protégé par un mot de passe qui n'a pas encore été accepté lors de cette session, une fenêtre demande d'abord ce mot de passe.
 
-La zone ouverte propose en outre des actions de gestion lorsque le client est administrateur du groupe (niveau d'accès `GROUP_ADMIN` et groupe assigné à son compte) ou administrateur du serveur (`ADMIN`): `Modifier le groupe`, et `Supprimer le groupe` pour les administrateurs du serveur. Le bouton `Modifier le groupe` ouvre une fenêtre permettant de gérer le groupe:
+La zone ouverte contient, de haut en bas:
+- L'illustration du groupe, son nom et la liste de ses administrateurs (avatar et nom). Les administrateurs sont montrés à tous les clients, y compris au niveau `BASE`, car tout client peut lire la liste des comptes et des groupes qu'ils administrent.
+- Les actions disponibles sur le groupe: un bouton `Créer une partie` (si la configuration du serveur autorise le client à créer des parties), qui ouvre la fenêtre de création de partie avec le groupe déjà choisi et figé; et, lorsque le client est administrateur du groupe (niveau d'accès `GROUP_ADMIN` et groupe assigné à son compte) ou administrateur du serveur (`ADMIN`), un bouton `Modifier le groupe`, ainsi qu'un bouton `Supprimer le groupe` pour les administrateurs du serveur.
+- Le tableau des parties du groupe, précédé de trois cases à cocher de filtrage: `Créées par moi`, `Je suis joueur` et `J'observe`. Sans filtre coché, toutes les parties visibles sont listées; sinon une partie est listée lorsqu'elle correspond à au moins un filtre coché. Les filtres sont conservés pour chaque groupe lors du redessin de la page ou après une nouvelle connexion. Lorsqu'aucune partie ne correspond, un message l'indique.
+
+Le tableau comporte une ligne par partie, colorée selon l'état de la partie (mêmes couleurs que pour les carrés de partie, voir « Parties »), et les colonnes `Partie` (illustration et nom), `Créateur` (nom d'utilisateur du créateur, lorsqu'il est connu), `Joueurs` (nombre minimum requis, nombre actuel et nombre maximum, par exemple « 2 > 3 > 5 »; « ∞ » lorsqu'il n'y a pas de maximum), `Observateurs` (nombres actuel et maximum) et `En pause` (une icône de pause lorsque la partie est en pause). Un clic sur une ligne ouvre juste en dessous le détail de la partie (voir « Parties »).
+
+Le bouton `Modifier le groupe` ouvre une fenêtre permettant de gérer le groupe:
      - Nom du groupe
      - Mot de passe du groupe
      - Illustration du groupe
@@ -371,7 +378,7 @@ La zone ouverte propose en outre des actions de gestion lorsque le client est ad
 
 ###### Parties
 
-Les parties sont représentées sous forme d'un carré de couleur variable, avec:
+Les parties sont représentées sous forme d'un carré de couleur variable (cette représentation est utilisée pour les parties sans groupe; dans un groupe ouvert, les parties sont listées dans un tableau, voir « Groupes »), avec:
 - En haut du carré au centre, le nom de la partie.
 - En haut du carré à gauche, un cadenas si la partie est protégée par un mot de passe.
 - En bas du carré à gauche, le nombre de joueurs dans la partie, sur le nombre de joueurs maximum ("Joueurs: 3/5" par exemple).
@@ -388,7 +395,7 @@ La couleur du carré dépend de l'état de la partie:
 
 > Les parties terminées sont masquées par défaut. Tout utilisateur authentifié peut les afficher avec l'interrupteur « Afficher les parties terminées » en haut de la fenêtre, et le choix est mémorisé pour son compte. Un utilisateur connecté au niveau BASE n'a pas d'interrupteur, et les parties terminées ne sont jamais affichées.
 
-Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs et les observateurs de la partie, le nombre minimum de joueurs requis pour démarrer la partie lorsqu'il y en a un, ainsi que les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
+Un clic sur une partie (un carré, ou une ligne du tableau d'un groupe) ouvre en dessous une zone composée de trois parties: un en-tête avec l'illustration de la partie, son nom, son état, les nombres de joueurs et d'observateurs, et le nombre minimum de joueurs requis pour démarrer la partie lorsqu'il y en a un; la liste des joueurs et des observateurs, chacun affiché sur un fond clair avec son avatar, son nom et son rôle; et les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
 - `Jouer`: rejoindre la partie en tant que joueur
 - `Observer`: rejoindre la partie en tant qu'observateur
 - `Gérer`: afficher les options de gestion de la partie. Ce bouton n'est affiché que si l'utilisateur est le créateur de la partie, ou si l'utilisateur est un administrateur du groupe de la partie ou du serveur.
@@ -417,7 +424,7 @@ Un clic sur une partie ouvre une zone en-dessous où sont affichées les joueurs
 
 ###### Création d'une partie dans un groupe doté d'un modèle de création de partie
 
-Lorsque le groupe choisi dans la zone de création d'une partie (bouton `Nouvelle partie`) a été créé avec un modèle de création de partie, c'est-à-dire qu'il est doté d'une factory de parties (objet `GameFactory` de la bibliothèque `multiplayer`), le formulaire de création s'adapte aux options de cette factory, que le frontend récupère auprès du serveur (requête `GROUP_FACTORY_GET`) dès que le groupe est sélectionné :
+Lorsque le groupe choisi dans la fenêtre de création d'une partie (bouton `Nouvelle partie`, ou bouton `Créer une partie` d'un groupe ouvert) a été créé avec un modèle de création de partie, c'est-à-dire qu'il est doté d'une factory de parties (objet `GameFactory` de la bibliothèque `multiplayer`), le formulaire de création s'adapte aux options de cette factory, que le frontend récupère auprès du serveur (requête `GROUP_FACTORY_GET`) dès que le groupe est sélectionné :
 - Le formulaire indique le nom du modèle de création de partie du groupe, retrouvé à partir de l'identifiant fourni par le serveur (champ `template_id` de la réponse `GROUP_FACTORY_GET_RESPONSE`). Lorsque ce modèle n'est plus disponible, le formulaire indique simplement que le groupe utilise un modèle de création de partie.
 - Chaque option visible de la factory est présentée par un champ construit selon son type (case à cocher, nombre, liste de choix ou champ de texte), accompagné de sa description et pré-rempli avec la valeur proposée par le serveur. Les options marquées comme cachées sont absentes du formulaire, et le serveur leur attribue leur valeur proposée.
 - Les champs standards du formulaire (nom de la partie, mot de passe, nombre de joueurs minimum, nombre de joueurs maximum, nombre d'observateurs maximum, tour par tour, modèle de création de joueur) sont remplacés par les champs des options de la factory : lorsqu'il crée une partie à partir de la factory d'un groupe, le serveur ne retient que les valeurs de la factory, les attributs de la partie qui n'y figurent pas prenant leur valeur par défaut. Seule l'illustration de la partie, conservée par le frontend, reste proposée.
@@ -461,7 +468,7 @@ Il s'agit du niveau d'accès au serveur sans authentification. Il permet aux uti
 - Une zone "Groupes du serveur" où sont affichés les groupes du serveur.
 - Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
-Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
+Un clic sur le bouton `Nouvelle partie` ouvre une fenêtre où sont affichées les options pour créer une nouvelle partie:
 - Choix du groupe (si le groupe choisi a été créé avec un modèle de création de partie, les champs suivants s'adaptent aux options de ce modèle : voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »)
 - Nom de la partie
 - Mot de passe (optionnel)
@@ -480,7 +487,7 @@ Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisa
 - Une zone "Groupes du serveur" où sont affichés les groupes du serveur.
 - Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
-Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
+Un clic sur le bouton `Nouvelle partie` ouvre une fenêtre où sont affichées les options pour créer une nouvelle partie:
 - Choix du groupe (si le groupe choisi a été créé avec un modèle de création de partie, les champs suivants s'adaptent aux options de ce modèle : voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »)
 - Nom de la partie
 - Mot de passe (optionnel)
@@ -499,7 +506,7 @@ Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisa
 - Une zone "Groupes du serveur" où sont affichés les groupes du serveur.
 - Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
-Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
+Un clic sur le bouton `Nouvelle partie` ouvre une fenêtre où sont affichées les options pour créer une nouvelle partie:
 - Choix du groupe (si le groupe choisi a été créé avec un modèle de création de partie, les champs suivants s'adaptent aux options de ce modèle : voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »)
 - Nom de la partie
 - Mot de passe (optionnel)
@@ -519,7 +526,7 @@ Il s'agit du niveau d'accès au serveur avec authentification en tant qu'utilisa
 - Une zone "Groupes du serveur" où sont affichés les groupes du serveur.
 - Une zone "Parties sans groupe" où sont affichées les parties orphelines, si celles-ci sont autorisées dans la configuration du serveur.
 
-Un clic sur le bouton `Nouvelle partie` ouvre une zone où sont affichées les options pour créer une nouvelle partie:
+Un clic sur le bouton `Nouvelle partie` ouvre une fenêtre où sont affichées les options pour créer une nouvelle partie:
 - Choix du groupe (si le groupe choisi a été créé avec un modèle de création de partie, les champs suivants s'adaptent aux options de ce modèle : voir « Création d'une partie dans un groupe doté d'un modèle de création de partie »)
 - Nom de la partie
 - Mot de passe (optionnel)

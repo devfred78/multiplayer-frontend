@@ -356,9 +356,16 @@ Groups are represented as blue squares with:
 - The number of games in the group at the bottom of the square.
 - An illustration representing the group in the center of the square (64-pixel image by default).
 
-Clicking a group directly opens an area below where the group's games are displayed. If the group is password-protected and its password has not been accepted during this session, a window first asks for that password.
+Clicking a group directly opens an area below where the group is presented and its games are displayed. If the group is password-protected and its password has not been accepted during this session, a window first asks for that password.
 
-The opened area also offers management actions when the client administers the group (access level `GROUP_ADMIN` and group assigned to the account) or administers the server (`ADMIN`): `Edit group`, plus `Delete the group` for server administrators. The `Edit group` button opens a window for managing the group:
+The opened area contains, from top to bottom:
+- The group illustration, its name and the list of its administrators (avatar and name). The administrators are shown to every client, including at the `BASE` level, since every client may read the list of the accounts and the groups they administer.
+- The actions available on the group: a `Create a game` button (if the server configuration allows the client to create games), which opens the game creation window with the group already chosen and fixed; and, when the client administers the group (access level `GROUP_ADMIN` and group assigned to the account) or administers the server (`ADMIN`), an `Edit group` button, plus a `Delete the group` button for server administrators.
+- The table of the games of the group, preceded by three filter checkboxes: `Created by me`, `I'm a player` and `I observe`. Without any ticked filter, every visible game is listed; otherwise a game is listed when it matches at least one ticked filter. The filters are kept for each group when the page is redrawn or after a new login. When no game matches, a message says so.
+
+The table has one row per game, colored according to the state of the game (same colors as for the game squares, see "Games"), and the columns `Game` (illustration and name), `Creator` (username of the creator, when known), `Players` (minimum required number, current number and maximum number, for example "2 > 3 > 5"; "∞" when there is no maximum), `Observers` (current and maximum numbers) and `Paused` (a pause icon when the game is paused). Clicking a row opens the details of the game right below it (see "Games").
+
+The `Edit group` button opens a window for managing the group:
      - Group name
      - Group password
      - Group illustration
@@ -371,7 +378,7 @@ The opened area also offers management actions when the client administers the g
 
 ###### Games
 
-Games are represented as squares whose color varies, with:
+Games are represented as squares whose color varies (this representation is used for the games without a group; inside an opened group, the games are listed in a table, see "Groups"), with:
 - The game name at the top center of the square.
 - A padlock at the top left of the square if the game is password-protected.
 - The number of players in the game out of the maximum number of players at the bottom left of the square (for example, "Players: 3/5").
@@ -388,7 +395,7 @@ The square's color depends on the game's state:
 
 > Finished games are hidden by default. Every authenticated user can display them with the "Show finished games" switch at the top of the window, and the choice is remembered for their account. A user connected at the `BASE` level has no switch, and finished games are never displayed.
 
-Clicking a game opens an area below where the game's players and spectators are displayed, as well as the minimum number of players required to start the game when there is one, along with the actions possible according to the permissions granted by the server at the `BASE` level and according to the game's state:
+Clicking a game (a square, or a row of the table of a group) opens an area below it, made of three parts: a header with the game illustration, its name, its state, the numbers of players and spectators, and the minimum number of players required to start the game when there is one; the list of the players and spectators, each one displayed on a light background with their avatar, name and role; and the actions possible according to the permissions granted by the server at the `BASE` level and according to the game's state:
 - `Play`: join the game as a player
 - `Spectate`: join the game as a spectator
 - `Manage`: display the game's management options. This button is displayed only if the user created the game or is an administrator of the game's group or of the server.
@@ -416,7 +423,7 @@ Clicking a game opens an area below where the game's players and spectators are 
 
 ###### Creating a game in a group with a game creation template
 
-When the group chosen in the game creation area (`New game` button) was created with a game creation template, that is to say it holds a game factory (`GameFactory` object of the `multiplayer` library), the creation form adapts to the options of this factory, which the frontend retrieves from the server (`GROUP_FACTORY_GET` request) as soon as the group is selected:
+When the group chosen in the game creation window (`New game` button, or `Create a game` button of an opened group) was created with a game creation template, that is to say it holds a game factory (`GameFactory` object of the `multiplayer` library), the creation form adapts to the options of this factory, which the frontend retrieves from the server (`GROUP_FACTORY_GET` request) as soon as the group is selected:
 - The form shows the name of the game creation template of the group, found from the identifier provided by the server (`template_id` field of the `GROUP_FACTORY_GET_RESPONSE` response). When this template is no longer available, the form simply says that the group uses a game creation template.
 - Each visible option of the factory is presented by a field built according to its type (checkbox, number, list of choices or text field), along with its description, and pre-filled with the value proposed by the server. The options marked as hidden are left out of the form, and the server gives them their proposed value.
 - The standard fields of the form (game name, password, minimum number of players, maximum number of players, maximum number of spectators, turn-based, player creation template) are replaced by the fields of the options of the factory: when it creates a game from the factory of a group, the server only keeps the values of the factory, the attributes of the game missing from it taking their default value. Only the game illustration, kept by the frontend, is still offered.
@@ -460,7 +467,7 @@ This is the unauthenticated server access level. It allows users to browse the s
 - A "Server groups" area displaying the server's groups.
 - A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
-Clicking the `New game` button opens an area displaying the options for creating a new game:
+Clicking the `New game` button opens a window displaying the options for creating a new game:
 - Group selection (when the chosen group was created with a game creation template, the following fields adapt to the options of this template: see "Creating a game in a group with a game creation template")
 - Game name
 - Password (optional)
@@ -479,7 +486,7 @@ This is the server access level authenticated as a user with the `PLAYER` role. 
 - A "Server groups" area displaying the server's groups.
 - A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
-Clicking the `New game` button opens an area displaying the options for creating a new game:
+Clicking the `New game` button opens a window displaying the options for creating a new game:
 - Group selection (when the chosen group was created with a game creation template, the following fields adapt to the options of this template: see "Creating a game in a group with a game creation template")
 - Game name
 - Password (optional)
@@ -498,7 +505,7 @@ This is the server access level authenticated as a user with the `GROUP_ADMIN` r
 - A "Server groups" area displaying the server's groups.
 - A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
-Clicking the `New game` button opens an area displaying the options for creating a new game:
+Clicking the `New game` button opens a window displaying the options for creating a new game:
 - Group selection (when the chosen group was created with a game creation template, the following fields adapt to the options of this template: see "Creating a game in a group with a game creation template")
 - Game name
 - Password (optional)
@@ -518,7 +525,7 @@ This is the server access level authenticated as a user with the `ADMIN` role. A
 - A "Server groups" area displaying the server's groups.
 - A "Games without a group" area displaying orphan games, if they are allowed by the server configuration.
 
-Clicking the `New game` button opens an area displaying the options for creating a new game:
+Clicking the `New game` button opens a window displaying the options for creating a new game:
 - Group selection (when the chosen group was created with a game creation template, the following fields adapt to the options of this template: see "Creating a game in a group with a game creation template")
 - Game name
 - Password (optional)
