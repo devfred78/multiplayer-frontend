@@ -1045,14 +1045,53 @@ class HomeArea:
                 illustration = state.assets.illustration_url(
                     state.illustration_of_game(game)
                 )
+                paused = game.state is GameState.PAUSING
                 if illustration:
-                    ui.image(illustration).style(
-                        "width: 4rem; height: 4rem; object-fit: contain;"
-                    )
+                    if paused:
+                        with ui.element("div").style(
+                            "position: relative; width: 4rem; height: 4rem; "
+                            "line-height: 0;"
+                        ):
+                            ui.image(illustration).style(
+                                "width: 4rem; height: 4rem; object-fit: contain; "
+                                "filter: brightness(45%);"
+                            )
+                            with ui.element("div").style(
+                                "position: absolute; inset: 0; display: flex; "
+                                "align-items: center; justify-content: center;"
+                            ):
+                                ui.icon("pause_circle").style(
+                                    "font-size: 2.2rem; color: rgba(255,255,255,0.75);"
+                                )
+                    else:
+                        ui.image(illustration).style(
+                            "width: 4rem; height: 4rem; object-fit: contain;"
+                        )
                 else:
-                    ui.icon("sports_esports").style("font-size: 2.5rem;")
+                    if paused:
+                        with ui.element("div").style(
+                            "position: relative; width: 4rem; height: 4rem; "
+                            "display: flex; align-items: center; justify-content: center;"
+                        ):
+                            ui.icon("sports_esports").style(
+                                "font-size: 2.5rem; opacity: 0.45;"
+                            )
+                            with ui.element("div").style(
+                                "position: absolute; inset: 0; display: flex; "
+                                "align-items: center; justify-content: center;"
+                            ):
+                                ui.icon("pause_circle").style(
+                                    "font-size: 2.2rem; color: rgba(255,255,255,0.75);"
+                                )
+                    else:
+                        ui.icon("sports_esports").style("font-size: 2.5rem;")
                 with ui.column().classes("gap-1"):
-                    ui.label(game.name).classes("text-lg font-medium")
+                    with ui.row().classes("items-center gap-2"):
+                        ui.label(game.name).classes("text-lg font-medium")
+                        if game.requires_password:
+                            ui.icon("lock").style(
+                                "font-size: 1.4rem; color: #d4a017;"
+                            )
                     with ui.row().classes("gap-3 flex-wrap items-center"):
                         ui.label(
                             f"{state.translate('game.state')}: "
