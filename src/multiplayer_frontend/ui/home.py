@@ -108,7 +108,6 @@ class HomeArea:
         state: ApplicationState,
         on_change: Callable[[], Any],
         group_game_filters: dict[str, set[str]] | None = None,
-        view_state: dict[str, Any] | None = None,
     ):
         """Builds the empty area.
 
@@ -118,8 +117,6 @@ class HomeArea:
                 window after the area triggered a change.
             group_game_filters (dict[str, set[str]] | None): The active game
                 filters per group, preserved across redraws. Defaults to `None`.
-            view_state (dict[str, Any] | None): UI state preserved across
-                redraws. Defaults to `None`.
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
@@ -127,7 +124,6 @@ class HomeArea:
         self.__group_game_filters: dict[str, set[str]] = (
             group_game_filters if group_game_filters is not None else {}
         )
-        self.__view_state: dict[str, Any] = view_state if view_state is not None else {}
         self.__container: ui.element = ui.column().classes("w-full gap-4")
         self.render()
 

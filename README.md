@@ -60,7 +60,11 @@ default the configuration files and the images directory are located in the
 current directory and in the project directory respectively.
 
 Development checks are run with `uv run pytest`, `uv run mypy src` and
-`uv run ruff check .`.
+`uv run ruff check .`. Tests are marked `fast` (no server, no browser) or
+`slow` (real server or simulated browser) automatically: use
+`uv run pytest -m fast` for a quick check, `uv run pytest -n auto` to run them
+in parallel, and add `--cov` for an informational coverage report (there is no
+minimum threshold).
 
 ### Local stack with a game server
 

@@ -155,6 +155,28 @@ def test_reconnecting_ignores_an_incomplete_stored_server(
     assert reloaded.reconnect_last_server() is False
 
 
+def test_reconnecting_uses_the_server_of_a_migrated_legacy_file(
+    config_path: Path, running_server: ServerHandle, state_factory: StateFactory
+) -> None:
+    """A former single file is migrated, then its server is reconnected to."""
+    config_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "server": {"host": running_server.host, "port": running_server.port},
+            }
+        ),
+        encoding="utf-8",
+    )
+    migrated = state_factory(None)
+
+    assert not config_path.exists()
+    assert config_path.with_name("frontend-server.json").exists()
+    assert migrated.reconnect_last_server() is True
+    assert migrated.is_connected is True
+    migrated.disconnect()
+
+
 def test_disconnecting_forgets_the_data_of_the_server(
     admin_state: ApplicationState,
 ) -> None:

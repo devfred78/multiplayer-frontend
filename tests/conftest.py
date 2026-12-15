@@ -135,6 +135,32 @@ def start_server(**arguments: object) -> Iterator[ServerHandle]:
             loop.close()
 
 
+SLOW_FIXTURES = frozenset(
+    {
+        "running_server",
+        "persisting_server",
+        "password_server",
+        "discoverable_server",
+        "ui_user",
+    }
+)
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Marks every test as `slow` or `fast`.
+
+    A test is `slow` when it starts a real multiplayer server or drives the
+    simulated browser, directly or through another fixture. The others are
+    `fast`. Use `-m fast` for a quick check and `-m slow` for the rest.
+
+    Args:
+        items (list[pytest.Item]): The collected tests.
+    """
+    for item in items:
+        fixtures = set(getattr(item, "fixturenames", ()))
+        item.add_marker(pytest.mark.slow if fixtures & SLOW_FIXTURES else pytest.mark.fast)
+
+
 @pytest.fixture(autouse=True)
 def no_server_name_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
     """Disables the discovery request asking its name to a server.
