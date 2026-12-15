@@ -363,7 +363,7 @@ La zone ouverte contient, de haut en bas:
 - Les actions disponibles sur le groupe: un bouton `Créer une partie` (si la configuration du serveur autorise le client à créer des parties), qui ouvre la fenêtre de création de partie avec le groupe déjà choisi et figé; et, lorsque le client est administrateur du groupe (niveau d'accès `GROUP_ADMIN` et groupe assigné à son compte) ou administrateur du serveur (`ADMIN`), un bouton `Modifier le groupe`, ainsi qu'un bouton `Supprimer le groupe` pour les administrateurs du serveur.
 - Le tableau des parties du groupe, précédé de trois cases à cocher de filtrage: `Créées par moi`, `Je suis joueur` et `J'observe`. Sans filtre coché, toutes les parties visibles sont listées; sinon une partie est listée lorsqu'elle correspond à au moins un filtre coché. Les filtres sont conservés pour chaque groupe lors du redessin de la page ou après une nouvelle connexion. Lorsqu'aucune partie ne correspond, un message l'indique.
 
-Le tableau comporte une ligne par partie, colorée selon l'état de la partie (mêmes couleurs que pour les carrés de partie, voir « Parties »), et les colonnes `Partie` (illustration et nom, suivis d'un cadenas lorsque la partie est protégée par un mot de passe et d'une icône de pause lorsqu'elle est en pause), `Créateur` (nom d'utilisateur du créateur, lorsqu'il est connu), `Joueurs` (nombre minimum requis, nombre actuel et nombre maximum, par exemple « 2 > 3 > 5 »; « ∞ » lorsqu'il n'y a pas de maximum), et `Observateurs` (nombres actuel et maximum). Un clic sur une ligne ouvre juste en dessous le détail de la partie (voir « Parties »).
+Le tableau comporte une ligne par partie, colorée selon l'état de la partie (voir « Parties » pour les couleurs), et les colonnes `Partie` (illustration et nom, suivis d'un cadenas lorsque la partie est protégée par un mot de passe et d'une icône de pause lorsqu'elle est en pause), `Créateur` (nom d'utilisateur du créateur, lorsqu'il est connu), `Joueurs` (nombre minimum requis, nombre actuel et nombre maximum, par exemple « 2 > 3 > 5 »; « ∞ » lorsqu'il n'y a pas de maximum), et `Observateurs` (nombres actuel et maximum). Un clic sur une ligne ouvre juste en dessous le détail de la partie (voir « Parties »).
 
 Le bouton `Modifier le groupe` ouvre une fenêtre permettant de gérer le groupe:
      - Nom du groupe
@@ -378,24 +378,19 @@ Le bouton `Modifier le groupe` ouvre une fenêtre permettant de gérer le groupe
 
 ###### Parties
 
-Les parties sont représentées sous forme d'un carré de couleur variable (cette représentation est utilisée pour les parties sans groupe; dans un groupe ouvert, les parties sont listées dans un tableau, voir « Groupes »), avec:
-- En haut du carré au centre, le nom de la partie.
-- En haut du carré à gauche, un cadenas si la partie est protégée par un mot de passe.
-- En bas du carré à gauche, le nombre de joueurs dans la partie, sur le nombre de joueurs maximum ("Joueurs: 3/5" par exemple).
-- En bas du carré à droite, le nombre d'observateurs de la partie, sur le nombre d'observateurs maximum ("Obs: 2/7" par exemple).
-- Au centre du carré, une illustration représentant la partie (image de 64 pixels par défaut). Par défaut, celle-ci reprend celle du groupe.
-- En haut du carré à droite, un "P" si l'utilisateur participe à la partie en tant que joueur, ou un "O" s'il y participe en tant qu'observateur.
-- Un cadre doré autour du carré si la partie a été créée par l'utilisateur.
+Les parties sont listées dans un tableau, soit dans un groupe ouvert (voir « Groupes »), soit dans la zone « Parties sans groupe ». Chaque ligne est colorée selon l'état de la partie et présente l'illustration et le nom de la partie (suivis d'un cadenas si elle est protégée par un mot de passe et d'une icône de pause si elle est en pause), son créateur, ses nombres de joueurs et d'observateurs.
 
-La couleur du carré dépend de l'état de la partie:
+La couleur d'une ligne dépend de l'état de la partie:
 - Vert: la partie est en attente de joueurs
 - Jaune: la partie est en cours de jeu, et des observateurs peuvent encore la rejoindre
 - Orange: la partie est en cours de jeu, et aucun observateur ne peut rejoindre la partie
 - Rouge: la partie est terminée, mais les joueurs peuvent toujours voir la partie
 
+La zone « Parties sans groupe » est repliable: son titre est suivi d'un bouton fléché, et un clic sur le titre ou sur le bouton déplie ou replie la liste des parties orphelines, présentées dans le même tableau. La zone est repliée par défaut.
+
 > Les parties terminées sont masquées par défaut. Tout utilisateur authentifié peut les afficher avec l'interrupteur « Afficher les parties terminées » en haut de la fenêtre, et le choix est mémorisé pour son compte. Un utilisateur connecté au niveau BASE n'a pas d'interrupteur, et les parties terminées ne sont jamais affichées.
 
-Un clic sur une partie (un carré, ou une ligne du tableau d'un groupe) ouvre en dessous une zone composée de trois parties: un en-tête avec l'illustration de la partie (assombrie et surmontée d'une icône de pause lorsque la partie est en pause), son nom (suivi d'un cadenas doré lorsque la partie est protégée par un mot de passe), son état, les nombres de joueurs et d'observateurs, et le nombre minimum de joueurs requis pour démarrer la partie lorsqu'il y en a un; la liste des joueurs et des observateurs, chacun affiché sur un fond clair avec son avatar, son nom et son rôle; et les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
+Un clic sur une ligne d'un tableau de parties ouvre en dessous une zone composée de trois parties: un en-tête avec l'illustration de la partie (assombrie et surmontée d'une icône de pause lorsque la partie est en pause), son nom (suivi d'un cadenas doré lorsque la partie est protégée par un mot de passe), son état, les nombres de joueurs et d'observateurs, et le nombre minimum de joueurs requis pour démarrer la partie lorsqu'il y en a un; la liste des joueurs et des observateurs, chacun affiché sur un fond clair avec son avatar, son nom et son rôle; et les actions possibles selon les autorisations accordées sur le serveur au niveau BASE, et selon l'état de la partie:
 - `Jouer`: rejoindre la partie en tant que joueur
 - `Observer`: rejoindre la partie en tant qu'observateur
 - `Gérer`: afficher les options de gestion de la partie. Ce bouton n'est affiché que si l'utilisateur est le créateur de la partie, ou si l'utilisateur est un administrateur du groupe de la partie ou du serveur.
