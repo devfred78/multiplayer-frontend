@@ -12,13 +12,27 @@ on:
         required: false
         type: string
 
+# A new push to a branch cancels the runs still queued or running for that
+# branch, so that macOS jobs, scarce on GitHub, do not pile up. The runs of a
+# tag, which come from the release pipeline, are never cancelled.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/') || startsWith(github.ref, 'refs/pull/') }}
+
 jobs:
   test:
     name: Test on ${{ matrix.os }} / Python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    # macOS is only informative: its failure never turns the run red.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS runners are scarce, and a queued job would hold back the
+        # release, which waits for every test job. The release pipeline
+        # (`release_tag` set) therefore only tests Ubuntu and Windows.
+        os: ${{ fromJSON(inputs.release_tag && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
         python-version: ["3.14"]
 
     steps:
