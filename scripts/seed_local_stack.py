@@ -43,18 +43,18 @@ def identifier(label: str) -> str:
     return str(uuid.uuid5(NAMESPACE, label))
 
 
-# (name, state, indexes of the players, indexes of the observers, illustration)
-GAME_SPECS: tuple[tuple[str, str, tuple[int, ...], tuple[int, ...], str], ...] = (
-    ("Partie en attente 1", "pending", (), (), "checkers_blue.svg"),
-    ("Partie en attente 2", "pending", (0,), (), "checkers_green.svg"),
-    ("Partie en attente 3", "pending", (1, 2), (), "chess_yellow.svg"),
-    ("Partie en cours 1", "in_progress", (0, 1), (4,), "chess_blue.svg"),
-    ("Partie en cours 2", "in_progress", (2, 3), (), "backgammon_red.svg"),
-    ("Partie en cours 3", "in_progress", (4, 0), (), "chess_green.svg"),
-    ("Partie en pause 1", "pausing", (1, 2), (), "checkers_red.svg"),
-    ("Partie en pause 2", "pausing", (3, 4), (), "checkers_grey.svg"),
-    ("Partie terminée 1", "finished", (0, 1), (), "Poker.png"),
-    ("Partie terminée 2", "finished", (2, 3), (), "Tarot.png"),
+# (name, state, player indexes, observer indexes, illustration, password)
+GAME_SPECS: tuple[tuple[str, str, tuple[int, ...], tuple[int, ...], str, str | None], ...] = (
+    ("Partie en attente 1", "pending", (), (), "checkers_blue.svg", "pwd"),
+    ("Partie en attente 2", "pending", (0,), (), "checkers_green.svg", None),
+    ("Partie en attente 3", "pending", (1, 2), (), "chess_yellow.svg", None),
+    ("Partie en cours 1", "in_progress", (0, 1), (4,), "chess_blue.svg", "pwd"),
+    ("Partie en cours 2", "in_progress", (2, 3), (), "backgammon_red.svg", None),
+    ("Partie en cours 3", "in_progress", (4, 0), (), "chess_green.svg", None),
+    ("Partie en pause 1", "pausing", (1, 2), (), "checkers_red.svg", "pwd"),
+    ("Partie en pause 2", "pausing", (3, 4), (), "checkers_grey.svg", None),
+    ("Partie terminée 1", "finished", (0, 1), (), "Poker.png", None),
+    ("Partie terminée 2", "finished", (2, 3), (), "Tarot.png", None),
 )
 
 
@@ -165,7 +165,7 @@ def seed_server(persistence_file: Path) -> dict[str, Any]:
     creators = content.setdefault("__server_config__", {}).setdefault(
         "game_creators", {}
     )
-    for index, (name, state, players, observers, illustration) in enumerate(GAME_SPECS):
+    for index, (name, state, players, observers, illustration, password) in enumerate(GAME_SPECS):
         game_id = game_ids[index]
         sections["Game"][game_id] = {
             "id": game_id,
@@ -173,7 +173,7 @@ def seed_server(persistence_file: Path) -> dict[str, Any]:
             "min_players": 0,
             "max_players": 2,
             "max_observers": 10,
-            "hash": None,
+            "hash": bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode() if password else None,
             "observer_hash": None,
             "turn_based": state != "pending",
             "players": [player_ids[number] for number in players],
@@ -207,7 +207,7 @@ def seed_frontend(data_config: Path) -> dict[str, Any]:
     groups[group_id] = {"illustration": "game_group_default.png"}
 
     game_ids = tuple(identifier(f"game:{index:02d}") for index in range(len(GAME_SPECS)))
-    for index, (_, _, _, _, illustration) in enumerate(GAME_SPECS):
+    for index, (_, _, _, _, illustration, _) in enumerate(GAME_SPECS):
         games[game_ids[index]] = {"illustration": illustration}
 
     for username in USERNAMES:

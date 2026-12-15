@@ -949,6 +949,8 @@ class HomeArea:
                             else:
                                 ui.icon("sports_esports").style("font-size: 1.5rem;")
                             ui.label(game.name).classes("mf-game-row-name")
+                            if game.requires_password:
+                                ui.icon("lock").style("font-size: 1.9rem;")
                             if game.state is GameState.PAUSING:
                                 ui.icon("pause_circle").style(
                                     "font-size: 1.9rem;"
