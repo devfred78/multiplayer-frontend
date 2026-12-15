@@ -667,6 +667,7 @@ async def test_playing_a_game_with_a_template_fills_the_form(
     )
     name = unique_name("game")
     game_id = ui_state.create_game(name, max_players=2, factory_template_id=template_id)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -703,6 +704,7 @@ async def test_a_hidden_option_is_left_out_of_the_player_form(
     )
     name = unique_name("game")
     game_id = ui_state.create_game(name, max_players=2, factory_template_id=template_id)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -753,6 +755,7 @@ async def test_the_game_details_show_the_first_two_player_option_values(
             option_ids["Class"]: "mage",
         },
     )
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -788,6 +791,7 @@ async def test_a_taken_value_is_refused_by_the_form(
         other.login(other_name, "password")
         theirs = other.get_game_factory(game_id)
         other.join_game_with_factory(game_id, {theirs.options[0].option.option_id: "Ace2"})
+        ui_state.orphan_games_expanded = True
         await ui_user.open("/")
 
         await click_on(ui_user, name)
@@ -820,6 +824,7 @@ async def test_the_form_follows_the_values_taken_meanwhile(
     template_id = ui_state.save_factory_template(None, unique_name("template"), [COLOUR])
     name = unique_name("game")
     game_id = ui_state.create_game(name, max_players=2, factory_template_id=template_id)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
     await click_on(ui_user, name)
     await press(ui_user, ui_state.translate("game.play"))
@@ -855,6 +860,7 @@ async def test_a_refused_player_is_reported_by_the_form(
     template_id = ui_state.save_factory_template(None, unique_name("template"), [COLOUR])
     name = unique_name("game")
     game_id = ui_state.create_game(name, max_players=1, factory_template_id=template_id)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
     await click_on(ui_user, name)
     await press(ui_user, ui_state.translate("game.play"))

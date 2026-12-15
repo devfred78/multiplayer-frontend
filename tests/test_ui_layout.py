@@ -310,6 +310,7 @@ async def test_the_periodic_refresh_reloads_the_server_data(
     """A game created by another client appears without any click."""
     monkeypatch.setattr(layout, "REFRESH_PERIOD", 0.1)
     ui_state.connect(running_server.host, running_server.port)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
     name = unique_name("game")
 

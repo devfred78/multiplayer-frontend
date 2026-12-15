@@ -142,9 +142,10 @@ def test_reconnecting_ignores_an_incomplete_stored_server(
     state: ApplicationState, config_path: Path
 ) -> None:
     """A configuration without a stored address is ignored."""
-    data = state.config.data
-    data["server"]["host"] = ""
-    config_path.write_text(json.dumps(data), encoding="utf-8")
+    server_path = state.config.path
+    stored = json.loads(server_path.read_text(encoding="utf-8"))
+    stored["server"]["host"] = ""
+    server_path.write_text(json.dumps(stored), encoding="utf-8")
     reloaded = ApplicationState(
         config=FrontendConfig(config_path),
         translator=state.translator,
