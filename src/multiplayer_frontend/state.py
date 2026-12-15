@@ -154,6 +154,7 @@ class ApplicationState:
         self.users: list[UserAccount] = []
         self.players: list[PlayerRecord] = []
         self.open_groups: set[str] = set()
+        self.orphan_games_expanded: bool = False
         self.open_games: set[str] = set()
         self.factory_templates: list[TemplateSummary] = []
         self.factory_revision: int = 0

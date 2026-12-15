@@ -91,6 +91,7 @@ class PageView:
         self.__settings: SettingsArea | None = None
         self.__templates: TemplatesArea | None = None
         self.__group_game_filters: dict[str, set[str]] = {}
+        self.__home_ui_state: dict[str, Any] = {"orphan_games_expanded": True}
         self.__signature: tuple[Any, ...] = state.signature()
         self.render_main()
 
@@ -130,7 +131,9 @@ class PageView:
                     self.state, self.render, kind=TemplateKind.GAME
                 )
             else:
-                self.__home = HomeArea(self.state, self.render, self.__group_game_filters)
+                self.__home = HomeArea(
+                    self.state, self.render, self.__group_game_filters, self.__home_ui_state
+                )
 
     # ------------------------------------------------------------------ #
     # Automatic updates

@@ -108,6 +108,7 @@ class HomeArea:
         state: ApplicationState,
         on_change: Callable[[], Any],
         group_game_filters: dict[str, set[str]] | None = None,
+        view_state: dict[str, Any] | None = None,
     ):
         """Builds the empty area.
 
@@ -117,6 +118,8 @@ class HomeArea:
                 window after the area triggered a change.
             group_game_filters (dict[str, set[str]] | None): The active game
                 filters per group, preserved across redraws. Defaults to `None`.
+            view_state (dict[str, Any] | None): UI state preserved across
+                redraws. Defaults to `None`.
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
@@ -124,6 +127,7 @@ class HomeArea:
         self.__group_game_filters: dict[str, set[str]] = (
             group_game_filters if group_game_filters is not None else {}
         )
+        self.__view_state: dict[str, Any] = view_state if view_state is not None else {}
         self.__container: ui.element = ui.column().classes("w-full gap-4")
         self.render()
 
@@ -864,7 +868,7 @@ class HomeArea:
         *,
         warn_if_approximate: bool = False,
     ) -> None:
-        """Draws a section holding game squares.
+        """Draws a collapsible section holding orphan games.
 
         Args:
             title_key (str): The translation key of the title of the section.
@@ -874,10 +878,18 @@ class HomeArea:
                 Defaults to `False`.
         """
         state = self.__state
+        expanded = bool(self.__state.orphan_games_expanded)
         with ui.column().classes("w-full gap-2"):
-            ui.label(state.translate(title_key)).classes(
-                "text-lg font-medium text-gray-700"
-            )
+            with ui.row().classes("items-center gap-1"):
+                ui.label(state.translate(title_key)).classes(
+                    "text-lg font-medium text-gray-700 cursor-pointer"
+                ).on("click", self._toggle_orphan_games)
+                ui.button(
+                    icon="expand_less" if expanded else "expand_more",
+                    on_click=self._toggle_orphan_games,
+                ).props("flat dense round").mark("home.orphan_games_toggle")
+            if not expanded:
+                return
             if warn_if_approximate and not state.orphan_games_exact:
                 ui.label(state.translate("home.orphan_games_approximate")).classes(
                     "text-xs text-gray-500"
@@ -887,12 +899,12 @@ class HomeArea:
                     "text-sm text-gray-500"
                 )
                 return
-            with ui.row().classes("gap-3 flex-wrap"):
-                for game in games:
-                    self._render_game_square(game)
-            for game in games:
-                if game.game_id in state.open_games:
-                    self._render_game_details(game)
+            self._render_games_table(games)
+
+    def _toggle_orphan_games(self, *_: Any) -> None:
+        """Shows or hides the orphan games list."""
+        self.__state.orphan_games_expanded = not bool(self.__state.orphan_games_expanded)
+        self.__on_change()
 
     def _render_games_table(self, games: list[GameSummary]) -> None:
         """Draws the table of games for the opened group.

@@ -579,6 +579,27 @@ async def toggle_switch(user: User, text: str) -> None:
     UserInteraction(user, {target}, None).click()
 
 
+async def toggle_orphan_games(user: User) -> None:
+    """Expands or collapses the orphan games section.
+
+    Args:
+        user (User): The simulated user.
+    """
+    target = await _newest(
+        lambda: [
+            element
+            for element in _visible(user, ui.button)
+            if "home.orphan_games_toggle" in (getattr(element, "_markers", None) or [])
+        ],
+        "orphan games toggle",
+    )
+    for listener in target._event_listeners.values():
+        handler = listener.handler
+        result = handler()
+        if hasattr(result, "__await__"):
+            await result
+
+
 async def toggle_persistence_mode(user: User) -> None:
     """Clicks the persistence mode switch, located by its dedicated class.
 

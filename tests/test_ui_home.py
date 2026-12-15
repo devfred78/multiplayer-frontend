@@ -313,6 +313,7 @@ async def test_the_refresh_button_reloads_the_server_data(
 ) -> None:
     """A game created by another client appears after a refresh."""
     ui_state.connect(running_server.host, running_server.port)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
     name = unique_name("game")
     other = FrontendSession()
@@ -827,6 +828,7 @@ async def test_clicking_a_game_shows_its_details(
     ui_state.connect(running_server.host, running_server.port)
     name = unique_name("game")
     ui_state.create_game(name, max_players=2)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -854,6 +856,7 @@ async def test_opening_a_game_closes_the_other_game_details(
     second_name = unique_name("second_game")
     first_id = ui_state.create_game(first_name, max_players=2)
     second_id = ui_state.create_game(second_name, max_players=2)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, first_name)
@@ -878,6 +881,7 @@ async def test_opening_a_game_keeps_all_game_squares_rendered(
     ui_state.create_game(first_name, max_players=2)
     ui_state.create_game(second_name, max_players=2)
     ui_state.create_game(third_name, max_players=2)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await ui_user.should_see(first_name)
@@ -902,6 +906,7 @@ async def test_the_participants_of_a_game_created_by_another_are_hidden(
         name = unique_name("game")
         other_session.create_game(name)
         ui_state.connect(running_server.host, running_server.port)
+        ui_state.orphan_games_expanded = True
         await ui_user.open("/")
 
         await click_on(ui_user, name)
@@ -921,6 +926,7 @@ async def test_a_game_is_joined_and_left(
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     name = unique_name("game")
     game_id = ui_state.create_game(name, max_players=2)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -949,6 +955,7 @@ async def test_a_game_is_watched(
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     name = unique_name("game")
     game_id = ui_state.create_game(name)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -980,6 +987,7 @@ async def test_a_participant_is_banned_from_the_game_details(
         game_id = ui_state.create_game(name, max_players=2)
         ui_state.join_game(game_id, ParticipationRole.PLAYER)
         other_session.join_game(game_id, ParticipationRole.OBSERVER)
+        ui_state.orphan_games_expanded = True
         await ui_user.open("/")
 
         await click_on(ui_user, name)
@@ -1010,6 +1018,7 @@ async def test_a_protected_game_asks_for_its_password(
     ui_state.connect(running_server.host, running_server.port)
     name = unique_name("game")
     game_id = ui_state.create_game(name, password="secret")
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -1042,6 +1051,7 @@ async def test_a_game_is_driven_from_its_management_window(
     name = unique_name("game")
     game_id = ui_state.create_game(name, max_players=2)
     ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -1070,6 +1080,7 @@ async def test_a_game_without_enough_players_cannot_be_started(
     name = unique_name("game")
     game_id = ui_state.create_game(name, min_players=2, max_players=4)
     ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -1093,6 +1104,7 @@ async def test_the_management_window_follows_the_state_of_the_game(
     game_id = ui_state.create_game(name, max_players=2)
     ui_state.join_game(game_id, ParticipationRole.PLAYER)
     ui_state.control_game(game_id, GameAction.START)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
     # Keep the game visible once it is stopped, to check its commands then.
     await toggle_switch(ui_user, ui_state.translate("home.show_finished_games"))
@@ -1137,6 +1149,7 @@ async def test_a_refused_game_action_is_reported(
     name = unique_name("game")
     game_id = ui_state.create_game(name, max_players=2)
     ui_state.join_game(game_id, ParticipationRole.PLAYER)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -1210,6 +1223,7 @@ async def test_the_switch_shows_and_hides_finished_games(
 ) -> None:
     """Turning the switch on reveals finished games, off hides them again."""
     name = _create_finished_game(ui_state, running_server)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
     label = ui_state.translate("home.show_finished_games")
 
@@ -1227,6 +1241,7 @@ async def test_no_delete_action_when_deletion_is_disabled(
 ) -> None:
     """An administrator cannot delete a finished game by default."""
     name = _create_finished_game(ui_state, running_server)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await toggle_switch(ui_user, ui_state.translate("home.show_finished_games"))
@@ -1242,6 +1257,7 @@ async def test_an_administrator_can_delete_a_finished_game(
     name = _create_finished_game(ui_state, running_server)
     ui_state.session.set_server_config(finished_game_deletion_allowed=True)
     ui_state.refresh()
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await toggle_switch(ui_user, ui_state.translate("home.show_finished_games"))
@@ -1283,6 +1299,7 @@ async def test_no_pending_deletion_action_when_deletion_is_disabled(
 ) -> None:
     """An administrator cannot delete a pending game by default."""
     name = _create_pending_game(ui_state, running_server)
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
@@ -1297,6 +1314,7 @@ async def test_an_administrator_can_delete_a_pending_game(
     name = _create_pending_game(ui_state, running_server)
     ui_state.session.set_server_config(pending_game_deletion_allowed=True)
     ui_state.refresh()
+    ui_state.orphan_games_expanded = True
     await ui_user.open("/")
 
     await click_on(ui_user, name)
