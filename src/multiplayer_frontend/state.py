@@ -565,6 +565,12 @@ class ApplicationState:
         name of the server is not known, it is asked through a short discovery
         request, since the protocol only reveals it to an administrator.
 
+        The configuration, the accounts, the groups and the games stored by
+        the frontend belong to a server profile. The profile is recognised by
+        the permanent identifier of the server, so that it is found again
+        whatever the address used to reach the server; a profile is created
+        the first time a server is used.
+
         Args:
             host (str): The address of the server.
             port (int): The TCP port of the server.
@@ -589,10 +595,59 @@ class ApplicationState:
             name = self._discovered_name(host, port)
             if name:
                 self.session.server_name = name
+        self._select_profile(host, port, use_tls=use_tls, name=name, password=password)
         self.config.remember_server(
             host, port, use_tls=use_tls, name=name, password=password
         )
         self.refresh()
+
+    def _select_profile(
+        self,
+        host: str,
+        port: int,
+        *,
+        use_tls: bool,
+        name: str,
+        password: str | None,
+    ) -> None:
+        """Activates the profile of the server the session is connected to.
+
+        The profile is looked for by the permanent identifier of the server
+        first. Failing that, a profile of the same address which does not
+        belong to any identified server yet is taken over, which is how the
+        data stored before the identifiers existed are kept. A server which
+        announces no identifier is recognised by its address only. Otherwise,
+        a profile is created, unless the active one has never been used, in
+        which case it is taken over.
+
+        Args:
+            host (str): The address of the server.
+            port (int): The TCP port of the server.
+            use_tls (bool): Whether the connection is secured with TLS 1.3.
+            name (str): The name of the server, when known.
+            password (str | None): The server password, when required.
+        """
+        config = self.config
+        instance_id = self.session.server_instance_id
+        profile = config.profile_by_instance_id(instance_id) if instance_id else None
+        if profile is None:
+            profile = config.profile_by_address(
+                host, port, unbound_only=instance_id is not None
+            )
+        if profile is None and config.active_profile_is_pristine:
+            profile = config.active_profile
+        if profile is None:
+            profile = config.create_profile(
+                host,
+                port,
+                use_tls=use_tls,
+                name=name,
+                password=password,
+                instance_id=instance_id,
+            )
+        elif instance_id is not None and profile.instance_id is None:
+            config.bind_profile(profile.id, instance_id)
+        config.activate_profile(profile.id)
 
     def _discovered_name(self, host: str, port: int) -> str:
         """Asks its name to a server through a discovery request.

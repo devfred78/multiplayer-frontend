@@ -228,6 +228,88 @@ def test_a_failed_connection_leaves_no_data_of_the_previous_server(
     assert admin_state.games == []
 
 
+def test_the_first_connection_binds_the_existing_profile_to_the_server(
+    connected_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The data stored before the identifiers existed are kept."""
+    profile = connected_state.config.active_profile
+
+    assert len(connected_state.config.profiles) == 1
+    assert profile.instance_id == running_server.server.instance_id
+    assert (profile.host, profile.port) == (running_server.host, running_server.port)
+
+
+def test_each_server_has_its_own_profile(connected_state: ApplicationState) -> None:
+    """The data of a server are found again when it is connected again."""
+    config = connected_state.config
+    first_id = config.active_profile_id
+    config.set_group_illustration("group-1", "first.webp")
+
+    with contextlib.contextmanager(start_server)(name="Other server") as other:
+        connected_state.connect(other.host, other.port)
+
+        assert len(config.profiles) == 2
+        assert config.active_profile_id != first_id
+        assert config.active_profile.instance_id == other.server.instance_id
+        assert config.group_illustration("group-1") is None
+        config.set_group_illustration("group-1", "second.webp")
+        connected_state.disconnect()
+
+    first = config.profile(first_id)
+    connected_state.connect(first.host, first.port)
+
+    assert config.active_profile_id == first_id
+    assert len(config.profiles) == 2
+    assert config.group_illustration("group-1") == "first.webp"
+    connected_state.disconnect()
+
+
+def test_a_server_is_recognised_when_its_address_changes(
+    state_factory: StateFactory, tmp_path: Path
+) -> None:
+    """The profile follows the identifier of the server, not its address."""
+    save_file = tmp_path / "moving.json"
+    built = state_factory(None)
+    arguments: dict[str, Any] = {
+        "name": "Moving server",
+        "persistence_mode": SaveFormat.JSON,
+        "persistence_path": save_file,
+    }
+    with contextlib.contextmanager(start_server)(**arguments) as before:
+        built.connect(before.host, before.port)
+        profile_id = built.config.active_profile_id
+        built.config.set_group_illustration("group-1", "kept.webp")
+        built.disconnect()
+
+    with contextlib.contextmanager(start_server)(**arguments) as after:
+        assert after.port != before.port
+        built.connect(after.host, after.port)
+
+        assert built.config.active_profile_id == profile_id
+        assert len(built.config.profiles) == 1
+        assert built.config.active_profile.port == after.port
+        assert built.config.group_illustration("group-1") == "kept.webp"
+        built.disconnect()
+
+
+def test_a_reinstalled_server_does_not_inherit_the_data_of_the_former_one(
+    connected_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Another identifier at the same address makes another profile."""
+    config = connected_state.config
+    config.set_group_illustration("group-1", "former.webp")
+    connected_state.disconnect()
+    running_server.run(running_server.server.stop())
+
+    with contextlib.contextmanager(start_server)(name="Reinstalled") as fresh:
+        config.remember_server(fresh.host, fresh.port)
+        connected_state.connect(fresh.host, fresh.port)
+
+        assert len(config.profiles) == 2
+        assert config.group_illustration("group-1") is None
+        connected_state.disconnect()
+
+
 def test_the_name_of_the_server_falls_back_to_its_address(
     connected_state: ApplicationState, running_server: ServerHandle
 ) -> None:

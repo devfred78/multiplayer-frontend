@@ -1,15 +1,23 @@
-"""Persistence of the frontend characteristics in three JSON files.
+"""Persistence of the frontend characteristics in JSON files.
 
 The frontend stores everything that must survive a restart and that the
 multiplayer server does not manage. The information is split by nature:
 
 * the server file holds the connection to the multiplayer server;
 * the settings file holds the local preferences (languages, site name,
-  maximum avatar size);
+  maximum avatar size) and the index of the server profiles;
 * the data file holds the accounts, the groups and the games, including the
   interface customisations of each account, the identifier used to store its
   uploaded avatar, and the illustrations and bans the protocol does not
   expose.
+
+The server file and the data file belong to a server profile: the frontend
+can use several multiplayer servers, one after the other, and finds again the
+connection, the accounts, the groups and the games of the server it connects
+to. A profile is recognised by the permanent identifier of its server, not by
+its address. The first profile keeps the files used by former versions, where
+they are; every other profile has its own directory in `profiles/`, next to
+the settings file. The settings file is shared by all the profiles.
 
 Former versions stored everything in a single `frontend.json` file. It is
 migrated automatically on start-up into the three files and then archived.
@@ -18,18 +26,23 @@ migrated automatically on start-up into the three files and then archived.
 import json
 import logging
 import os
+import shutil
 import tempfile
 import time
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .constants import (
     CONFIG_VERSION,
+    DATA_CONFIG_FILE_NAME,
     DATA_CONFIG_PATH_ENV_VAR,
     DEFAULT_MAX_AVATAR_FILE_SIZE,
     DEFAULT_SERVER_HOST,
     DEFAULT_SERVER_PORT,
+    PROFILES_DIRECTORY_NAME,
+    SERVER_CONFIG_FILE_NAME,
     SETTINGS_CONFIG_PATH_ENV_VAR,
     server_config_path,
     split_config_paths,
@@ -70,8 +83,46 @@ SETTINGS_KEYS = (
     "site_name",
     "site_icon",
     "max_avatar_file_size",
+    "profiles",
+    "active_profile",
 )
 DATA_KEYS = ("version", "accounts", "groups", "games")
+
+
+@dataclass(frozen=True)
+class Profile:
+    """The description of a server profile.
+
+    Attributes:
+        id (str): The local identifier of the profile.
+        name (str): The readable name of the server, when known.
+        label (str): The name given to the profile by the user, possibly
+            empty.
+        instance_id (str | None): The permanent identifier of the server the
+            profile belongs to. It is `None` until the profile has been used
+            with a server announcing one.
+        host (str): The last address used to reach the server.
+        port (int): The last TCP port used to reach the server.
+        use_tls (bool): Whether the last connection used TLS.
+    """
+
+    id: str
+    name: str
+    label: str
+    instance_id: str | None
+    host: str
+    port: int
+    use_tls: bool
+
+    @property
+    def display_name(self) -> str:
+        """The name to show for the profile.
+
+        Returns:
+            str: The label of the user, else the name of the server, else its
+            address.
+        """
+        return self.label or self.name or f"{self.host}:{self.port}"
 
 
 class FrontendConfig:
@@ -84,9 +135,11 @@ class FrontendConfig:
     on disk always matches the state of the running frontend.
 
     Attributes:
-        path (Path): The path of the server connection file.
+        path (Path): The path of the server connection file of the active
+            profile.
         settings_path (Path): The path of the local preferences file.
-        data_path (Path): The path of the accounts, groups and games file.
+        data_path (Path): The path of the accounts, groups and games file of
+            the active profile.
         legacy_path (Path): The path of the former single file, when present.
     """
 
@@ -127,6 +180,9 @@ class FrontendConfig:
             settings_path, SETTINGS_CONFIG_PATH_ENV_VAR, settings
         )
         self.data_path: Path = self._override(data_path, DATA_CONFIG_PATH_ENV_VAR, data)
+        # The files of the first profile, which are those of former versions.
+        self.__root_path: Path = self.path
+        self.__root_data_path: Path = self.data_path
         self.__autosave: bool = autosave
         self.__data: dict[str, Any] = self._default_data()
         self._load()
@@ -164,6 +220,8 @@ class FrontendConfig:
             "site_name": "",
             "site_icon": "",
             "max_avatar_file_size": DEFAULT_MAX_AVATAR_FILE_SIZE,
+            "profiles": {},
+            "active_profile": None,
             "server": {
                 "host": DEFAULT_SERVER_HOST,
                 "port": DEFAULT_SERVER_PORT,
@@ -183,11 +241,18 @@ class FrontendConfig:
             ConfigurationError: If a file cannot be read, parsed or created.
         """
         self._migrate_legacy()
-        loaded: dict[str, Any] = {}
+        # The settings give the active profile, which gives the other files.
+        loaded: dict[str, Any] = self._read_store(self.settings_path, SETTINGS_KEYS)
+        self.__data = self._merged(self._default_data(), loaded)
+        active = self._valid_active_profile()
+        if active is not None:
+            self.path, self.data_path = self._profile_paths(active)
         for file_path, keys in self._stores():
-            loaded.update(self._read_store(file_path, keys))
+            if file_path != self.settings_path:
+                loaded.update(self._read_store(file_path, keys))
         self.__data = self._merged(self._default_data(), loaded)
         self._drop_obsolete_entries()
+        self._ensure_profiles()
 
     @staticmethod
     def _read_json(path: Path) -> dict[str, Any]:
@@ -630,6 +695,463 @@ class FrontendConfig:
         return created
 
     # ------------------------------------------------------------------ #
+    # Server profiles
+    # ------------------------------------------------------------------ #
+    @property
+    def profiles_directory(self) -> Path:
+        """The directory holding the profiles created after the first one.
+
+        Returns:
+            Path: The `profiles` directory, next to the settings file.
+        """
+        return self.settings_path.parent / PROFILES_DIRECTORY_NAME
+
+    def _profiles_index(self) -> dict[str, Any]:
+        """Returns the index of the profiles, as stored in the settings."""
+        profiles = self.__data.get("profiles")
+        if not isinstance(profiles, dict):
+            profiles = {}
+            self.__data["profiles"] = profiles
+        return profiles
+
+    def _valid_active_profile(self) -> str | None:
+        """Returns the identifier of the profile to use, when there is one."""
+        index = self._profiles_index()
+        active = self.__data.get("active_profile")
+        if isinstance(active, str) and isinstance(index.get(active), dict):
+            return active
+        for profile_id, entry in index.items():
+            if isinstance(entry, dict):
+                return profile_id
+        return None
+
+    def _profile_paths(self, profile_id: str) -> tuple[Path, Path]:
+        """Returns the server file and the data file of a profile.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+
+        Returns:
+            tuple[Path, Path]: The paths of the server file and of the data
+            file. The first profile keeps the files of former versions.
+
+        Raises:
+            ConfigurationError: If the directory of the profile, stored in
+                the settings, is not a plain directory name.
+        """
+        entry = self._profiles_index().get(profile_id)
+        directory = entry.get("directory") if isinstance(entry, dict) else None
+        if not isinstance(directory, str) or not directory:
+            return self.__root_path, self.__root_data_path
+        if Path(directory).name != directory or directory in (".", ".."):
+            raise ConfigurationError(
+                f"Invalid directory '{directory}' for the profile '{profile_id}'."
+            )
+        base = self.profiles_directory / directory
+        return base / SERVER_CONFIG_FILE_NAME, base / DATA_CONFIG_FILE_NAME
+
+    def _entry_from_server(self, directory: str | None) -> dict[str, Any]:
+        """Builds the index entry of a profile from the loaded server block."""
+        server = self.server
+        port = server.get("port")
+        return {
+            "name": server.get("name") if isinstance(server.get("name"), str) else "",
+            "label": "",
+            "instance_id": None,
+            "host": server.get("host") if isinstance(server.get("host"), str) else "",
+            "port": port if isinstance(port, int) else DEFAULT_SERVER_PORT,
+            "use_tls": bool(server.get("use_tls", False)),
+            "directory": directory,
+        }
+
+    def _ensure_profiles(self) -> None:
+        """Makes sure that an active profile exists, creating the first one.
+
+        The first profile adopts the connection and the data loaded from the
+        files of former versions, which stay where they are.
+        """
+        changed = False
+        active = self._valid_active_profile()
+        if active is None:
+            active = str(uuid.uuid4())
+            self._profiles_index()[active] = self._entry_from_server(None)
+            changed = True
+        if self.__data.get("active_profile") != active:
+            self.__data["active_profile"] = active
+            changed = True
+        if self._sync_active_entry():
+            changed = True
+        if changed:
+            self._touch()
+
+    def _sync_active_entry(self) -> bool:
+        """Copies the server block into the index entry of the active profile.
+
+        Returns:
+            bool: `True` when the index changed.
+        """
+        entry = self._profiles_index().get(self.active_profile_id)
+        if not isinstance(entry, dict):
+            return False
+        fresh = self._entry_from_server(entry.get("directory"))
+        changed = False
+        for key in ("name", "host", "port", "use_tls"):
+            if entry.get(key) != fresh[key]:
+                entry[key] = fresh[key]
+                changed = True
+        return changed
+
+    @staticmethod
+    def _profile_from_entry(profile_id: str, entry: dict[str, Any]) -> Profile:
+        """Builds the description of a profile from its index entry."""
+        instance_id = entry.get("instance_id")
+        port = entry.get("port")
+        return Profile(
+            id=profile_id,
+            name=entry.get("name") if isinstance(entry.get("name"), str) else "",
+            label=entry.get("label") if isinstance(entry.get("label"), str) else "",
+            instance_id=instance_id if isinstance(instance_id, str) and instance_id else None,
+            host=entry.get("host") if isinstance(entry.get("host"), str) else "",
+            port=port if isinstance(port, int) else DEFAULT_SERVER_PORT,
+            use_tls=bool(entry.get("use_tls", False)),
+        )
+
+    @property
+    def active_profile_id(self) -> str:
+        """The identifier of the profile whose files are in use.
+
+        Returns:
+            str: The identifier of the active profile.
+        """
+        active = self.__data.get("active_profile")
+        return active if isinstance(active, str) else ""
+
+    @property
+    def profiles(self) -> tuple[Profile, ...]:
+        """The known profiles, in the order they were created.
+
+        Returns:
+            tuple[Profile, ...]: The profiles, the active one included.
+        """
+        return tuple(
+            self._profile_from_entry(profile_id, entry)
+            for profile_id, entry in self._profiles_index().items()
+            if isinstance(entry, dict)
+        )
+
+    def profile(self, profile_id: str) -> Profile:
+        """Returns the description of a profile.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+
+        Returns:
+            Profile: The profile.
+
+        Raises:
+            ValueError: If there is no such profile.
+        """
+        entry = self._profiles_index().get(profile_id)
+        if not isinstance(entry, dict):
+            raise ValueError(f"Unknown profile: {profile_id!r}.")  # noqa: TRY004
+        return self._profile_from_entry(profile_id, entry)
+
+    @property
+    def active_profile(self) -> Profile:
+        """The description of the active profile.
+
+        Returns:
+            Profile: The active profile.
+        """
+        return self.profile(self.active_profile_id)
+
+    @property
+    def active_profile_is_pristine(self) -> bool:
+        """Whether the active profile has never been used.
+
+        A new installation starts with a profile holding the default server
+        address and no data. The first server the frontend connects to takes
+        it over, instead of leaving it empty beside the profile it creates.
+
+        Returns:
+            bool: `True` when the profile belongs to no identified server,
+            still has the default connection and holds no account, group or
+            game.
+        """
+        defaults = self._default_data()["server"]
+        server = self.server
+        return (
+            self.active_profile.instance_id is None
+            and all(server.get(key) == value for key, value in defaults.items())
+            and not any(self.__data.get(key) for key in ("accounts", "groups", "games"))
+        )
+
+    def profile_by_instance_id(self, instance_id: str) -> Profile | None:
+        """Finds the profile of a server from its permanent identifier.
+
+        Args:
+            instance_id (str): The identifier announced by the server.
+
+        Returns:
+            Profile | None: The profile, or `None` when the server is new.
+        """
+        for profile in self.profiles:
+            if profile.instance_id == instance_id:
+                return profile
+        return None
+
+    def profile_by_address(
+        self, host: str, port: int, *, unbound_only: bool = False
+    ) -> Profile | None:
+        """Finds a profile from the address of its server.
+
+        Args:
+            host (str): The address of the server.
+            port (int): The TCP port of the server.
+            unbound_only (bool): Whether to ignore the profiles which already
+                belong to a server announcing an identifier. Defaults to
+                `False`.
+
+        Returns:
+            Profile | None: The profile, preferring one not yet bound to an
+            identifier, or `None` when none uses this address.
+        """
+        matches = [
+            profile
+            for profile in self.profiles
+            if profile.port == port and profile.host.casefold() == host.casefold()
+        ]
+        matches.sort(key=lambda profile: profile.instance_id is not None)
+        if unbound_only:
+            matches = [profile for profile in matches if profile.instance_id is None]
+        return matches[0] if matches else None
+
+    def create_profile(
+        self,
+        host: str,
+        port: int,
+        *,
+        use_tls: bool = False,
+        name: str = "",
+        password: str | None = None,
+        instance_id: str | None = None,
+        label: str = "",
+    ) -> Profile:
+        """Creates a profile, with its own connection, accounts and games.
+
+        The new profile does not become the active one.
+
+        Args:
+            host (str): The address of the server.
+            port (int): The TCP port of the server.
+            use_tls (bool): Whether the connection is secured with TLS 1.3.
+                Defaults to `False`.
+            name (str): The readable name of the server, when known.
+            password (str | None): The server password, when one is required.
+            instance_id (str | None): The permanent identifier of the server,
+                when known.
+            label (str): The name given to the profile by the user.
+
+        Returns:
+            Profile: The created profile.
+
+        Raises:
+            ValueError: If the port is invalid, or if another profile already
+                belongs to the server `instance_id`.
+            ConfigurationError: If the files of the profile cannot be written.
+        """
+        if not isinstance(port, int) or not 1 <= port <= 65535:
+            raise ValueError(f"Invalid TCP port: {port}.")
+        if instance_id and self.profile_by_instance_id(instance_id) is not None:
+            raise ValueError(f"A profile already belongs to the server {instance_id}.")
+        profile_id = str(uuid.uuid4())
+        index = self._profiles_index()
+        index[profile_id] = {
+            "name": name,
+            "label": label.strip(),
+            "instance_id": instance_id or None,
+            "host": host,
+            "port": port,
+            "use_tls": bool(use_tls),
+            "directory": profile_id,
+        }
+        server_path, data_path = self._profile_paths(profile_id)
+        defaults = self._default_data()
+        defaults["server"] = {
+            "host": host,
+            "port": port,
+            "use_tls": bool(use_tls),
+            "name": name,
+            "password": password,
+        }
+        try:
+            for file_path, keys in ((server_path, SERVER_KEYS), (data_path, DATA_KEYS)):
+                self._write_store(file_path, {key: defaults[key] for key in keys})
+            self._touch()
+        except ConfigurationError:
+            index.pop(profile_id, None)
+            raise
+        return self.profile(profile_id)
+
+    def activate_profile(self, profile_id: str) -> None:
+        """Makes a profile the one whose connection and data are in use.
+
+        The files of the profile in use are saved first, then the connection,
+        the accounts, the groups and the games of the new profile are loaded.
+        The settings shared by all the profiles do not change.
+
+        Args:
+            profile_id (str): The identifier of the profile to activate.
+
+        Raises:
+            ValueError: If there is no such profile.
+            ConfigurationError: If a file cannot be read, parsed or written.
+        """
+        self.profile(profile_id)
+        if profile_id == self.active_profile_id:
+            return
+        self.save()
+        server_path, data_path = self._profile_paths(profile_id)
+        loaded: dict[str, Any] = {}
+        for file_path, keys in ((server_path, SERVER_KEYS), (data_path, DATA_KEYS)):
+            loaded.update(self._read_store(file_path, keys))
+        merged = self._merged(self._default_data(), loaded)
+        self.path, self.data_path = server_path, data_path
+        for key in (*SERVER_KEYS, *DATA_KEYS):
+            self.__data[key] = merged[key]
+        self.__data["active_profile"] = profile_id
+        self._drop_obsolete_entries()
+        self._sync_active_entry()
+        self._touch()
+
+    def profile_server(self, profile_id: str) -> dict[str, Any]:
+        """Returns the stored connection of a profile, active or not.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+
+        Returns:
+            dict[str, Any]: The `host`, `port`, `use_tls`, `name` and
+            `password` of the profile.
+
+        Raises:
+            ValueError: If there is no such profile.
+            ConfigurationError: If the file of the profile cannot be read.
+        """
+        self.profile(profile_id)
+        if profile_id == self.active_profile_id:
+            return self.server
+        server_path, _ = self._profile_paths(profile_id)
+        defaults = {
+            key: value
+            for key, value in self._default_data().items()
+            if key in SERVER_KEYS
+        }
+        stored = self._read_json(server_path) if server_path.exists() else {}
+        server = self._merged(defaults, stored).get("server")
+        return dict(server) if isinstance(server, dict) else {}
+
+    def bind_profile(self, profile_id: str, instance_id: str) -> None:
+        """Binds a profile to the permanent identifier of its server.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+            instance_id (str): The identifier announced by the server.
+
+        Raises:
+            ValueError: If there is no such profile, or if another profile
+                already belongs to that server.
+        """
+        profile = self.profile(profile_id)
+        other = self.profile_by_instance_id(instance_id)
+        if other is not None and other.id != profile_id:
+            raise ValueError(f"A profile already belongs to the server {instance_id}.")
+        if profile.instance_id == instance_id:
+            return
+        self._profiles_index()[profile_id]["instance_id"] = instance_id
+        self._touch()
+
+    def rename_profile(self, profile_id: str, label: str) -> None:
+        """Changes the name given to a profile by the user.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+            label (str): The new name. An empty string restores the name of
+                the server.
+
+        Raises:
+            ValueError: If there is no such profile.
+        """
+        self.profile(profile_id)
+        self._profiles_index()[profile_id]["label"] = label.strip()
+        self._touch()
+
+    def profile_account_uuids(self, profile_id: str) -> tuple[str, ...]:
+        """Lists the identifiers under which a profile stores avatars.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+
+        Returns:
+            tuple[str, ...]: The account identifiers of the profile.
+
+        Raises:
+            ValueError: If there is no such profile.
+            ConfigurationError: If the data file cannot be read.
+        """
+        self.profile(profile_id)
+        if profile_id == self.active_profile_id:
+            accounts: Any = self.__data.get("accounts")
+        else:
+            _, data_path = self._profile_paths(profile_id)
+            accounts = (
+                self._read_json(data_path).get("accounts")
+                if data_path.exists()
+                else None
+            )
+        if not isinstance(accounts, dict):
+            return ()
+        return tuple(
+            section["uuid"]
+            for section in accounts.values()
+            if isinstance(section, dict) and isinstance(section.get("uuid"), str)
+        )
+
+    def delete_profile(self, profile_id: str, *, delete_data: bool = True) -> None:
+        """Forgets a profile, and by default the data stored for it.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+            delete_data (bool): Whether to delete the files of the profile.
+                Defaults to `True`.
+
+        Raises:
+            ValueError: If there is no such profile, or if it is the active
+                one.
+            ConfigurationError: If its files cannot be deleted.
+        """
+        self.profile(profile_id)
+        if profile_id == self.active_profile_id:
+            raise ValueError("The active profile cannot be deleted.")
+        server_path, data_path = self._profile_paths(profile_id)
+        entry = self._profiles_index().get(profile_id, {})
+        own_directory = isinstance(entry, dict) and bool(entry.get("directory"))
+        if delete_data:
+            try:
+                if own_directory:
+                    shutil.rmtree(server_path.parent)
+                else:
+                    server_path.unlink(missing_ok=True)
+                    data_path.unlink(missing_ok=True)
+            except OSError as exc:
+                logger.exception("Cannot delete the files of a profile.")
+                raise ConfigurationError(
+                    f"Cannot delete the files of the profile '{profile_id}': {exc}"
+                ) from exc
+        del self._profiles_index()[profile_id]
+        self._touch()
+
+    # ------------------------------------------------------------------ #
     # Server connection
     # ------------------------------------------------------------------ #
     @property
@@ -679,6 +1201,7 @@ class FrontendConfig:
             "name": name,
             "password": password,
         }
+        self._sync_active_entry()
         self._touch()
 
     def update_server_name(self, name: str) -> None:
@@ -689,6 +1212,7 @@ class FrontendConfig:
         """
         server = self.__data.setdefault("server", {})
         server["name"] = name
+        self._sync_active_entry()
         self._touch()
 
     # ------------------------------------------------------------------ #

@@ -27,6 +27,10 @@ SERVER_CONFIG_FILE_NAME = "frontend-server.json"
 SETTINGS_CONFIG_FILE_NAME = "frontend-settings.json"
 DATA_CONFIG_FILE_NAME = "frontend-data.json"
 
+# Directory, next to the settings file, holding one sub-directory for each
+# server profile created after the first one (see `FrontendConfig`).
+PROFILES_DIRECTORY_NAME = "profiles"
+
 # Environment variables allowing the user to override the default locations.
 # `CONFIG_PATH_ENV_VAR` is kept for backward compatibility: it designates the
 # primary path from which the three file names are derived.
