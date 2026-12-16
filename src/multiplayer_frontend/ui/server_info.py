@@ -66,6 +66,11 @@ class ServerInfoArea:
                     f"{state.translate('server_info.connected_users')}: "
                     f"{state.connected_users}"
                 )
+            ui.button(
+                state.translate("server_info.change_server"),
+                icon="swap_horiz",
+                on_click=self._change_server,
+            ).props("dense outline color=primary")
             if is_admin:
                 with ui.row().classes("gap-2"):
                     ui.button(
@@ -95,6 +100,25 @@ class ServerInfoArea:
         """Disconnects the frontend from the server, after confirmation."""
         state = self.__state
         if not await confirm(state, state.translate("server_info.confirm_disconnect")):
+            return
+        await guarded(state, state.disconnect)
+        self.__on_change()
+
+    async def _change_server(self) -> None:
+        """Leaves the server to choose another one, after confirmation.
+
+        The frontend has a single connection shared by every open window, so
+        the user is told how many others will follow.
+        """
+        state = self.__state
+        others = state.other_pages(ui.context.client.id)
+        if others:
+            message = state.translate(
+                "server_info.confirm_change_server_pages", count=others
+            )
+        else:
+            message = state.translate("server_info.confirm_change_server")
+        if not await confirm(state, message):
             return
         await guarded(state, state.disconnect)
         self.__on_change()

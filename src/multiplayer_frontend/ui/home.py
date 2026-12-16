@@ -63,6 +63,7 @@ from .components import (
 )
 from .game_form import GameFactoryFields
 from .player_form import PlayerForm
+from .profiles import ProfileList
 
 logger = logging.getLogger(__name__)
 
@@ -230,6 +231,7 @@ class HomeArea:
                     icon="travel_explore",
                     on_click=self._search_servers,
                 ).props("outline")
+        ProfileList(state, self.__on_change)
 
     async def _connect(
         self,
@@ -317,6 +319,13 @@ class HomeArea:
                         if server.password_required:
                             ui.icon("lock").tooltip(
                                 state.translate("connect.password_prompt")
+                            )
+                        if (
+                            server.instance_id
+                            and state.config.profile_by_instance_id(server.instance_id)
+                        ):
+                            ui.icon("bookmark").tooltip(
+                                state.translate("profiles.known_server")
                             )
                     row.on(
                         "click",

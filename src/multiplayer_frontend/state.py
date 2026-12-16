@@ -714,6 +714,41 @@ class ApplicationState:
             name=profile.name,
         )
 
+    def rename_profile(self, profile_id: str, label: str) -> None:
+        """Changes the name shown for a server profile.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+            label (str): The new name. An empty string restores the name of
+                the server.
+
+        Raises:
+            ValueError: If there is no such profile.
+        """
+        self.config.rename_profile(profile_id, label)
+
+    def delete_profile(self, profile_id: str, *, delete_data: bool = True) -> None:
+        """Forgets a server profile and, by default, what is stored for it.
+
+        The data of the multiplayer server itself are not affected. The
+        uploaded avatars of the accounts of the profile are deleted with it.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+            delete_data (bool): Whether to delete the accounts, groups, games
+                and avatars stored for the profile. Defaults to `True`.
+
+        Raises:
+            ValueError: If there is no such profile, or if it is the one in
+                use.
+        """
+        identifiers = (
+            self.config.profile_account_uuids(profile_id) if delete_data else ()
+        )
+        self.config.delete_profile(profile_id, delete_data=delete_data)
+        for identifier in identifiers:
+            self.avatar_store.delete_user(identifier)
+
     def _select_profile(
         self,
         host: str,
