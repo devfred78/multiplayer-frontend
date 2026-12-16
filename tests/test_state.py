@@ -310,6 +310,113 @@ def test_a_reinstalled_server_does_not_inherit_the_data_of_the_former_one(
         connected_state.disconnect()
 
 
+def test_switching_profile_reconnects_to_the_server_of_the_profile(
+    connected_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A known server is reached again from its profile, without any typing."""
+    config = connected_state.config
+    first_id = config.active_profile_id
+    config.set_group_illustration("group-1", "first.webp")
+
+    with contextlib.contextmanager(start_server)(name="Other server") as other:
+        connected_state.connect(other.host, other.port)
+        second_id = config.active_profile_id
+        assert connected_state.session.port == other.port
+
+        connected_state.switch_profile(first_id)
+
+        assert connected_state.session.port == running_server.port
+        assert config.active_profile_id == first_id
+        assert config.group_illustration("group-1") == "first.webp"
+        assert connected_state.is_connected is True
+
+        connected_state.switch_profile(second_id)
+        assert connected_state.session.port == other.port
+        connected_state.disconnect()
+
+
+def test_switching_profile_uses_the_stored_server_password(
+    state_factory: StateFactory, password_server: ServerHandle
+) -> None:
+    """The password of a protected server is not asked again."""
+    built = state_factory(None)
+    built.connect(
+        password_server.host, password_server.port, password="server-secret"
+    )
+    protected = built.config.active_profile_id
+    built.disconnect()
+    with contextlib.contextmanager(start_server)(name="Open") as other:
+        built.connect(other.host, other.port)
+        assert built.config.active_profile_id != protected
+
+        built.switch_profile(protected)
+
+        assert built.is_connected is True
+        assert built.config.active_profile_id == protected
+        built.disconnect()
+
+
+def test_switching_to_an_unknown_profile_is_refused(
+    connected_state: ApplicationState,
+) -> None:
+    """Nothing changes when the profile does not exist."""
+    with pytest.raises(ValueError):
+        connected_state.switch_profile("missing")
+
+    assert connected_state.is_connected is True
+
+
+def test_the_profile_revision_only_changes_with_the_server(
+    connected_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The pages reload for another server, not for a mere reconnection."""
+    revision = connected_state.profile_revision
+    assert revision > 0
+
+    connected_state.connect(running_server.host, running_server.port)
+    assert connected_state.profile_revision == revision
+
+    with contextlib.contextmanager(start_server)(name="Other server") as other:
+        connected_state.connect(other.host, other.port)
+        assert connected_state.profile_revision == revision + 1
+        connected_state.disconnect()
+
+
+def test_the_state_is_switching_only_while_connecting(
+    state_factory: StateFactory, running_server: ServerHandle
+) -> None:
+    """The pages are told not to refresh while the data are replaced."""
+    built = state_factory(None)
+    seen: list[bool] = []
+    original = built.session.connect
+
+    def spy(*arguments: Any, **keywords: Any) -> None:
+        seen.append(built.switching)
+        original(*arguments, **keywords)
+
+    built.session.connect = spy  # type: ignore[method-assign]
+    assert built.switching is False
+
+    built.connect(running_server.host, running_server.port)
+
+    assert seen == [True]
+    assert built.switching is False
+    built.disconnect()
+
+
+def test_the_open_pages_are_counted(state: ApplicationState) -> None:
+    """A change of server can tell how many pages it concerns."""
+    state.page_opened("first")
+    state.page_opened("second")
+    state.page_opened("second")
+
+    assert state.other_pages("first") == 1
+    assert state.other_pages("unknown") == 2
+    state.page_closed("second")
+    state.page_closed("second")
+    assert state.other_pages("first") == 0
+
+
 def test_the_name_of_the_server_falls_back_to_its_address(
     connected_state: ApplicationState, running_server: ServerHandle
 ) -> None:

@@ -14,6 +14,7 @@ and refreshes itself once they return.
 import dataclasses
 import logging
 import socket
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -160,6 +161,16 @@ class ApplicationState:
         self.factory_revision: int = 0
         self.game_factory_templates: list[TemplateSummary] = []
         self.group_factory_revision: int = 0
+        # Counter increased each time the frontend starts using the data of
+        # another server profile. Every open page compares it with the value
+        # it noted, and reloads itself when they differ.
+        self.profile_revision: int = 0
+        self.__connected_profile: str | None = None
+        # Serializes the connections, which replace the data every page shows.
+        self.__switch_lock: threading.RLock = threading.RLock()
+        self.__switching: bool = False
+        # The browser pages currently open, which all share this state.
+        self.__pages: set[str] = set()
         # Values taken by the games of the groups whose game creation form was
         # read, indexed by group then by option identifier.
         self.__group_factory_exclusions: dict[
@@ -585,6 +596,37 @@ class ApplicationState:
             ValueError: If the address or the port is invalid.
             ServerCommunicationError: If the connection fails.
         """
+        with self.__switch_lock:
+            self.__switching = True
+            try:
+                self._connect(
+                    host, port, use_tls=use_tls, password=password, name=name
+                )
+            finally:
+                self.__switching = False
+
+    def _connect(
+        self,
+        host: str,
+        port: int,
+        *,
+        use_tls: bool,
+        password: str | None,
+        name: str,
+    ) -> None:
+        """Connects to a server, selects its profile and loads its data.
+
+        Args:
+            host (str): The address of the server.
+            port (int): The TCP port of the server.
+            use_tls (bool): Whether to secure the connection with TLS 1.3.
+            password (str | None): The server password, when required.
+            name (str): The name advertised by the server, when known.
+
+        Raises:
+            ValueError: If the address or the port is invalid.
+            ServerCommunicationError: If the connection fails.
+        """
         # The data of the previous server must never remain visible: the
         # session drops the former connection before opening the new one, so
         # the data read from it are forgotten at once, even if the new
@@ -596,10 +638,81 @@ class ApplicationState:
             if name:
                 self.session.server_name = name
         self._select_profile(host, port, use_tls=use_tls, name=name, password=password)
+        if self.config.active_profile_id != self.__connected_profile:
+            self.__connected_profile = self.config.active_profile_id
+            self.profile_revision += 1
         self.config.remember_server(
             host, port, use_tls=use_tls, name=name, password=password
         )
         self.refresh()
+
+    @property
+    def switching(self) -> bool:
+        """Whether a connection to a server is being established.
+
+        While it is `True`, the data shown by the pages are being replaced, so
+        they must neither refresh nor redraw themselves.
+
+        Returns:
+            bool: `True` during `connect` and `switch_profile`.
+        """
+        return self.__switching
+
+    def page_opened(self, page_id: str) -> None:
+        """Records that a browser page now displays this state.
+
+        Args:
+            page_id (str): The identifier of the page.
+        """
+        self.__pages.add(page_id)
+
+    def page_closed(self, page_id: str) -> None:
+        """Records that a browser page was closed.
+
+        Args:
+            page_id (str): The identifier of the page.
+        """
+        self.__pages.discard(page_id)
+
+    def other_pages(self, page_id: str) -> int:
+        """Counts the pages, other than one, that share this state.
+
+        Changing the server concerns all of them, since the frontend has a
+        single connection.
+
+        Args:
+            page_id (str): The identifier of the page asking.
+
+        Returns:
+            int: The number of other open pages.
+        """
+        return len(self.__pages - {page_id})
+
+    def switch_profile(self, profile_id: str) -> None:
+        """Connects the frontend to the server of a known profile.
+
+        The connection, the accounts, the groups and the games of the current
+        server are dropped, then those of the profile are used. The profile
+        stores the address and the server password, so nothing has to be typed
+        again. The pages that share this state reload themselves.
+
+        Args:
+            profile_id (str): The identifier of the profile to use.
+
+        Raises:
+            ValueError: If there is no such profile.
+            ServerCommunicationError: If the server cannot be reached.
+        """
+        profile = self.config.profile(profile_id)
+        stored = self.config.profile_server(profile_id)
+        password = stored.get("password")
+        self.connect(
+            profile.host,
+            profile.port,
+            use_tls=profile.use_tls,
+            password=password if isinstance(password, str) else None,
+            name=profile.name,
+        )
 
     def _select_profile(
         self,

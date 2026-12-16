@@ -4,6 +4,8 @@ Every test drives the real NiceGUI page through a simulated browser, while
 the frontend talks to a real `multiplayer.server.GameServer`.
 """
 
+import asyncio
+import contextlib
 import time
 
 import pytest
@@ -16,6 +18,7 @@ from conftest import (
     notified,
     press,
     shows_button,
+    start_server,
     unique_name,
 )
 from nicegui.testing.user import User
@@ -322,3 +325,65 @@ async def test_the_periodic_refresh_reloads_the_server_data(
         other.disconnect()
 
     await ui_user.should_see(name, retries=100)
+
+
+# ---------------------------------------------------------------------- #
+# Change of server
+# ---------------------------------------------------------------------- #
+async def test_an_open_page_is_counted_by_the_state(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The state knows how many pages a change of server concerns."""
+    ui_state.connect(running_server.host, running_server.port)
+    assert ui_state.other_pages("nobody") == 0
+
+    await ui_user.open("/")
+
+    assert ui_state.other_pages("nobody") == 1
+
+
+async def test_a_page_reloads_when_the_server_in_use_changes(
+    ui_user: User,
+    ui_state: ApplicationState,
+    running_server: ServerHandle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Another page switching of server makes this one start again."""
+    monkeypatch.setattr(layout, "REFRESH_PERIOD", 0.1)
+    reloads: list[None] = []
+    monkeypatch.setattr(
+        layout.PageView, "_reload_window", staticmethod(lambda: reloads.append(None))
+    )
+    ui_state.connect(running_server.host, running_server.port)
+    await ui_user.open("/")
+    await ui_user.should_see(ui_state.translate("home.server_groups"))
+
+    await asyncio.sleep(0.4)
+    assert reloads == []
+
+    with contextlib.contextmanager(start_server)(name="Other server") as other:
+        ui_state.connect(other.host, other.port)
+
+        await eventually(lambda: bool(reloads))
+        ui_state.disconnect()
+
+
+async def test_a_page_does_not_reload_for_the_same_server(
+    ui_user: User,
+    ui_state: ApplicationState,
+    running_server: ServerHandle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Connecting again to the same server leaves the pages alone."""
+    monkeypatch.setattr(layout, "REFRESH_PERIOD", 0.1)
+    reloads: list[None] = []
+    monkeypatch.setattr(
+        layout.PageView, "_reload_window", staticmethod(lambda: reloads.append(None))
+    )
+    ui_state.connect(running_server.host, running_server.port)
+    await ui_user.open("/")
+
+    ui_state.connect(running_server.host, running_server.port)
+    await asyncio.sleep(0.6)
+
+    assert reloads == []

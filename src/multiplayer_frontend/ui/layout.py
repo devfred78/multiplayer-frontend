@@ -29,6 +29,10 @@ from .users import UsersArea
 
 logger = logging.getLogger(__name__)
 
+# Key under which a page about to reload itself tells the next one why, in the
+# session storage of the browser tab.
+PROFILE_CHANGED_FLAG = "mf_profile_changed"
+
 # URL serving the favicon chosen when the frontend starts. NiceGUI registers
 # that route from the `favicon` option of `ui.run`.
 DEFAULT_FAVICON_URL = "/favicon.ico"
@@ -92,10 +96,18 @@ class PageView:
         self.__templates: TemplatesArea | None = None
         self.__group_game_filters: dict[str, set[str]] = {}
         self.__signature: tuple[Any, ...] = state.signature()
+        self.__profile_revision: int = state.profile_revision
         self.render_main()
 
+        # The frontend has a single connection, shared by every page: the
+        # state needs to know how many pages a change of server concerns.
+        state.page_opened(self.__client_id)
+        ui.context.client.on_disconnect(
+            lambda: state.page_closed(self.__client_id)
+        )
         ui.timer(NOTIFICATION_PERIOD, self._read_notifications)
         ui.timer(REFRESH_PERIOD, self._periodic_refresh)
+        ui.timer(NOTIFICATION_PERIOD, self._announce_profile_change, once=True)
 
     # ------------------------------------------------------------------ #
     # Drawing
@@ -110,6 +122,7 @@ class PageView:
         self.__menu.render()
         self.render_main()
         self.__signature = self.state.signature()
+        self.__profile_revision = self.state.profile_revision
 
     def render_main(self) -> None:
         """Redraws the main area, according to the selected mode."""
@@ -140,6 +153,8 @@ class PageView:
         state = self.state
         if self._busy():
             return
+        if self._reload_if_profile_changed():
+            return
         messages: list[dict[str, Any]] = state.pending_notifications()
         if not messages:
             return
@@ -159,6 +174,8 @@ class PageView:
         """Reloads the data of the server and detects a lost connection."""
         state = self.state
         if self._busy():
+            return
+        if self._reload_if_profile_changed():
             return
         if not state.is_connected:
             if state.groups or state.games or state.server_info is not None:
@@ -181,13 +198,60 @@ class PageView:
         if self._busy():
             return
         await guarded(state, state.refresh)
+        # Another page may have changed the server while the data were read:
+        # redrawing would show the new server with the former page.
+        if self._reload_if_profile_changed():
+            return
         if not self._busy() and state.signature() != self.__signature:
             self.render()
 
     def _busy(self) -> bool:
-        """Tells whether an action of the user waits for the server.
+        """Tells whether the window must not be refreshed or redrawn now.
 
         Returns:
-            bool: `True` while an operation of this browser session runs.
+            bool: `True` while an operation of this browser session runs, or
+            while the frontend changes of server for any page.
         """
-        return operation_in_progress(self.__client_id)
+        return self.state.switching or operation_in_progress(self.__client_id)
+
+    def _reload_if_profile_changed(self) -> bool:
+        """Reloads the page when another page changed the server in use.
+
+        The frontend has a single connection, so changing of server replaces
+        the data shown by every open page. Everything these pages hold (open
+        windows, partially filled forms, identifiers of the former server)
+        is obsolete: reloading the page is the only reliable way to drop it.
+
+        Returns:
+            bool: `True` when the page is being reloaded.
+        """
+        if self.state.profile_revision == self.__profile_revision:
+            return False
+        self.__profile_revision = self.state.profile_revision
+        ui.context.client.run_javascript(
+            f"sessionStorage.setItem('{PROFILE_CHANGED_FLAG}', '1');"
+        )
+        self._reload_window()
+        return True
+
+    @staticmethod
+    def _reload_window() -> None:
+        """Asks the browser to load the page again."""
+        ui.navigate.reload()
+
+    async def _announce_profile_change(self) -> None:
+        """Tells the user that the page was reloaded because of a new server."""
+        try:
+            flagged = await ui.context.client.run_javascript(
+                f"(() => {{ const flag = sessionStorage.getItem('{PROFILE_CHANGED_FLAG}');"
+                f" sessionStorage.removeItem('{PROFILE_CHANGED_FLAG}'); return flag; }})()"
+            )
+        except (TimeoutError, RuntimeError):
+            return
+        if flagged:
+            ui.notify(
+                self.state.translate(
+                    "connect.profile_changed", server=self.state.server_display_name
+                ),
+                type="info",
+            )

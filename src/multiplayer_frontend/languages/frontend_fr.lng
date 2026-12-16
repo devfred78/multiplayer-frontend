@@ -137,6 +137,7 @@
   "connect.failed": "Échec de la connexion : {reason}",
   "connect.address_required": "Une adresse de serveur est obligatoire.",
   "connect.lost": "La connexion au serveur a été perdue.",
+  "connect.profile_changed": "Le serveur utilisé a changé : vous travaillez maintenant avec {server}.",
   "connect.server_shutdown": "Le serveur est en cours d'arrêt.",
 
   "home.groups": "Groupes",
