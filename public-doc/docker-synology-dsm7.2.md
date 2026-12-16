@@ -45,6 +45,7 @@ Data stored in the container's `/data` volume:
 | `/data/frontend-server.json` | connection to the multiplayer server (host, port, TLS, password) |
 | `/data/frontend-settings.json` | available/selected language, maximum avatar size |
 | `/data/frontend-data.json` | accounts, groups, games, chosen avatars and illustrations |
+| `/data/profiles/` | one directory per other server used (its connection, accounts, groups and games) |
 | `/data/images/` | illustrations, default avatars and uploaded avatars (`images/avatars/users/`) |
 
 A former single `/data/frontend.json` file is detected on first start: its
@@ -337,9 +338,14 @@ Important points:
 - Variables are applied on **every start**. To change the server, change the
   variable and recreate the container (`docker compose up -d` after editing
   the file).
-- The interface itself can also change the server: the choice is then written
-  to `/data/frontend-server.json` and reused at the next start **unless a
-  `SERVER_*` variable is defined**, which takes precedence.
+- The interface itself can also change the server, and remembers every server
+  used: each one has its own profile (connection, accounts, groups, games,
+  avatars), found again when that server is chosen. The choice is written to
+  `/data/frontend-server.json` (first profile) or to `/data/profiles/<id>/` and
+  reused at the next start **unless a `SERVER_*` variable is defined**, which
+  takes precedence: the start-up then goes back to the server of the
+  `SERVER_*` variables, applied to the first profile. To use several servers
+  from the interface, leave `SERVER_HOST` and `SERVER_PORT` undefined.
 - If an old `/data/frontend.json` exists, it is converted automatically on the
   first start: only missing files are created from it, then the original is
   archived. An interrupted conversion resumes without data loss.
@@ -373,6 +379,12 @@ Structure of the connection file:
 `frontend-settings.json` contains `version`, `available_languages`, `language`,
 `site_name`, `site_icon` and `max_avatar_file_size`. `frontend-data.json` contains `version`,
 `accounts`, `groups` and `games`.
+
+The first server used keeps these three files. Each other server has its own
+`/data/profiles/<id>/` directory, holding a `frontend-server.json` and a
+`frontend-data.json` of the same structure. `frontend-settings.json` is shared
+by all the servers and also holds the index of the profiles (`profiles` and
+`active_profile` keys): do not delete it without the `profiles/` directory.
 
 > Edit these files **with the container stopped**: the application rewrites
 > them on every change (language, avatar, etc.). Editing them while the

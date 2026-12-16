@@ -47,6 +47,7 @@ RUN uv sync --frozen --no-dev --no-editable
 #   /data/frontend-server.json    connection to the multiplayer server
 #   /data/frontend-settings.json  local preferences
 #   /data/frontend-data.json      accounts, groups and games
+#   /data/profiles/               one directory per other server used
 #   /data/images/                 illustrations and user-uploaded avatars
 # A former single /data/frontend.json is migrated and archived on start-up.
 # The entrypoint seeds /data/images from the read-only /app/images on first

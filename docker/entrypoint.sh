@@ -69,7 +69,7 @@ if [ -n "${SERVER_CA_FILE:-}" ]; then
     export SSL_CERT_FILE="$SERVER_CA_FILE"
 fi
 
-CONFIG_FILE="$CONFIG_FILE" python - <<'PY'
+CONFIG_FILE="$CONFIG_FILE" SETTINGS_FILE="$SETTINGS_FILE" python - <<'PY'
 import json
 import os
 import sys
@@ -148,6 +148,33 @@ if changed:
         json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     os.replace(temporary, path)
+
+    # The variables describe the first profile, the one using the file above:
+    # it becomes the profile used at start-up, as the variables take precedence
+    # over the server last used from the interface.
+    settings_path = Path(os.environ["SETTINGS_FILE"])
+    try:
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        settings = None
+    profiles = settings.get("profiles") if isinstance(settings, dict) else None
+    if isinstance(profiles, dict):
+        first = next(
+            (
+                identifier
+                for identifier, entry in profiles.items()
+                if isinstance(entry, dict) and not entry.get("directory")
+            ),
+            None,
+        )
+        if first is not None and settings.get("active_profile") != first:
+            settings["active_profile"] = first
+            temporary = settings_path.with_name(settings_path.name + ".tmp")
+            temporary.write_text(
+                json.dumps(settings, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            os.replace(temporary, settings_path)
 PY
 
 exec multiplayer-frontend \

@@ -208,7 +208,7 @@ Le fichier `manifest.json` regroupe l'ensemble des informations permettant de pr
 
 La communication entre multiplayer-frontend et le serveur multiplayer utilise le [protocole défini dans la documentation de la bibliothèque multiplayer](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). Ce protocole est implémenté dans les objets du module `client` de la bibliothèque multiplayer, notamment dans la classe `GameClient`. L'usage de ce module est donc requis pour la réalisation de multiplayer-frontend.
 
-Les caractéristiques du frontend sont sauvegardées dans trois fichiers JSON : `frontend-server.json` contient la connexion au serveur multiplayer, `frontend-settings.json` contient les réglages locaux et `frontend-data.json` contient les comptes, les groupes et les parties. Chaque fichier est lu au démarrage du frontend (ou est créé s'il n'existe pas), et est mis à jour à chaque fois que les caractéristiques qu'il contient sont modifiées. Un ancien fichier unique `frontend.json` est converti automatiquement vers ces trois fichiers puis archivé. Dans la suite du document, il est précisé quelles caractéristiques sont sauvegardées.
+Les caractéristiques du frontend sont sauvegardées dans trois sortes de fichiers JSON : `frontend-server.json` contient la connexion au serveur multiplayer, `frontend-settings.json` contient les réglages locaux (et l'index des profils de serveur, voir « Profils de serveur ») et `frontend-data.json` contient les comptes, les groupes et les parties. La connexion et les données appartiennent à un profil de serveur, tandis que les réglages sont communs à tous les profils. Chaque fichier est lu au démarrage du frontend (ou est créé s'il n'existe pas), et est mis à jour à chaque fois que les caractéristiques qu'il contient sont modifiées. Un ancien fichier unique `frontend.json` est converti automatiquement vers ces trois fichiers puis archivé. Dans la suite du document, il est précisé quelles caractéristiques sont sauvegardées.
 
 ## Spécifications fonctionnelles
 
@@ -286,8 +286,9 @@ Les caractéristiques affichées sont:
 - Un bouton `Déconnecter` pour déconnecter le frontend du serveur (`ADMIN` uniquement)
 - Un bouton `Redémarrer` pour redémarrer le serveur (`ADMIN` uniquement)
 - Nombre d'utilisateurs connectés au serveur
+- Un bouton `Changer de serveur` pour quitter le serveur et en choisir un autre (tous niveaux d'accès)
 
-> Les boutons `Déconnecter` et `Redémarrer` ouvrent une fenêtre de confirmation avant de réaliser l'action.
+> Les boutons `Déconnecter`, `Redémarrer` et `Changer de serveur` ouvrent une fenêtre de confirmation avant de réaliser l'action. La confirmation de `Changer de serveur` indique combien d'autres fenêtres utilisent le frontend, puisqu'elles partagent toutes sa connexion unique et passent elles aussi au nouveau serveur.
 
 #### Zone de menu
 
@@ -454,6 +455,19 @@ Un clic sur le bouton `Rechercher un serveur sur le réseau local` tente de trou
 - Si aucun serveur n'est trouvé au bout d'1 minute, le frontend affiche un message indiquant qu'aucun serveur n'a été trouvé.
 
 Toute connexion réussie passe le frontend au niveau `BASE`.
+
+Sous le formulaire de connexion, la liste des serveurs déjà utilisés (voir « Profils de serveur ») est affichée, lorsqu'il y en a au moins un. Pour chaque serveur, elle indique son nom et son adresse, et propose un bouton pour l'utiliser à nouveau (le frontend se connecte avec l'adresse et le mot de passe du serveur mémorisés dans son profil, sans rien saisir), un bouton pour le renommer et, sauf pour le serveur en cours d'utilisation, un bouton pour l'oublier. Oublier un serveur demande une confirmation, puis supprime son profil et tout ce qui est stocké localement pour lui (personnalisation des comptes, groupes, parties, avatars téléversés) ; le serveur multiplayer lui-même n'est pas affecté. Dans la fenêtre qui liste les serveurs trouvés sur le réseau local, les serveurs déjà connus sont signalés.
+
+##### Profils de serveur
+
+Le frontend peut travailler avec plusieurs serveurs multiplayer, mais un seul à la fois : il se déconnecte d'un serveur avant de se connecter à un autre. Tout ce que le frontend stocke pour un serveur (sa connexion, la personnalisation des comptes, les groupes, les parties, les avatars téléversés) appartient à un profil, et est retrouvé lorsque le frontend se reconnecte à ce serveur, quoi qu'il se soit passé avec les autres serveurs entre-temps.
+
+- Un serveur est reconnu grâce à son identifiant permanent (`instance_id`, annoncé avant toute authentification par les serveurs de révision 2.4 du protocole ou plus récente), et non grâce à son adresse : un serveur qui change d'adresse, de port ou de nom conserve son profil, et un serveur réinstallé sans ses données (donc avec un nouvel identifiant) reçoit un nouveau profil. Un serveur qui n'annonce aucun identifiant est reconnu grâce à son adresse.
+- La première connexion à un serveur crée son profil. Le profil utilisé jusque-là (celui qui contient les données stockées par les anciennes versions du frontend) est repris par le premier serveur avec lequel il est utilisé, lorsque son adresse correspond, ou lorsqu'il n'a jamais servi.
+- La langue, le nom du site, l'icône du site et la taille maximale des avatars sont des réglages du frontend lui-même : ils sont communs à tous les profils.
+- Au démarrage, le frontend se reconnecte au serveur du profil utilisé en dernier.
+- Le frontend n'a qu'une seule connexion au serveur multiplayer, partagée par toutes les fenêtres de navigateur : changer de serveur les concerne toutes. Les fenêtres ouvertes sur le frontend constatent le changement et se rechargent, abandonnant ce qu'elles montraient (fenêtres ouvertes, formulaires en cours de saisie) puisque cela concernait l'ancien serveur ; un message indique à l'utilisateur quel serveur est désormais utilisé.
+- Le premier profil conserve les fichiers des anciennes versions ; chaque autre profil dispose d'un répertoire `profiles/<identifiant>/`, à côté du fichier `frontend-settings.json`, contenant ses propres fichiers `frontend-server.json` et `frontend-data.json`. Les avatars téléversés restent dans `images/avatars/users/`, dans un sous-répertoire portant l'UUID du compte, qui est unique.
 
 ##### Frontend au niveau d'accès `BASE`
 
@@ -627,4 +641,4 @@ Les comptes utilisateurs sont gérés et stockés par le serveur multiplayer. Pl
 
 Ces informations **ne sont pas stockées** par le frontend. Ainsi, l'authentification oblige le frontend à interroger le serveur multiplayer pour vérifier que les informations de connexion sont valides. De même, les modifications apportées au mot de passe et à l'e-mail doivent être transmises au serveur multiplayer pour être prises en compte.
 
-Toutefois, le frontend stocke les éléments de personnalisation de l'utilisateur vis-à-vis de son interface utilisateur, comme la langue et l'avatar. Ces informations sont stockées dans le fichier `frontend-data.json`. Le nom du compte, unique, est utilisé pour différencier les éléments de personnalisation de chaque compte.
+Toutefois, le frontend stocke les éléments de personnalisation de l'utilisateur vis-à-vis de son interface utilisateur, comme la langue et l'avatar. Ces informations sont stockées dans le fichier `frontend-data.json` du profil du serveur utilisé. Le nom du compte, unique, est utilisé pour différencier les éléments de personnalisation de chaque compte ; deux serveurs ayant un compte du même nom ne les partagent donc pas, puisque chaque serveur a son propre profil.

@@ -26,6 +26,13 @@ keeps its own preferences and local data in three small JSON files (see
 - **Connection to a server**: manual address, TCP port, TLS 1.3, password and
   display name, or discovery of servers on the local network by multicast. The
   last server is reconnected automatically on start-up.
+- **Several servers, one at a time**: the frontend remembers every server it
+  was connected to. Going back to a server finds again its connection, accounts,
+  groups, games and avatars, whatever was done on the other servers meanwhile.
+  A server is recognised by its permanent identifier, not by its address, so it
+  keeps its data when its address, port or name change. This needs a
+  `multiplayer` server of protocol revision 2.4 or later; an older server is
+  recognised by its address.
 - **Home screen**: groups and games of the server, their state and capacity,
   participation roles, and the actions available for each game (start, stop,
   join, leave, configure, etc.). Games created by the local user are framed in
@@ -142,6 +149,13 @@ The frontend persists its data in three JSON files under `/data`:
 | `frontend-server.json` | Connection to the multiplayer server |
 | `frontend-settings.json` | Language, site name and icon shown in the browser, and other local preferences |
 | `frontend-data.json` | Accounts, groups and games |
+| `profiles/<id>/` | One directory per server profile created after the first one, holding its own `frontend-server.json` and `frontend-data.json` |
+
+The server connection and the accounts, groups and games belong to a *server
+profile*: the first profile keeps the two files above, as in former versions,
+and each other server used has its own directory in `profiles/`. The
+preferences (`frontend-settings.json`) are shared by all the profiles and hold
+their index.
 
 A former single `frontend.json` is detected at start-up, split into these
 three files and archived as `frontend.json.migrated-<timestamp>`. Their paths

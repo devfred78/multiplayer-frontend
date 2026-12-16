@@ -208,7 +208,7 @@ The `manifest.json` file aggregates all information needed to produce and assign
 
 Communication between multiplayer-frontend and the multiplayer server uses the [protocol defined in the multiplayer library documentation](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). This protocol is implemented in the objects of the `client` module of the multiplayer library, particularly in the `GameClient` class. Using this module is therefore required to develop multiplayer-frontend.
 
-Frontend characteristics are saved in three JSON files: `frontend-server.json` holds the connection to the multiplayer server, `frontend-settings.json` holds the local preferences and `frontend-data.json` holds the accounts, groups and games. Each file is read when the frontend starts (or created if it does not exist), and updated whenever the characteristics it holds are modified. A former single `frontend.json` file is migrated automatically into these three files and archived. The rest of this document specifies which characteristics are saved.
+Frontend characteristics are saved in three kinds of JSON files: `frontend-server.json` holds the connection to the multiplayer server, `frontend-settings.json` holds the local preferences (and the index of the server profiles, see "Server profiles") and `frontend-data.json` holds the accounts, groups and games. The connection and the data belong to a server profile, whereas the preferences are shared by all the profiles. Each file is read when the frontend starts (or created if it does not exist), and updated whenever the characteristics it holds are modified. A former single `frontend.json` file is migrated automatically into these three files and archived. The rest of this document specifies which characteristics are saved.
 
 ## Functional specifications
 
@@ -286,8 +286,9 @@ The displayed characteristics are:
 - A `Disconnect` button to disconnect the frontend from the server (`ADMIN` only)
 - A `Restart` button to restart the server (`ADMIN` only)
 - Number of users connected to the server
+- A `Change server` button to leave the server and choose another one (all access levels)
 
-> The `Disconnect` and `Restart` buttons open a confirmation window before performing the action.
+> The `Disconnect`, `Restart` and `Change server` buttons open a confirmation window before performing the action. The confirmation of `Change server` tells how many other windows use the frontend, since they all share its single connection and switch to the new server as well.
 
 #### Menu area
 
@@ -453,6 +454,19 @@ Clicking the `Search for a server on the local network` button attempts to find 
 - If no server is found after one minute, the frontend displays a message indicating that no server was found.
 
 Every successful connection brings the frontend to the `BASE` level.
+
+Below the connection form, the list of the servers already used (see "Server profiles") is displayed, when there is at least one. For each server, it shows its name and its address, and offers a button to use it again (the frontend connects with the address and the server password stored in its profile, without typing anything), a button to rename it and, except for the server currently in use, a button to forget it. Forgetting a server asks for a confirmation, then deletes its profile and everything stored locally for it (accounts customisation, groups, games, uploaded avatars); the multiplayer server itself is not affected. In the window listing the servers found on the local network, the servers already known are flagged.
+
+##### Server profiles
+
+The frontend can work with several multiplayer servers, but only one at a time: it disconnects from a server before connecting to another. Everything the frontend stores for a server (its connection, the customisation of the accounts, the groups, the games, the uploaded avatars) belongs to a profile, and is found again when the frontend connects back to that server, whatever happened with the other servers meanwhile.
+
+- A server is recognised by its permanent identifier (`instance_id`, announced by servers of protocol revision 2.4 or later before any authentication), not by its address: a server which changes of address, port or name keeps its profile, and a server reinstalled without its data (hence with a new identifier) gets a new profile. A server which announces no identifier is recognised by its address.
+- The first connection to a server creates its profile. The profile used until then (the one holding the data stored by the former versions of the frontend) is taken over by the first server it is used with, when its address matches, or when it has never been used.
+- The language, the site name, the site icon and the maximum avatar size are settings of the frontend itself: they are shared by all the profiles.
+- At start-up, the frontend reconnects to the server of the profile it used last.
+- The frontend has a single connection to the multiplayer server, shared by every browser window: changing of server concerns all of them. The windows open on the frontend notice the change and reload themselves, dropping what they showed (open windows, forms being filled) as it concerned the former server; a message tells the user which server is now in use.
+- The first profile keeps the files of the former versions; each other profile has a `profiles/<identifier>/` directory next to the `frontend-settings.json` file, holding its own `frontend-server.json` and `frontend-data.json` files. The uploaded avatars stay in `images/avatars/users/`, in a subdirectory named after the UUID of the account, which is unique.
 
 ##### Frontend at `BASE` access level
 
@@ -626,4 +640,4 @@ User accounts are managed and stored by the multiplayer server. More specificall
 
 This information is **not stored** by the frontend. Therefore, authentication requires the frontend to query the multiplayer server to verify that the login information is valid. Similarly, changes made to the password and email address must be sent to the multiplayer server to take effect.
 
-However, the frontend stores user customization details for the user interface, such as the language and avatar. This information is stored in the `frontend-data.json` file. The unique account name is used to distinguish the customization details for each account.
+However, the frontend stores user customization details for the user interface, such as the language and avatar. This information is stored in the `frontend-data.json` file of the profile of the server in use. The unique account name is used to distinguish the customization details for each account; two servers having an account of the same name therefore do not share them, since each server has its own profile.
