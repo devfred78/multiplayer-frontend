@@ -15,6 +15,7 @@ from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ServerHandle,
+    free_port,
     start_server,
     unique_name,
 )
@@ -190,6 +191,41 @@ def test_disconnecting_forgets_the_data_of_the_server(
     assert admin_state.server_config is None
     assert admin_state.connected_users is None
     assert admin_state.mode is MainAreaMode.HOME
+
+
+def test_connecting_to_another_server_forgets_the_data_of_the_first(
+    admin_state: ApplicationState,
+) -> None:
+    """Nothing read from a server remains once another one is connected."""
+    admin_state.create_group(unique_name("group"))
+    admin_state.orphan_games_expanded = True
+    factory_revision = admin_state.factory_revision
+    assert admin_state.groups
+
+    with contextlib.contextmanager(start_server)(name="Other server") as other:
+        admin_state.connect(other.host, other.port)
+
+        assert admin_state.is_connected is True
+        assert admin_state.groups == []
+        assert admin_state.server_config is None
+        assert admin_state.orphan_games_expanded is False
+        assert admin_state.mode is MainAreaMode.HOME
+        assert admin_state.factory_revision > factory_revision
+        admin_state.disconnect()
+
+
+def test_a_failed_connection_leaves_no_data_of_the_previous_server(
+    admin_state: ApplicationState,
+) -> None:
+    """The data of the former server are dropped even if the new one fails."""
+    admin_state.create_group(unique_name("group"))
+
+    with pytest.raises(ServerCommunicationError):
+        admin_state.connect("127.0.0.1", free_port())
+
+    assert admin_state.is_connected is False
+    assert admin_state.groups == []
+    assert admin_state.games == []
 
 
 def test_the_name_of_the_server_falls_back_to_its_address(

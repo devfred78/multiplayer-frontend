@@ -579,6 +579,11 @@ class ApplicationState:
             ValueError: If the address or the port is invalid.
             ServerCommunicationError: If the connection fails.
         """
+        # The data of the previous server must never remain visible: the
+        # session drops the former connection before opening the new one, so
+        # the data read from it are forgotten at once, even if the new
+        # connection fails.
+        self._clear_server_data()
         self.session.connect(host, port, use_tls=use_tls, password=password, name=name)
         if not name:
             name = self._discovered_name(host, port)
@@ -683,6 +688,11 @@ class ApplicationState:
         self.__game_participants = {}
         self.__factory_exclusions = {}
         self.__group_factory_exclusions = {}
+        self.orphan_games_expanded = False
+        # The revisions only increase, so that a page which noted a revision
+        # of the previous server redraws whatever the new one is.
+        self.factory_revision += 1
+        self.group_factory_revision += 1
         self.mode = MainAreaMode.HOME
 
     def discover(self) -> list[DiscoveredServer]:
