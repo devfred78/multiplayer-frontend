@@ -1,17 +1,30 @@
-"""Launch a local multiplayer server and the frontend, then open the browser.
+"""Launch two local multiplayer servers and the frontend, then open the browser.
 
-The multiplayer server is started through `run_test_server.py`, so it is
-discoverable on the local network and offers the default `admin` / `admin`
-account. Its data is persisted by default in
-`scripts/local_stack_data/server/multiplayer.json`: the file is created with
-an empty structure when absent, and its structure is validated before its
-content is loaded otherwise. The frontend is started next, with its three
-configuration files in `scripts/local_stack_data/frontend/` and its images
-(the shipped assets plus the avatars uploaded by the users) in
-`scripts/local_stack_data/images/`. The whole data directory is ignored by
-Git. The default web browser is opened on the frontend page once it accepts
-connections, and both processes are stopped when the script is interrupted
-(Ctrl+C) or when one of them exits.
+Two servers are started, so that the change of server of the frontend can be
+tried: the frontend works with one server at a time and finds again the
+configuration, the accounts, the groups and the games of each one.
+
+Both servers are started through `run_test_server.py`, so they are
+discoverable on the local network and offer the default `admin` / `admin`
+account.
+
+* The first server (port 65432) keeps its data in
+  `scripts/local_stack_data/server/multiplayer.json`: the file is created with
+  an empty structure when absent, and its structure is validated before its
+  content is loaded otherwise. `seed_local_stack.py` can fill it with test data.
+* The second server (port 65442) keeps its data in
+  `scripts/local_stack_data/server2/multiplayer.json`. When that file is
+  created, it is filled with a data set of its own (accounts `alice`, `bob` and
+  `carol`, whose password is their name, two groups and six games); the
+  `admin` account is not part of it and keeps its default password. The data
+  set is applied again with `--reseed-second-server`.
+
+The frontend is started next, with its configuration files in
+`scripts/local_stack_data/frontend/` and its images (the shipped assets plus
+the avatars uploaded by the users) in `scripts/local_stack_data/images/`. The
+whole data directory is ignored by Git. The default web browser is opened on
+the frontend page once it accepts connections, and every process is stopped
+when the script is interrupted (Ctrl+C) or when one of them exits.
 
 Data written by former versions directly in `scripts/` or in the project
 `images/` directory is moved or copied into the new directory on start-up.
@@ -39,7 +52,9 @@ SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
 SOURCES = ROOT / "src"
 sys.path.insert(0, str(SOURCES))
+sys.path.insert(0, str(SCRIPTS))
 
+import seed_local_stack
 from multiplayer.server import DEFAULT_PORT
 
 from multiplayer_frontend.constants import (
@@ -61,6 +76,7 @@ SERVER_SCRIPT = SCRIPTS / "run_test_server.py"
 # function: server persistence, frontend configuration and frontend images.
 DATA_DIR = SCRIPTS / "local_stack_data"
 SERVER_DATA_DIR_NAME = "server"
+SECOND_SERVER_DATA_DIR_NAME = "server2"
 FRONTEND_DATA_DIR_NAME = "frontend"
 IMAGES_DATA_DIR_NAME = "images"
 
@@ -75,6 +91,10 @@ LEGACY_CONFIG_PATTERNS = (
     "frontend-*.json",
     "frontend.migrated-*.json",
 )
+
+# Defaults of the second server.
+DEFAULT_SECOND_SERVER_PORT = DEFAULT_PORT + 10
+DEFAULT_SECOND_SERVER_NAME = "Second game server"
 
 # Period, in seconds, between two checks of a listening port.
 POLL_PERIOD = 0.2
@@ -98,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
         argparse.ArgumentParser: The configured parser.
     """
     parser = argparse.ArgumentParser(
-        description="Launch a local multiplayer server and the frontend, then "
+        description="Launch two local multiplayer servers and the frontend, then "
         "open the default web browser on the frontend."
     )
     parser.add_argument(
@@ -109,6 +129,36 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--name", default="Local game server", help="server name")
     parser.add_argument("--password", help="optional server password")
+    parser.add_argument(
+        "--second-server-port",
+        type=int,
+        default=DEFAULT_SECOND_SERVER_PORT,
+        help="TCP port of the second server "
+        f"(default: {DEFAULT_SECOND_SERVER_PORT})",
+    )
+    parser.add_argument(
+        "--second-name",
+        default=DEFAULT_SECOND_SERVER_NAME,
+        help="name of the second server",
+    )
+    parser.add_argument(
+        "--second-persistence-file",
+        type=Path,
+        help="JSON file persisting the data of the second server (default: "
+        "<data-dir>/server2/multiplayer.json); it is always used, since the "
+        "data set of the second server is loaded from it",
+    )
+    parser.add_argument(
+        "--reseed-second-server",
+        action="store_true",
+        help="apply the data set of the second server again, even if its "
+        "file already exists",
+    )
+    parser.add_argument(
+        "--no-second-server",
+        action="store_true",
+        help="start the first server only",
+    )
     parser.add_argument(
         "--data-dir",
         type=Path,
@@ -163,6 +213,11 @@ def default_persistence_file(data_dir: Path) -> Path:
     return data_dir / SERVER_DATA_DIR_NAME / "multiplayer.json"
 
 
+def default_second_persistence_file(data_dir: Path) -> Path:
+    """Returns the persistence file of the second server in a data directory."""
+    return data_dir / SECOND_SERVER_DATA_DIR_NAME / "multiplayer.json"
+
+
 def default_config_file(data_dir: Path) -> Path:
     """Returns the primary frontend configuration file of a data directory."""
     return data_dir / FRONTEND_DATA_DIR_NAME / CONFIG_FILE_NAME
@@ -180,6 +235,10 @@ def resolve_data_paths(arguments: argparse.Namespace) -> None:
     arguments.data_dir = arguments.data_dir.expanduser().resolve()
     arguments.persistence_file = (
         arguments.persistence_file or default_persistence_file(arguments.data_dir)
+    ).expanduser().resolve()
+    arguments.second_persistence_file = (
+        arguments.second_persistence_file
+        or default_second_persistence_file(arguments.data_dir)
     ).expanduser().resolve()
     arguments.config = (
         arguments.config or default_config_file(arguments.data_dir)
@@ -297,6 +356,31 @@ def prepare_data_directories(arguments: argparse.Namespace) -> None:
     arguments.persistence_file.parent.mkdir(parents=True, exist_ok=True)
     arguments.config.parent.mkdir(parents=True, exist_ok=True)
     seed_images(arguments.images)
+    if not arguments.no_second_server:
+        seed_second_server(arguments.second_persistence_file, arguments.reseed_second_server)
+
+
+def seed_second_server(persistence_file: Path, force: bool = False) -> bool:
+    """Fills the persistence file of the second server with its data set.
+
+    The data set holds accounts, groups and games, and no `admin` account: the
+    server creates that one with its default password when it starts.
+
+    Args:
+        persistence_file (Path): The persistence file of the second server.
+        force (bool): Whether to apply the data set even if the file already
+            exists. Defaults to `False`, so the changes made on the server
+            since its first start are kept.
+
+    Returns:
+        bool: `True` when the data set was applied.
+    """
+    if persistence_file.exists() and not force:
+        return False
+    persistence_file.parent.mkdir(parents=True, exist_ok=True)
+    seed_local_stack.seed_server(persistence_file, seed_local_stack.SECOND_DATASET)
+    logger.info("Seeded the second server in '%s'.", persistence_file)
+    return True
 
 
 def connectable_host(host: str) -> str:
@@ -372,11 +456,22 @@ def stop(process: subprocess.Popen[bytes], label: str, group: bool = False) -> N
         process.wait()
 
 
-def server_command(arguments: argparse.Namespace) -> list[str]:
-    """Builds the command launching the multiplayer server.
+def _server_command(
+    host: str,
+    port: int,
+    name: str,
+    password: str | None,
+    persistence_file: Path | None,
+) -> list[str]:
+    """Builds the command launching a multiplayer server.
 
     Args:
-        arguments (argparse.Namespace): The parsed command-line arguments.
+        host (str): The listening address.
+        port (int): The TCP port.
+        name (str): The name of the server.
+        password (str | None): The server password, when there is one.
+        persistence_file (Path | None): The file persisting the data of the
+            server, or `None` to keep them in memory only.
 
     Returns:
         list[str]: The command and its arguments.
@@ -385,17 +480,56 @@ def server_command(arguments: argparse.Namespace) -> list[str]:
         sys.executable,
         str(SERVER_SCRIPT),
         "--host",
-        arguments.server_host,
+        host,
         "--port",
-        str(arguments.server_port),
+        str(port),
         "--name",
-        arguments.name,
+        name,
     ]
-    if arguments.password:
-        command += ["--password", arguments.password]
-    if not arguments.no_persistence:
-        command += ["--persistence-file", str(arguments.persistence_file.resolve())]
+    if password:
+        command += ["--password", password]
+    if persistence_file is not None:
+        command += ["--persistence-file", str(persistence_file.resolve())]
     return command
+
+
+def server_command(arguments: argparse.Namespace) -> list[str]:
+    """Builds the command launching the first multiplayer server.
+
+    Args:
+        arguments (argparse.Namespace): The parsed command-line arguments.
+
+    Returns:
+        list[str]: The command and its arguments.
+    """
+    return _server_command(
+        arguments.server_host,
+        arguments.server_port,
+        arguments.name,
+        arguments.password,
+        None if arguments.no_persistence else arguments.persistence_file,
+    )
+
+
+def second_server_command(arguments: argparse.Namespace) -> list[str]:
+    """Builds the command launching the second multiplayer server.
+
+    The second server has no password, and always persists its data, since its
+    data set is loaded from its persistence file.
+
+    Args:
+        arguments (argparse.Namespace): The parsed command-line arguments.
+
+    Returns:
+        list[str]: The command and its arguments.
+    """
+    return _server_command(
+        arguments.server_host,
+        arguments.second_server_port,
+        arguments.second_name,
+        None,
+        arguments.second_persistence_file,
+    )
 
 
 def frontend_command(arguments: argparse.Namespace) -> list[str]:
@@ -459,21 +593,37 @@ def run(arguments: argparse.Namespace) -> int:
     """
     environment = child_environment()
     processes: list[tuple[subprocess.Popen[bytes], str, bool]] = []
+    if (
+        not arguments.no_second_server
+        and arguments.second_server_port == arguments.server_port
+    ):
+        logger.error("The two servers cannot use the same port.")
+        return 1
     resolve_data_paths(arguments)
     prepare_data_directories(arguments)
     try:
-        server = subprocess.Popen(
-            server_command(arguments),
-            cwd=ROOT,
-            env=environment,
-            creationflags=NEW_GROUP_FLAGS,
-        )
-        processes.append((server, "multiplayer server", True))
-        if not wait_for_port(
-            server, arguments.server_host, arguments.server_port, arguments.timeout
-        ):
-            logger.error("The multiplayer server did not start.")
-            return 1
+        servers = [
+            (server_command(arguments), arguments.server_port, "multiplayer server")
+        ]
+        if not arguments.no_second_server:
+            servers.append(
+                (
+                    second_server_command(arguments),
+                    arguments.second_server_port,
+                    "second multiplayer server",
+                )
+            )
+        for command, port, label in servers:
+            server = subprocess.Popen(
+                command,
+                cwd=ROOT,
+                env=environment,
+                creationflags=NEW_GROUP_FLAGS,
+            )
+            processes.append((server, label, True))
+            if not wait_for_port(server, arguments.server_host, port, arguments.timeout):
+                logger.error("The %s did not start.", label)
+                return 1
 
         frontend = subprocess.Popen(
             frontend_command(arguments), cwd=ROOT, env=environment
@@ -486,6 +636,23 @@ def run(arguments: argparse.Namespace) -> int:
             return 1
 
         url = f"http://{connectable_host(arguments.ui_host)}:{arguments.ui_port}/"
+        address = connectable_host(arguments.server_host)
+        logger.info(
+            "Server '%s' on %s:%s (account admin / admin).",
+            arguments.name,
+            address,
+            arguments.server_port,
+        )
+        if not arguments.no_second_server:
+            logger.info(
+                "Server '%s' on %s:%s (accounts admin / admin, %s).",
+                arguments.second_name,
+                address,
+                arguments.second_server_port,
+                ", ".join(
+                    f"{name} / {name}" for name in seed_local_stack.SECOND_DATASET.usernames
+                ),
+            )
         logger.info("Frontend available at %s (press Ctrl+C to stop).", url)
         if not arguments.no_browser:
             webbrowser.open(url)
