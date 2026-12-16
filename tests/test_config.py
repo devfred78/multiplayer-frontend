@@ -29,8 +29,10 @@ def test_missing_files_are_created_with_default_values(
     assert data_config_path.exists()
     content = json.loads(settings_config_path.read_text(encoding="utf-8"))
     assert content["version"] == CONFIG_VERSION
-    assert content["language"] == DEFAULT_LANGUAGE
     assert tuple(content["available_languages"]) == DEFAULT_AVAILABLE_LANGUAGES
+    assert "language" not in content
+    profile = json.loads(server_config_path.read_text(encoding="utf-8"))
+    assert profile["language"] == DEFAULT_LANGUAGE
     assert config.language == DEFAULT_LANGUAGE
 
 
@@ -92,30 +94,26 @@ def test_unknown_and_partial_sections_do_not_break_the_load(
 
 
 def test_every_change_is_written_to_the_file(
-    config_path: Path, settings_config_path: Path
+    config_path: Path, server_config_path: Path
 ) -> None:
     """A modification is saved without an explicit call to `save`."""
     config = FrontendConfig(config_path)
 
     config.language = "fr"
 
-    content = json.loads(settings_config_path.read_text(encoding="utf-8"))
+    content = json.loads(server_config_path.read_text(encoding="utf-8"))
     assert content["language"] == "fr"
 
 
-def test_saving_can_be_postponed(config_path: Path, settings_config_path: Path) -> None:
+def test_saving_can_be_postponed(config_path: Path, server_config_path: Path) -> None:
     """With `autosave` disabled, the files are only written on demand."""
     config = FrontendConfig(config_path, autosave=False)
 
     config.language = "fr"
-    assert (
-        json.loads(settings_config_path.read_text(encoding="utf-8"))["language"] == "en"
-    )
+    assert json.loads(server_config_path.read_text(encoding="utf-8"))["language"] == "en"
 
     config.save()
-    assert (
-        json.loads(settings_config_path.read_text(encoding="utf-8"))["language"] == "fr"
-    )
+    assert json.loads(server_config_path.read_text(encoding="utf-8"))["language"] == "fr"
 
 
 def test_saving_leaves_no_temporary_file_behind(
@@ -178,9 +176,7 @@ def test_a_file_briefly_held_by_another_process_is_saved(
     # The first file needs three failed attempts and a successful fourth one.
     # The two other files are then written with a single attempt each.
     assert len(attempts) == 6
-    assert (
-        json.loads(settings_config_path.read_text(encoding="utf-8"))["language"] == "fr"
-    )
+    assert json.loads(server_config_path.read_text(encoding="utf-8"))["language"] == "fr"
     assert {path.name for path in config.path.parent.iterdir()} == {
         server_config_path.name,
         settings_config_path.name,
@@ -247,11 +243,11 @@ def test_a_stored_language_outside_the_available_ones_is_ignored(
 
 
 def test_the_site_name_is_empty_by_default(
-    config: FrontendConfig, settings_config_path: Path
+    config: FrontendConfig, server_config_path: Path
 ) -> None:
     """An empty name lets the frontend use the automatic name."""
     assert config.site_name == ""
-    assert json.loads(settings_config_path.read_text(encoding="utf-8"))["site_name"] == ""
+    assert json.loads(server_config_path.read_text(encoding="utf-8"))["site_name"] == ""
 
 
 def test_a_stored_site_name_is_loaded(
@@ -268,13 +264,13 @@ def test_a_stored_site_name_is_loaded(
 
 
 def test_the_site_name_is_saved_on_change(
-    config: FrontendConfig, settings_config_path: Path
+    config: FrontendConfig, server_config_path: Path
 ) -> None:
-    """Changing the name writes it to the preferences file at once."""
+    """Changing the name writes it to the file of the profile at once."""
     config.site_name = "  My site  "
 
     assert config.site_name == "My site"
-    assert json.loads(settings_config_path.read_text(encoding="utf-8"))["site_name"] == (
+    assert json.loads(server_config_path.read_text(encoding="utf-8"))["site_name"] == (
         "My site"
     )
 
@@ -616,19 +612,16 @@ def test_a_legacy_file_is_split_and_archived(
     assert config.server["host"] == "10.0.0.5"
     assert config.language == "fr"
     assert config.account_avatar("alice") == "wq.png"
-    assert json.loads(server_config_path.read_text(encoding="utf-8")) == {
-        "version": 1,
-        "server": {
-            "host": "10.0.0.5",
-            "port": 5555,
-            "use_tls": False,
-            "name": "",
-            "password": None,
-        },
+    stored_server = json.loads(server_config_path.read_text(encoding="utf-8"))
+    assert stored_server["server"] == {
+        "host": "10.0.0.5",
+        "port": 5555,
+        "use_tls": False,
+        "name": "",
+        "password": None,
     }
-    assert (
-        json.loads(settings_config_path.read_text(encoding="utf-8"))["language"] == "fr"
-    )
+    assert stored_server["language"] == "fr"
+    assert "language" not in json.loads(settings_config_path.read_text(encoding="utf-8"))
     stored_data = json.loads(data_config_path.read_text(encoding="utf-8"))
     assert stored_data["groups"]["group-1"]["illustration"] == "Chess.png"
     assert stored_data["games"]["game-1"]["illustration"] == "Poker.png"

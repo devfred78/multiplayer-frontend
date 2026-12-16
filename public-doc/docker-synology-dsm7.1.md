@@ -48,7 +48,7 @@ Data stored in the container's `/data` volume:
 | Path in the container | Content |
 | --- | --- |
 | `/data/frontend-server.json` | connection to the multiplayer server (host, port, TLS, password) |
-| `/data/frontend-settings.json` | available/selected language, maximum avatar size |
+| `/data/frontend-settings.json` | available languages, index of the server profiles |
 | `/data/frontend-data.json` | accounts, groups, games, chosen avatars and illustrations |
 | `/data/profiles/` | one directory per other server used (its connection, accounts, groups and games) |
 | `/data/images/` | illustrations, default avatars and uploaded avatars (`images/avatars/users/`) |
@@ -453,13 +453,15 @@ Structure of the connection file:
 }
 ```
 
-`frontend-settings.json` contains `version`, `available_languages`, `language`,
-`site_name`, `site_icon` and `max_avatar_file_size`. `frontend-data.json` contains `version`,
+`frontend-server.json` also holds the preferences of the server: `language`,
+`site_name`, `site_icon` and `max_avatar_file_size`. `frontend-settings.json`
+contains `version` and `available_languages`. `frontend-data.json` contains `version`,
 `accounts`, `groups` and `games`.
 
 The first server used keeps these three files. Each other server has its own
 `/data/profiles/<id>/` directory, holding a `frontend-server.json` and a
-`frontend-data.json` of the same structure. `frontend-settings.json` is shared
+`frontend-data.json` of the same structure, so these preferences are
+independent for each server. `frontend-settings.json` is shared
 by all the servers and also holds the index of the profiles (`profiles` and
 `active_profile` keys): do not delete it without the `profiles/` directory.
 

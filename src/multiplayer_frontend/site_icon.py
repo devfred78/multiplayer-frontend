@@ -3,8 +3,10 @@
 Ten preset icons are shipped in `images/site-icons/presets/`. An administrator
 may also upload a personal ICO, BMP, JPEG or PNG image: it is cropped to a
 square by the same window as the avatars and stored as
-`images/site-icons/site-icon.png`. The preferences file only holds a short
-reference, either `presets/<name>.svg` or `site-icon.png`.
+`images/site-icons/site-icon-<profile id>.png`, one per server profile. The
+profile only holds a short reference, either `presets/<name>.svg` or the name
+of its personal icon. The `site-icon.png` written by former versions, shared
+by all the profiles, remains valid.
 """
 
 from __future__ import annotations
@@ -33,12 +35,27 @@ logger = logging.getLogger(__name__)
 # the frontend are allowed, so a hand-edited file cannot point outside the
 # icons directory.
 REFERENCE_PATTERN: re.Pattern[str] = re.compile(
-    r"^(?:presets/[a-z0-9_-]+\.svg|site-icon\.(?:ico|bmp|png|jpe?g))$"
+    r"^(?:presets/[a-z0-9_-]+\.svg"
+    r"|site-icon(?:-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?"
+    r"\.(?:ico|bmp|png|jpe?g))$"
 )
 
-# Name of the file holding an uploaded icon, whatever the original format:
-# the crop always produces a PNG.
+# Name of the file holding an uploaded icon in former versions, whatever the
+# original format: the crop always produces a PNG. It also stands for a pending
+# upload in the icon picker.
 UPLOADED_SITE_ICON_NAME = "site-icon.png"
+
+
+def personal_reference(profile_id: str) -> str:
+    """Builds the reference of the personal icon of a profile.
+
+    Args:
+        profile_id (str): The identifier of the profile.
+
+    Returns:
+        str: The reference, which is also the name of the file.
+    """
+    return f"site-icon-{profile_id}.png"
 
 # Formats the browser may offer and Pillow may read for a personal icon.
 SITE_ICON_FORMATS = ("ICO", "BMP", "JPEG", "PNG")
@@ -67,7 +84,7 @@ def is_valid_reference(reference: str | None) -> bool:
     """
     if not reference or REFERENCE_PATTERN.fullmatch(reference) is None:
         return False
-    if reference == UPLOADED_SITE_ICON_NAME:
+    if reference.startswith("site-icon"):
         return True
     name = reference.removeprefix("presets/").removesuffix(".svg")
     return name in SITE_ICON_PRESETS
@@ -243,6 +260,9 @@ class SiteIconStore:
         upload: UploadedAvatar,
         previous: str | None,
         max_size: int,
+        profile_id: str,
+        *,
+        keep_previous: bool = False,
     ) -> str:
         """Stores a cropped image and removes the previous personal icon.
 
@@ -250,6 +270,10 @@ class SiteIconStore:
             upload (UploadedAvatar): The cropped image to store.
             previous (str | None): The reference of the icon replaced, if any.
             max_size (int): The maximum size allowed, in bytes.
+            profile_id (str): The identifier of the profile owning the icon.
+            keep_previous (bool): Whether the previous icon, which another
+                profile still uses, must stay on the disk. Defaults to
+                `False`.
 
         Returns:
             str: The reference to put in the preferences file.
@@ -258,7 +282,9 @@ class SiteIconStore:
             AvatarUploadError: If the image is invalid or cannot be written.
         """
         validate_site_icon(upload, max_size)
-        self.delete(previous)
+        reference = personal_reference(profile_id)
+        if not keep_previous and previous != reference:
+            self.delete(previous)
         self.directory.mkdir(parents=True, exist_ok=True)
         temporary_path: str | None = None
         try:
@@ -267,7 +293,7 @@ class SiteIconStore:
             )
             with os.fdopen(handle, "wb") as stream:
                 stream.write(upload.data)
-            os.replace(temporary_path, self.directory / UPLOADED_SITE_ICON_NAME)
+            os.replace(temporary_path, self.directory / reference)
         except OSError as exc:
             logger.exception("Cannot store the site icon.")
             raise AvatarUploadError(
@@ -279,7 +305,7 @@ class SiteIconStore:
                     os.remove(temporary_path)
                 except OSError:
                     logger.warning("Cannot remove '%s'.", temporary_path)
-        return UPLOADED_SITE_ICON_NAME
+        return reference
 
     def delete(self, reference: str | None) -> None:
         """Removes a personal site icon, when it exists.
@@ -289,10 +315,12 @@ class SiteIconStore:
         Args:
             reference (str | None): The reference of the icon to remove.
         """
-        if reference != UPLOADED_SITE_ICON_NAME:
+        if not reference or not reference.startswith("site-icon"):
+            return
+        if not is_valid_reference(reference):
             return
         try:
-            (self.directory / UPLOADED_SITE_ICON_NAME).unlink(missing_ok=True)
+            (self.directory / reference).unlink(missing_ok=True)
         except OSError:
             logger.warning("Cannot remove the site icon.")
 

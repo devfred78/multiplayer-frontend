@@ -432,7 +432,9 @@ class ApplicationState:
 
         A personal icon is written to the images directory before its
         reference is saved. Selecting another icon removes the previous
-        personal image, so only one copy is kept on disk.
+        personal image, unless another profile still uses it, so only the
+        copies in use are kept on disk. The icon belongs to the profile of the
+        server in use.
 
         Args:
             reference (str): The reference of the selected icon, or an empty
@@ -441,12 +443,20 @@ class ApplicationState:
                 one was just uploaded. Defaults to `None`.
         """
         previous = self.config.site_icon
+        profile_id = self.config.active_profile_id
+        shared = bool(previous) and self.config.site_icon_used_elsewhere(
+            previous, profile_id
+        )
         if upload is not None:
             reference = self.site_icon_store.store(
-                upload, previous, self.config.max_avatar_file_size
+                upload,
+                previous,
+                self.config.max_avatar_file_size,
+                profile_id,
+                keep_previous=shared,
             )
         self.config.site_icon = reference
-        if reference != previous:
+        if reference != previous and not shared:
             self.site_icon_store.delete(previous)
 
     @property
@@ -731,7 +741,8 @@ class ApplicationState:
         """Forgets a server profile and, by default, what is stored for it.
 
         The data of the multiplayer server itself are not affected. The
-        uploaded avatars of the accounts of the profile are deleted with it.
+        uploaded avatars of the accounts of the profile, and its personal site
+        icon, are deleted with it.
 
         Args:
             profile_id (str): The identifier of the profile.
@@ -745,9 +756,15 @@ class ApplicationState:
         identifiers = (
             self.config.profile_account_uuids(profile_id) if delete_data else ()
         )
+        icon = ""
+        if delete_data:
+            icon = str(self.config.profile_settings(profile_id).get("site_icon") or "")
+            if self.config.site_icon_used_elsewhere(icon, profile_id):
+                icon = ""
         self.config.delete_profile(profile_id, delete_data=delete_data)
         for identifier in identifiers:
             self.avatar_store.delete_user(identifier)
+        self.site_icon_store.delete(icon)
 
     def _select_profile(
         self,

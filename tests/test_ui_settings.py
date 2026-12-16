@@ -29,8 +29,8 @@ from PIL import Image
 from multiplayer_frontend.assets import AssetLibrary
 from multiplayer_frontend.constants import BYTES_PER_MB, MainAreaMode
 from multiplayer_frontend.site_icon import (
-    UPLOADED_SITE_ICON_NAME,
     SiteIconStore,
+    personal_reference,
     preset_reference,
 )
 from multiplayer_frontend.state import ApplicationState
@@ -448,8 +448,9 @@ async def test_a_personal_icon_is_cropped_and_stored(
     await press(ui_user, ui_state.translate("settings.save_frontend"))
 
     await notified(ui_user, ui_state.translate("settings.frontend_saved"))
-    assert ui_state.config.site_icon == UPLOADED_SITE_ICON_NAME
-    path = ui_state.site_icon_store.path(UPLOADED_SITE_ICON_NAME)
+    personal = personal_reference(ui_state.config.active_profile_id)
+    assert ui_state.config.site_icon == personal
+    path = ui_state.site_icon_store.path(personal)
     assert path is not None
     assert Image.open(path).size == (64, 64)
 

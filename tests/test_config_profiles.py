@@ -84,16 +84,68 @@ def test_the_data_of_each_profile_are_isolated(config: FrontendConfig) -> None:
     assert config.banned_users("group-1") == ("mallory",)
 
 
-def test_the_settings_are_shared_by_all_profiles(config: FrontendConfig) -> None:
-    """The language, the site name and the avatar limit do not depend on it."""
+def test_the_preferences_are_independent_in_each_profile(
+    config: FrontendConfig, config_path: Path
+) -> None:
+    """The language, site name, site icon and avatar limit belong to a profile."""
     config.language = "fr"
     config.site_name = "Games"
+    config.site_icon = "presets/star.svg"
+    config.max_avatar_file_size = 1234
+    first = config.active_profile_id
     second = config.create_profile("second.example", 2000).id
 
     config.activate_profile(second)
 
+    # A new profile keeps the language in use and defaults the rest.
+    assert config.language == "fr"
+    assert config.site_name == ""
+    assert config.site_icon == ""
+    assert config.max_avatar_file_size != 1234
+    config.language = "en"
+    config.site_name = "Other"
+    config.max_avatar_file_size = 4321
+
+    assert config.profile_settings(first)["site_name"] == "Games"
+    config.activate_profile(first)
     assert config.language == "fr"
     assert config.site_name == "Games"
+    assert config.site_icon == "presets/star.svg"
+    assert config.max_avatar_file_size == 1234
+
+    reloaded = FrontendConfig(config_path)
+    assert reloaded.site_name == "Games"
+    assert reloaded.profile_settings(second)["language"] == "en"
+    assert reloaded.profile_settings(second)["max_avatar_file_size"] == 4321
+
+
+def test_the_preferences_of_former_versions_reach_every_profile(
+    config: FrontendConfig, config_path: Path
+) -> None:
+    """Values shared in the settings file are copied into each profile."""
+    second = config.create_profile("second.example", 2000).id
+    settings = config.settings_path
+    content = json.loads(settings.read_text("utf-8"))
+    content.update({"language": "fr", "site_name": "Shared", "max_avatar_file_size": 99})
+    settings.write_text(json.dumps(content), encoding="utf-8")
+    server = config.path
+    stored = json.loads(server.read_text("utf-8"))
+    for key in ("language", "site_name", "max_avatar_file_size"):
+        del stored[key]
+    server.write_text(json.dumps(stored), encoding="utf-8")
+    other = config.profiles_directory / second / "frontend-server.json"
+    stored = json.loads(other.read_text("utf-8"))
+    for key in ("language", "site_name", "max_avatar_file_size"):
+        del stored[key]
+    other.write_text(json.dumps(stored), encoding="utf-8")
+
+    reloaded = FrontendConfig(config_path)
+
+    assert (reloaded.language, reloaded.site_name) == ("fr", "Shared")
+    assert reloaded.max_avatar_file_size == 99
+    assert reloaded.profile_settings(second)["site_name"] == "Shared"
+    reloaded.save()
+    assert "site_name" not in json.loads(settings.read_text("utf-8"))
 
 
 def test_the_active_profile_survives_a_restart(

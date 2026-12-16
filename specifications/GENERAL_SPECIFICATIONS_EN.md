@@ -81,7 +81,7 @@ The `avatars` directory contains the `manifest.json` file, the `avatar_default.s
 
 This directory holds the personal images uploaded by the users. Each account has a subdirectory named after its UUID: the frontend assigns that UUID on the first upload and keeps it in `frontend-data.json`, since the server protocol exposes no identifier for accounts. The file is named `avatar.jpg` or `avatar.png` according to its actual format, and the value stored in `frontend-data.json` is `users/<UUID>/avatar.jpg` (or `.png`).
 
-An accepted image is in JPEG or PNG format, square or not, and does not exceed the maximum size fixed by the administrator in the frontend settings (10 MB by default; this is a local setting stored in `frontend-settings.json`). Right after the upload, a cropping window opens: it shows the original image with a movable and resizable square frame (the frame always stays square). The avatar image is generated only when the user applies, so moving the frame stays responsive. The `Apply` and `Cancel` buttons end the operation. The original image, temporarily written to the frontend file system, is deleted in every case at the end of the operation; only the cropped image is kept as the avatar. Uploading a new image deletes the previous one, even when its extension changes. Choosing a catalog avatar or deleting the account also removes the uploaded image that is no longer needed.
+An accepted image is in JPEG or PNG format, square or not, and does not exceed the maximum size fixed by the administrator in the frontend settings (10 MB by default; this is a local setting of the server profile in use, stored in its `frontend-server.json`). Right after the upload, a cropping window opens: it shows the original image with a movable and resizable square frame (the frame always stays square). The avatar image is generated only when the user applies, so moving the frame stays responsive. The `Apply` and `Cancel` buttons end the operation. The original image, temporarily written to the frontend file system, is deleted in every case at the end of the operation; only the cropped image is kept as the avatar. Uploading a new image deletes the previous one, even when its extension changes. Choosing a catalog avatar or deleting the account also removes the uploaded image that is no longer needed.
 
 #### `avatar_default.svg` file
 
@@ -208,7 +208,7 @@ The `manifest.json` file aggregates all information needed to produce and assign
 
 Communication between multiplayer-frontend and the multiplayer server uses the [protocol defined in the multiplayer library documentation](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). This protocol is implemented in the objects of the `client` module of the multiplayer library, particularly in the `GameClient` class. Using this module is therefore required to develop multiplayer-frontend.
 
-Frontend characteristics are saved in three kinds of JSON files: `frontend-server.json` holds the connection to the multiplayer server, `frontend-settings.json` holds the local preferences (and the index of the server profiles, see "Server profiles") and `frontend-data.json` holds the accounts, groups and games. The connection and the data belong to a server profile, whereas the preferences are shared by all the profiles. Each file is read when the frontend starts (or created if it does not exist), and updated whenever the characteristics it holds are modified. A former single `frontend.json` file is migrated automatically into these three files and archived. The rest of this document specifies which characteristics are saved.
+Frontend characteristics are saved in three kinds of JSON files: `frontend-server.json` holds the connection to the multiplayer server and the preferences of the server (language, site name, site icon, maximum avatar size), `frontend-settings.json` holds the set of available languages (and the index of the server profiles, see "Server profiles") and `frontend-data.json` holds the accounts, groups and games. The connection, the preferences and the data belong to a server profile, whereas the set of available languages is shared by all the profiles. Each file is read when the frontend starts (or created if it does not exist), and updated whenever the characteristics it holds are modified. A former single `frontend.json` file is migrated automatically into these three files and archived. The rest of this document specifies which characteristics are saved.
 
 ## Functional specifications
 
@@ -262,11 +262,11 @@ The user interface is available in the following languages:
 - English
 - French
 
-The set of available languages is saved in the `frontend-settings.json` file.
+The set of available languages is saved in the `frontend-settings.json` file, shared by all the profiles.
 
 For each language, user interface texts are saved in a JSON file whose name follows the `frontend_<language>.lng` format.
 
-The default language is English. Once connected, the user may choose their language. This choice is saved in the `frontend-settings.json` file. On the next connection, the user interface is automatically displayed in the selected language.
+The default language is English. Once connected, the user may choose their language. This choice is saved in the `frontend-server.json` file of the profile of the server in use. On the next connection, the user interface is automatically displayed in the selected language.
 
 ### User interface
 
@@ -339,7 +339,7 @@ When the user moves the mouse over this area, it expands downward to display the
 > - A "Save changes" button for saving changes made to the input fields:
 >     - The new password is sent to the multiplayer server
 >     - The new email address is sent to the multiplayer server
->     - The new language is saved in the `frontend-settings.json` file
+>     - The new language is saved in the `frontend-server.json` file of the profile in use
 >     - The new avatar is saved in the `frontend-data.json` file; when an image was uploaded, it is written to `images/avatars/users/<UUID>/` and replaces the previous image
 
 #### Main area in "Home" mode
@@ -463,7 +463,7 @@ The frontend can work with several multiplayer servers, but only one at a time: 
 
 - A server is recognised by its permanent identifier (`instance_id`, announced by servers of protocol revision 2.4 or later before any authentication), not by its address: a server which changes of address, port or name keeps its profile, and a server reinstalled without its data (hence with a new identifier) gets a new profile. A server which announces no identifier is recognised by its address.
 - The first connection to a server creates its profile. The profile used until then (the one holding the data stored by the former versions of the frontend) is taken over by the first server it is used with, when its address matches, or when it has never been used.
-- The language, the site name, the site icon and the maximum avatar size are settings of the frontend itself: they are shared by all the profiles.
+- The language, the site name, the site icon and the maximum avatar size are settings of the frontend itself, but each profile has its own: they are customised independently for each server and stored in its `frontend-server.json` file. A new profile starts with the language in use and the default value of the other settings. A personal site icon is stored per profile (`site-icon-<profile identifier>.png`) and deleted with it. Only the set of available languages is shared by all the profiles.
 - At start-up, the frontend reconnects to the server of the profile it used last.
 - The frontend has a single connection to the multiplayer server, shared by every browser window: changing of server concerns all of them. The windows open on the frontend notice the change and reload themselves, dropping what they showed (open windows, forms being filled) as it concerned the former server; a message tells the user which server is now in use.
 - The first profile keeps the files of the former versions; each other profile has a `profiles/<identifier>/` directory next to the `frontend-settings.json` file, holding its own `frontend-server.json` and `frontend-data.json` files. The uploaded avatars stay in `images/avatars/users/`, in a subdirectory named after the UUID of the account, which is unique.
@@ -615,7 +615,7 @@ The consistency of each option (compatibility between the type of the option and
 
 This mode, accessible only to the server administrator, allows the settings of the frontend and those of the multiplayer server to be configured. It is accessible by clicking the `Server settings` button in the menu area. The page shows two separate sections, each with its own save button. In the server section, every checkbox has a short label and an information badge: hovering the badge opens a small window detailing the meaning and the effects of the setting. The window always stays inside the visible part of the browser, opening above the badge when there is not enough room below it.
 
-The `Frontend settings` section contains the site name and the site icon shown in the browser navigation bar, and the maximum size of an uploaded avatar, in megabytes (10 by default): these settings are local to the frontend and are saved in `frontend-settings.json`. The site name is left empty by default: the browser then shows the name of the connected multiplayer server, or `frontend` when the frontend is disconnected. Setting a name replaces this automatic name. The site icon is chosen in a panel of ten preset icons arranged in two rows of five; the default icon is the dice. A personal ICO, BMP, JPEG or PNG image may be uploaded instead, with the same maximum size as an avatar, and must be cropped to a square as for an avatar. It has its own `Save frontend settings` button.
+The `Frontend settings` section contains the site name and the site icon shown in the browser navigation bar, and the maximum size of an uploaded avatar, in megabytes (10 by default): these settings are local to the frontend, specific to the server profile in use, and are saved in its `frontend-server.json`. The site name is left empty by default: the browser then shows the name of the connected multiplayer server, or `frontend` when the frontend is disconnected. Setting a name replaces this automatic name. The site icon is chosen in a panel of ten preset icons arranged in two rows of five; the default icon is the dice. A personal ICO, BMP, JPEG or PNG image may be uploaded instead, with the same maximum size as an avatar, and must be cropped to a square as for an avatar. It has its own `Save frontend settings` button.
 
 The `Multiplayer server settings` section is divided into six groups:
 - `Identification`: server name and server password.
@@ -627,7 +627,7 @@ The `Multiplayer server settings` section is divided into six groups:
 
 A `Save server settings` button sends the changes to the multiplayer server.
 
-All the server changes must be sent to the multiplayer server to take effect. The site name, the site icon reference and the maximum avatar size are only recorded in the `frontend-settings.json` file; a personal icon is stored in the images directory.
+All the server changes must be sent to the multiplayer server to take effect. The site name, the site icon reference and the maximum avatar size are only recorded in the `frontend-server.json` file of the profile in use; a personal icon is stored in the images directory.
 The server configuration state displayed on this page is retrieved from the multiplayer server.
 
 ### User authentication and account management

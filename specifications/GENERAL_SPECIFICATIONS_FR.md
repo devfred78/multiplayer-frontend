@@ -80,7 +80,7 @@ Le répertoire `avatars` contient le fichier `manifest.json`, le fichier `avatar
 
 Ce répertoire contient les images personnelles téléversées par les utilisateurs. Chaque compte dispose d'un sous-répertoire dont le nom est l'UUID qui lui est associé ; le frontend attribue cet UUID au compte lors du premier téléversement et le conserve dans `frontend-data.json`, le protocole du serveur n'exposant pas d'identifiant pour les comptes. Le fichier est nommé `avatar.jpg` ou `avatar.png` selon son format réel. La valeur enregistrée dans `frontend-data.json` est `users/<UUID>/avatar.jpg` (ou `.png`).
 
-Une image acceptée est au format JPEG ou PNG, carrée ou non, et ne dépasse pas la taille maximale fixée par l'administrateur dans les paramètres du frontend (10 Mo par défaut, réglage local enregistré dans `frontend-settings.json`). Juste après le téléversement, une fenêtre de recadrage s'ouvre : elle présente l'image d'origine avec un cadre carré déplaçable et redimensionnable (le cadre reste carré). L'image avatar n'est générée qu'au moment de la validation, afin de ne pas ralentir les déplacements du cadre. Les boutons `Valider` et `Annuler` terminent l'opération. L'image d'origine, temporairement écrite dans le système de fichiers du frontend, est supprimée dans tous les cas à la fin de l'opération ; seule l'image recadrée est conservée comme avatar. Le téléversement d'une nouvelle image supprime la précédente, y compris lorsqu'elle utilisait une autre extension. Le choix d'un avatar du catalogue, comme la suppression du compte, supprime également l'image téléversée devenue inutile.
+Une image acceptée est au format JPEG ou PNG, carrée ou non, et ne dépasse pas la taille maximale fixée par l'administrateur dans les paramètres du frontend (10 Mo par défaut, réglage local au profil du serveur utilisé, enregistré dans son `frontend-server.json`). Juste après le téléversement, une fenêtre de recadrage s'ouvre : elle présente l'image d'origine avec un cadre carré déplaçable et redimensionnable (le cadre reste carré). L'image avatar n'est générée qu'au moment de la validation, afin de ne pas ralentir les déplacements du cadre. Les boutons `Valider` et `Annuler` terminent l'opération. L'image d'origine, temporairement écrite dans le système de fichiers du frontend, est supprimée dans tous les cas à la fin de l'opération ; seule l'image recadrée est conservée comme avatar. Le téléversement d'une nouvelle image supprime la précédente, y compris lorsqu'elle utilisait une autre extension. Le choix d'un avatar du catalogue, comme la suppression du compte, supprime également l'image téléversée devenue inutile.
 
 #### Fichier `avatar_default.svg`
 
@@ -208,7 +208,7 @@ Le fichier `manifest.json` regroupe l'ensemble des informations permettant de pr
 
 La communication entre multiplayer-frontend et le serveur multiplayer utilise le [protocole défini dans la documentation de la bibliothèque multiplayer](https://github.com/devfred78/multiplayer/blob/main/PROTOCOLE.md). Ce protocole est implémenté dans les objets du module `client` de la bibliothèque multiplayer, notamment dans la classe `GameClient`. L'usage de ce module est donc requis pour la réalisation de multiplayer-frontend.
 
-Les caractéristiques du frontend sont sauvegardées dans trois sortes de fichiers JSON : `frontend-server.json` contient la connexion au serveur multiplayer, `frontend-settings.json` contient les réglages locaux (et l'index des profils de serveur, voir « Profils de serveur ») et `frontend-data.json` contient les comptes, les groupes et les parties. La connexion et les données appartiennent à un profil de serveur, tandis que les réglages sont communs à tous les profils. Chaque fichier est lu au démarrage du frontend (ou est créé s'il n'existe pas), et est mis à jour à chaque fois que les caractéristiques qu'il contient sont modifiées. Un ancien fichier unique `frontend.json` est converti automatiquement vers ces trois fichiers puis archivé. Dans la suite du document, il est précisé quelles caractéristiques sont sauvegardées.
+Les caractéristiques du frontend sont sauvegardées dans trois sortes de fichiers JSON : `frontend-server.json` contient la connexion au serveur multiplayer et les réglages du serveur (langue, nom du site, icône du site, taille maximale des avatars), `frontend-settings.json` contient l'ensemble des langues disponibles (et l'index des profils de serveur, voir « Profils de serveur ») et `frontend-data.json` contient les comptes, les groupes et les parties. La connexion, les réglages et les données appartiennent à un profil de serveur, tandis que l'ensemble des langues disponibles est commun à tous les profils. Chaque fichier est lu au démarrage du frontend (ou est créé s'il n'existe pas), et est mis à jour à chaque fois que les caractéristiques qu'il contient sont modifiées. Un ancien fichier unique `frontend.json` est converti automatiquement vers ces trois fichiers puis archivé. Dans la suite du document, il est précisé quelles caractéristiques sont sauvegardées.
 
 ## Spécifications fonctionnelles
 
@@ -262,11 +262,11 @@ L'interface utilisateur est disponible dans les langues suivantes:
 - Anglais
 - Français
 
-L'ensemble des langues disponibles est sauvegardé dans le fichier `frontend-settings.json`.
+L'ensemble des langues disponibles est sauvegardé dans le fichier `frontend-settings.json`, commun à tous les profils.
 
 Les textes de l'interface utilisateur sont sauvegardés, pour chaque langue, dans un fichier JSON dont le nom est au format `frontend_<langue>.lng`.
 
-La langue par défaut est l'anglais. Une fois connecté, l'utilisateur peut choisir sa langue. Celle-ci est sauvegardée dans le fichier `frontend-settings.json`. À la prochaine connexion, l'interface utilisateur sera affichée automatiquement dans la langue choisie.
+La langue par défaut est l'anglais. Une fois connecté, l'utilisateur peut choisir sa langue. Celle-ci est sauvegardée dans le fichier `frontend-server.json` du profil du serveur utilisé. À la prochaine connexion, l'interface utilisateur sera affichée automatiquement dans la langue choisie.
 
 ### Interface utilisateur
 
@@ -339,7 +339,7 @@ Lorsque l'utilisateur passe la souris sur cette zone, alors celle-ci s'agrandit 
 > - Un bouton "Enregistrer les modifications", qui permet de sauvegarder les modifications apportées aux champs de saisie:
 >     - Le nouveau mot de passe est transmis au serveur multiplayer
 >     - Le nouvel e-mail est transmis au serveur multiplayer
->     - La nouvelle langue est sauvegardée dans le fichier `frontend-settings.json`
+>     - La nouvelle langue est sauvegardée dans le fichier `frontend-server.json` du profil utilisé
 >     - Le nouvel avatar est sauvegardé dans le fichier `frontend-data.json` ; lorsqu'une image a été téléversée, celle-ci est écrite dans `images/avatars/users/<UUID>/` et remplace l'image précédente.
 
 #### Zone principale en mode "Accueil"
@@ -464,7 +464,7 @@ Le frontend peut travailler avec plusieurs serveurs multiplayer, mais un seul à
 
 - Un serveur est reconnu grâce à son identifiant permanent (`instance_id`, annoncé avant toute authentification par les serveurs de révision 2.4 du protocole ou plus récente), et non grâce à son adresse : un serveur qui change d'adresse, de port ou de nom conserve son profil, et un serveur réinstallé sans ses données (donc avec un nouvel identifiant) reçoit un nouveau profil. Un serveur qui n'annonce aucun identifiant est reconnu grâce à son adresse.
 - La première connexion à un serveur crée son profil. Le profil utilisé jusque-là (celui qui contient les données stockées par les anciennes versions du frontend) est repris par le premier serveur avec lequel il est utilisé, lorsque son adresse correspond, ou lorsqu'il n'a jamais servi.
-- La langue, le nom du site, l'icône du site et la taille maximale des avatars sont des réglages du frontend lui-même : ils sont communs à tous les profils.
+- La langue, le nom du site, l'icône du site et la taille maximale des avatars sont des réglages du frontend lui-même, mais chaque profil a les siens : ils se personnalisent indépendamment pour chaque serveur et sont enregistrés dans son fichier `frontend-server.json`. Un nouveau profil démarre avec la langue en cours et la valeur par défaut des autres réglages. Une icône personnelle est enregistrée par profil (`site-icon-<identifiant du profil>.png`) et supprimée avec lui. Seul l'ensemble des langues disponibles est commun à tous les profils.
 - Au démarrage, le frontend se reconnecte au serveur du profil utilisé en dernier.
 - Le frontend n'a qu'une seule connexion au serveur multiplayer, partagée par toutes les fenêtres de navigateur : changer de serveur les concerne toutes. Les fenêtres ouvertes sur le frontend constatent le changement et se rechargent, abandonnant ce qu'elles montraient (fenêtres ouvertes, formulaires en cours de saisie) puisque cela concernait l'ancien serveur ; un message indique à l'utilisateur quel serveur est désormais utilisé.
 - Le premier profil conserve les fichiers des anciennes versions ; chaque autre profil dispose d'un répertoire `profiles/<identifiant>/`, à côté du fichier `frontend-settings.json`, contenant ses propres fichiers `frontend-server.json` et `frontend-data.json`. Les avatars téléversés restent dans `images/avatars/users/`, dans un sous-répertoire portant l'UUID du compte, qui est unique.
@@ -616,7 +616,7 @@ La cohérence de chaque option (compatibilité entre le type de l'option et l'at
 
 Ce mode, accessible uniquement par l'administrateur du serveur, permet de configurer les paramètres du frontend et ceux du serveur multiplayer. Il est accessible en cliquant sur le bouton `Réglages du serveur` dans la zone de menu. La page présente deux sections distinctes, chacune avec son propre bouton d'enregistrement. Dans la section du serveur, chaque case à cocher porte un libellé court et une pastille d'information : en glissant le curseur sur la pastille, une petite fenêtre détaille la signification et les effets du paramètre. Cette fenêtre reste toujours dans la partie visible du navigateur, en s'ouvrant au-dessus de la pastille lorsqu'il n'y a pas assez de place en dessous.
 
-La section `Paramètres du frontend` contient le nom et l'icône du site affichés dans la barre de navigation du navigateur, ainsi que la taille maximale d'un avatar téléversé, en mégaoctets (10 par défaut) : ces réglages sont locaux au frontend et sont enregistrés dans `frontend-settings.json`. Le nom du site est vide par défaut : le navigateur affiche alors le nom du serveur multiplayer connecté, ou `frontend` lorsque le frontend n'est pas connecté. Saisir un nom remplace ce nom automatique. L'icône du site se choisit dans un panel de dix icônes prédéfinies disposées en deux lignes de cinq ; l'icône par défaut est le dé. Une image personnelle ICO, BMP, JPEG ou PNG peut être téléversée à la place, avec la même taille maximale que celle d'un avatar, et doit être recadrée en carré comme pour un avatar. Elle comporte un bouton `Enregistrer les paramètres du frontend`.
+La section `Paramètres du frontend` contient le nom et l'icône du site affichés dans la barre de navigation du navigateur, ainsi que la taille maximale d'un avatar téléversé, en mégaoctets (10 par défaut) : ces réglages sont locaux au frontend, propres au profil du serveur utilisé, et sont enregistrés dans son `frontend-server.json`. Le nom du site est vide par défaut : le navigateur affiche alors le nom du serveur multiplayer connecté, ou `frontend` lorsque le frontend n'est pas connecté. Saisir un nom remplace ce nom automatique. L'icône du site se choisit dans un panel de dix icônes prédéfinies disposées en deux lignes de cinq ; l'icône par défaut est le dé. Une image personnelle ICO, BMP, JPEG ou PNG peut être téléversée à la place, avec la même taille maximale que celle d'un avatar, et doit être recadrée en carré comme pour un avatar. Elle comporte un bouton `Enregistrer les paramètres du frontend`.
 
 La section `Paramètres du serveur multiplayer` est divisée en six groupes :
 - `Identification` : nom du serveur et mot de passe du serveur.
@@ -628,7 +628,7 @@ La section `Paramètres du serveur multiplayer` est divisée en six groupes :
 
 Un bouton `Enregistrer les paramètres du serveur` transmet les modifications au serveur multiplayer.
 
-Toutes les modifications du serveur doivent être transmises au serveur multiplayer pour être prises en compte. Le nom du site, la référence de l'icône du site et la taille maximale des avatars sont, eux, enregistrés uniquement dans le fichier `frontend-settings.json` ; une icône personnelle est enregistrée dans le répertoire des images.
+Toutes les modifications du serveur doivent être transmises au serveur multiplayer pour être prises en compte. Le nom du site, la référence de l'icône du site et la taille maximale des avatars sont, eux, enregistrés uniquement dans le fichier `frontend-server.json` du profil utilisé ; une icône personnelle est enregistrée dans le répertoire des images.
 L'état de la configuration du serveur, telle qu'affichée sur cette page, est récupérée depuis le serveur multiplayer.
 
 ### Authentification et gestion des comptes utilisateurs

@@ -3,9 +3,11 @@
 The frontend stores everything that must survive a restart and that the
 multiplayer server does not manage. The information is split by nature:
 
-* the server file holds the connection to the multiplayer server;
-* the settings file holds the local preferences (languages, site name,
-  maximum avatar size) and the index of the server profiles;
+* the server file holds the connection to the multiplayer server and the
+  preferences of the profile (language, site name, site icon, maximum avatar
+  size);
+* the settings file holds the preferences shared by all the profiles (the
+  available languages) and the index of the server profiles;
 * the data file holds the accounts, the groups and the games, including the
   interface customisations of each account, the identifier used to store its
   uploaded avatar, and the illustrations and bans the protocol does not
@@ -13,11 +15,13 @@ multiplayer server does not manage. The information is split by nature:
 
 The server file and the data file belong to a server profile: the frontend
 can use several multiplayer servers, one after the other, and finds again the
-connection, the accounts, the groups and the games of the server it connects
-to. A profile is recognised by the permanent identifier of its server, not by
+connection, the preferences, the accounts, the groups and the games of the
+server it connects to. A profile is recognised by the permanent identifier of its server, not by
 its address. The first profile keeps the files used by former versions, where
 they are; every other profile has its own directory in `profiles/`, next to
-the settings file. The settings file is shared by all the profiles.
+the settings file. The settings file is shared by all the profiles. Former versions kept the
+preferences of the profiles in the settings file: they are copied into the
+server file of every profile on start-up.
 
 Former versions stored everything in a single `frontend.json` file. It is
 migrated automatically on start-up into the three files and then archived.
@@ -75,14 +79,12 @@ REPLACE_RETRY_DELAY = 0.01
 
 # Keys written in each file. `version` is duplicated on purpose: every file
 # is self-describing and a mismatch between the three versions is easy to see.
-SERVER_KEYS = ("version", "server")
+# Preferences which each server profile customises independently.
+PROFILE_SETTINGS_KEYS = ("language", "site_name", "site_icon", "max_avatar_file_size")
+SERVER_KEYS = ("version", "server", *PROFILE_SETTINGS_KEYS)
 SETTINGS_KEYS = (
     "version",
     "available_languages",
-    "language",
-    "site_name",
-    "site_icon",
-    "max_avatar_file_size",
     "profiles",
     "active_profile",
 )
@@ -241,6 +243,7 @@ class FrontendConfig:
             ConfigurationError: If a file cannot be read, parsed or created.
         """
         self._migrate_legacy()
+        self._migrate_profile_settings()
         # The settings give the active profile, which gives the other files.
         loaded: dict[str, Any] = self._read_store(self.settings_path, SETTINGS_KEYS)
         self.__data = self._merged(self._default_data(), loaded)
@@ -325,8 +328,13 @@ class FrontendConfig:
         self.__data = self._merged(self._default_data(), content)
         self._drop_obsolete_entries()
 
+        # An existing settings file keeps its own preferences, which are copied
+        # into the profiles afterwards.
+        settings_existed = self.settings_path.exists()
         for file_path, keys in self._stores():
             if file_path.exists():
+                if file_path == self.path and not settings_existed:
+                    self._complete_server_file(content)
                 continue
             self._write_store(
                 file_path,
@@ -346,6 +354,60 @@ class FrontendConfig:
             self.legacy_path,
             archive,
         )
+
+    def _complete_server_file(self, legacy: dict[str, Any]) -> None:
+        """Adds the preferences of a former file to an existing server file.
+
+        The connection of that file, typically provided by the environment, is
+        kept as it is.
+
+        Args:
+            legacy (dict[str, Any]): The content of the former single file.
+        """
+        stored = self._read_json(self.path)
+        missing = {
+            key: legacy[key]
+            for key in PROFILE_SETTINGS_KEYS
+            if key in legacy and key not in stored
+        }
+        if missing:
+            stored.update(missing)
+            self._write_store(self.path, stored)
+
+    def _migrate_profile_settings(self) -> None:
+        """Copies the preferences of former versions into every profile.
+
+        Former versions kept the language, the site name, the site icon and the
+        maximum avatar size in the settings file, shared by all the profiles.
+        Each server file receives the values it lacks, so that every profile
+        starts with the preferences it used to share. The settings file loses
+        these keys the next time it is saved.
+
+        Raises:
+            ConfigurationError: If a file cannot be read or written.
+        """
+        if not self.settings_path.exists():
+            return
+        raw = self._read_json(self.settings_path)
+        inherited = {key: raw[key] for key in PROFILE_SETTINGS_KEYS if key in raw}
+        if not inherited:
+            return
+        index = raw.get("profiles")
+        paths = [
+            self._entry_paths(profile_id, entry)[0]
+            for profile_id, entry in (index.items() if isinstance(index, dict) else ())
+            if isinstance(entry, dict)
+        ] or [self.__root_path]
+        for server_path in paths:
+            content = (
+                self._read_json(server_path)
+                if server_path.exists()
+                else {"version": CONFIG_VERSION}
+            )
+            missing = {k: v for k, v in inherited.items() if k not in content}
+            if missing:
+                content.update(missing)
+                self._write_store(server_path, content)
 
     def _archive_path(self) -> Path:
         """Builds a unique archive name for the former single file."""
@@ -739,7 +801,23 @@ class FrontendConfig:
             ConfigurationError: If the directory of the profile, stored in
                 the settings, is not a plain directory name.
         """
-        entry = self._profiles_index().get(profile_id)
+        return self._entry_paths(profile_id, self._profiles_index().get(profile_id))
+
+    def _entry_paths(self, profile_id: str, entry: Any) -> tuple[Path, Path]:
+        """Returns the files of a profile from its index entry.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+            entry (Any): The entry of the profile in the index.
+
+        Returns:
+            tuple[Path, Path]: The paths of the server file and of the data
+            file.
+
+        Raises:
+            ConfigurationError: If the directory of the profile is not a
+                plain directory name.
+        """
         directory = entry.get("directory") if isinstance(entry, dict) else None
         if not isinstance(directory, str) or not directory:
             return self.__root_path, self.__root_data_path
@@ -937,9 +1015,10 @@ class FrontendConfig:
         instance_id: str | None = None,
         label: str = "",
     ) -> Profile:
-        """Creates a profile, with its own connection, accounts and games.
+        """Creates a profile, with its own connection, preferences and games.
 
-        The new profile does not become the active one.
+        The new profile does not become the active one. It starts with the
+        language in use and the default value of the other preferences.
 
         Args:
             host (str): The address of the server.
@@ -977,6 +1056,9 @@ class FrontendConfig:
         }
         server_path, data_path = self._profile_paths(profile_id)
         defaults = self._default_data()
+        # The interface keeps the language in use; the other preferences start
+        # from their defaults.
+        defaults["language"] = self.language
         defaults["server"] = {
             "host": host,
             "port": port,
@@ -997,8 +1079,8 @@ class FrontendConfig:
         """Makes a profile the one whose connection and data are in use.
 
         The files of the profile in use are saved first, then the connection,
-        the accounts, the groups and the games of the new profile are loaded.
-        The settings shared by all the profiles do not change.
+        the preferences, the accounts, the groups and the games of the new profile
+        are loaded. The settings shared by all the profiles do not change.
 
         Args:
             profile_id (str): The identifier of the profile to activate.
@@ -1050,6 +1132,48 @@ class FrontendConfig:
         stored = self._read_json(server_path) if server_path.exists() else {}
         server = self._merged(defaults, stored).get("server")
         return dict(server) if isinstance(server, dict) else {}
+
+    def profile_settings(self, profile_id: str) -> dict[str, Any]:
+        """Returns the preferences of a profile, active or not.
+
+        Args:
+            profile_id (str): The identifier of the profile.
+
+        Returns:
+            dict[str, Any]: The `language`, `site_name`, `site_icon` and
+            `max_avatar_file_size` of the profile, as stored.
+
+        Raises:
+            ValueError: If there is no such profile.
+            ConfigurationError: If the file of the profile cannot be read.
+        """
+        self.profile(profile_id)
+        if profile_id == self.active_profile_id:
+            return {key: self.__data.get(key) for key in PROFILE_SETTINGS_KEYS}
+        server_path, _ = self._profile_paths(profile_id)
+        defaults = {
+            key: value
+            for key, value in self._default_data().items()
+            if key in PROFILE_SETTINGS_KEYS
+        }
+        stored = self._read_json(server_path) if server_path.exists() else {}
+        return self._merged(defaults, stored)
+
+    def site_icon_used_elsewhere(self, reference: str, profile_id: str) -> bool:
+        """Tells whether a profile other than one uses a site icon.
+
+        Args:
+            reference (str): The reference of the icon.
+            profile_id (str): The identifier of the profile to ignore.
+
+        Returns:
+            bool: `True` when another profile selected the same icon.
+        """
+        return any(
+            profile.id != profile_id
+            and self.profile_settings(profile.id).get("site_icon") == reference
+            for profile in self.profiles
+        )
 
     def bind_profile(self, profile_id: str, instance_id: str) -> None:
         """Binds a profile to the permanent identifier of its server.

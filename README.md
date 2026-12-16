@@ -157,16 +157,17 @@ The frontend persists its data in three JSON files under `/data`:
 
 | File | Content |
 | --- | --- |
-| `frontend-server.json` | Connection to the multiplayer server |
-| `frontend-settings.json` | Language, site name and icon shown in the browser, and other local preferences |
+| `frontend-server.json` | Connection to the multiplayer server, and the preferences of the profile (language, site name and icon shown in the browser, maximum avatar size) |
+| `frontend-settings.json` | Preferences shared by all the profiles (available languages) and the index of the profiles |
 | `frontend-data.json` | Accounts, groups and games |
 | `profiles/<id>/` | One directory per server profile created after the first one, holding its own `frontend-server.json` and `frontend-data.json` |
 
-The server connection and the accounts, groups and games belong to a *server
-profile*: the first profile keeps the two files above, as in former versions,
+The server connection, the preferences and the accounts, groups and games
+belong to a *server profile*: the first profile keeps the two files above, as in former versions,
 and each other server used has its own directory in `profiles/`. The
-preferences (`frontend-settings.json`) are shared by all the profiles and hold
-their index.
+settings file (`frontend-settings.json`) is shared by all the profiles and
+holds their index. The language, the site name, the site icon and the maximum
+avatar size are customised independently for each server.
 
 A former single `frontend.json` is detected at start-up, split into these
 three files and archived as `frontend.json.migrated-<timestamp>`. Their paths

@@ -32,12 +32,15 @@ from multiplayer_frontend.site_icon import (
     SiteIconStore,
     is_valid_reference,
     normalize_site_icon,
+    personal_reference,
     preset_reference,
     validate_site_icon,
 )
 from multiplayer_frontend.state import ApplicationState
 from multiplayer_frontend.ui.components import SiteIconPicker
 from multiplayer_frontend.ui.image_crop import CropDialog
+
+PROFILE_ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 
 
 def image_bytes(
@@ -131,13 +134,14 @@ def test_the_store_keeps_a_single_personal_icon(tmp_path: Path) -> None:
     assert store.read(staged) == icon.data
     assert store.path(UPLOADED_SITE_ICON_NAME) is None
 
-    assert store.store(icon, None, DEFAULT_MAX_AVATAR_FILE_SIZE) == (
-        UPLOADED_SITE_ICON_NAME
+    reference = personal_reference(PROFILE_ID)
+    assert store.store(icon, None, DEFAULT_MAX_AVATAR_FILE_SIZE, PROFILE_ID) == (
+        reference
     )
-    assert store.path(UPLOADED_SITE_ICON_NAME) is not None
+    assert store.path(reference) is not None
 
-    store.delete(UPLOADED_SITE_ICON_NAME)
-    assert store.path(UPLOADED_SITE_ICON_NAME) is None
+    store.delete(reference)
+    assert store.path(reference) is None
     store.discard(staged)
     assert not staged.exists()
     assert not store.staging_dir.exists()
@@ -168,14 +172,14 @@ def test_icon_urls_are_versioned(tmp_path: Path) -> None:
 
 
 def test_the_icon_reference_is_stored_in_the_preferences(
-    config: FrontendConfig, settings_config_path: Path
+    config: FrontendConfig, server_config_path: Path
 ) -> None:
-    """Changing the icon writes it to `frontend-settings.json` at once."""
+    """Changing the icon writes it to the file of the profile at once."""
     assert config.site_icon == ""
 
     config.site_icon = preset_reference("star")
 
-    content = json.loads(settings_config_path.read_text(encoding="utf-8"))
+    content = json.loads(server_config_path.read_text(encoding="utf-8"))
     assert content["site_icon"] == preset_reference("star")
     with pytest.raises(ValueError):
         config.site_icon = "../outside.png"
@@ -197,14 +201,37 @@ def test_the_state_replaces_a_personal_icon(
     ui_state.assets = AssetLibrary(tmp_path)
     ui_state.site_icon_store = SiteIconStore(tmp_path)
     ui_state.set_site_icon("", uploaded())
+    personal = personal_reference(ui_state.config.active_profile_id)
 
-    assert ui_state.config.site_icon == UPLOADED_SITE_ICON_NAME
-    assert ui_state.site_icon_store.path(UPLOADED_SITE_ICON_NAME) is not None
+    assert ui_state.config.site_icon == personal
+    assert ui_state.site_icon_store.path(personal) is not None
 
     ui_state.set_site_icon(preset_reference("globe"))
 
     assert ui_state.config.site_icon == preset_reference("globe")
-    assert ui_state.site_icon_store.path(UPLOADED_SITE_ICON_NAME) is None
+    assert ui_state.site_icon_store.path(personal) is None
+
+
+def test_a_personal_icon_used_by_another_profile_is_kept(
+    ui_state: ApplicationState, tmp_path: Path
+) -> None:
+    """The icon of former versions, shared by two profiles, is not deleted."""
+    ui_state.assets = AssetLibrary(tmp_path)
+    ui_state.site_icon_store = SiteIconStore(tmp_path)
+    config = ui_state.config
+    other = config.create_profile("second.example", 2000).id
+    (tmp_path / "site-icons").mkdir()
+    (tmp_path / "site-icons" / UPLOADED_SITE_ICON_NAME).write_bytes(image_bytes())
+    config.site_icon = UPLOADED_SITE_ICON_NAME
+    first = config.active_profile_id
+    config.activate_profile(other)
+    config.site_icon = UPLOADED_SITE_ICON_NAME
+    config.activate_profile(first)
+
+    ui_state.set_site_icon(preset_reference("globe"))
+
+    assert ui_state.site_icon_store.path(UPLOADED_SITE_ICON_NAME) is not None
+    assert config.profile_settings(other)["site_icon"] == UPLOADED_SITE_ICON_NAME
 
 
 async def test_the_maximum_size_limits_the_icon_upload(
