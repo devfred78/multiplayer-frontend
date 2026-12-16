@@ -286,7 +286,7 @@ Les caractéristiques affichées sont:
 - Un bouton `Déconnecter` pour déconnecter le frontend du serveur (`ADMIN` uniquement)
 - Un bouton `Redémarrer` pour redémarrer le serveur (`ADMIN` uniquement)
 - Nombre d'utilisateurs connectés au serveur
-- Un bouton `Changer de serveur` pour quitter le serveur et en choisir un autre (tous niveaux d'accès)
+- Un bouton `Changer de serveur` pour quitter le serveur et en choisir un autre (`ADMIN` uniquement)
 
 > Les boutons `Déconnecter`, `Redémarrer` et `Changer de serveur` ouvrent une fenêtre de confirmation avant de réaliser l'action. La confirmation de `Changer de serveur` indique combien d'autres fenêtres utilisent le frontend, puisqu'elles partagent toutes sa connexion unique et passent elles aussi au nouveau serveur.
 

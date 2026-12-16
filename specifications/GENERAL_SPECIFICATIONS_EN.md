@@ -286,7 +286,7 @@ The displayed characteristics are:
 - A `Disconnect` button to disconnect the frontend from the server (`ADMIN` only)
 - A `Restart` button to restart the server (`ADMIN` only)
 - Number of users connected to the server
-- A `Change server` button to leave the server and choose another one (all access levels)
+- A `Change server` button to leave the server and choose another one (`ADMIN` only)
 
 > The `Disconnect`, `Restart` and `Change server` buttons open a confirmation window before performing the action. The confirmation of `Change server` tells how many other windows use the frontend, since they all share its single connection and switch to the new server as well.
 

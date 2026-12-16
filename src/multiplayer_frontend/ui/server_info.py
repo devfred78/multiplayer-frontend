@@ -4,9 +4,9 @@ The area is a collapsible rectangle showing the characteristics of the
 multiplayer server the frontend is connected to. It is hidden while the
 frontend is not connected to any server.
 
-The address of the server, the `Disconnect` and `Restart` buttons (both asking
-for a confirmation before acting), and the `Save` button are only shown to a
-server administrator.
+The address of the server, the `Disconnect`, `Restart`, and `Change server`
+buttons (asking for a confirmation before acting), and the `Save` button are
+only shown to a server administrator.
 """
 
 import logging
@@ -66,12 +66,12 @@ class ServerInfoArea:
                     f"{state.translate('server_info.connected_users')}: "
                     f"{state.connected_users}"
                 )
-            ui.button(
-                state.translate("server_info.change_server"),
-                icon="swap_horiz",
-                on_click=self._change_server,
-            ).props("dense outline color=primary")
             if is_admin:
+                ui.button(
+                    state.translate("server_info.change_server"),
+                    icon="swap_horiz",
+                    on_click=self._change_server,
+                ).props("dense outline color=primary")
                 with ui.row().classes("gap-2"):
                     ui.button(
                         state.translate("server_info.save"),

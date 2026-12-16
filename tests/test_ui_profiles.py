@@ -8,6 +8,8 @@ from collections.abc import Iterator
 
 import pytest
 from conftest import (
+    ADMIN_PASSWORD,
+    ADMIN_USERNAME,
     ServerHandle,
     eventually,
     fill,
@@ -148,11 +150,22 @@ async def test_the_profile_in_use_cannot_be_forgotten(
     await ui_user.should_not_see(marker=f"profile_delete_{second_id}")
 
 
+async def test_a_non_admin_user_cannot_see_the_change_server_button(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The change server action is reserved to server administrators."""
+    ui_state.connect(running_server.host, running_server.port)
+    await ui_user.open("/")
+
+    await ui_user.should_not_see(ui_state.translate("server_info.change_server"))
+
+
 async def test_changing_server_goes_back_to_the_connection_form(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """Any user can leave the server, after a confirmation."""
+    """A server administrator can leave the server, after a confirmation."""
     ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("server_info.change_server"))
@@ -169,6 +182,7 @@ async def test_changing_server_warns_when_other_windows_are_open(
 ) -> None:
     """The confirmation tells how many other windows follow the change."""
     ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     ui_state.page_opened("another-window")
     await ui_user.open("/")
 
