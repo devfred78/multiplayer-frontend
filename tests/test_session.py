@@ -51,6 +51,34 @@ def test_connecting_reaches_the_basic_access_level(
     assert session.role is None
 
 
+def test_connecting_reads_the_instance_id_of_the_server(
+    running_server: ServerHandle, session: FrontendSession
+) -> None:
+    """The permanent identifier of the server is known once connected."""
+    assert session.server_instance_id is None
+
+    session.connect(running_server.host, running_server.port)
+
+    assert session.server_instance_id == running_server.server.instance_id
+    session.disconnect()
+    assert session.server_instance_id is None
+
+
+def test_the_instance_id_is_known_before_the_server_password_is_given(
+    password_server: ServerHandle, session: FrontendSession
+) -> None:
+    """The identifier does not depend on the authentication."""
+    with pytest.raises(ServerCommunicationError):
+        session.connect(password_server.host, password_server.port)
+    assert session.server_instance_id is None
+
+    session.connect(
+        password_server.host, password_server.port, password="server-secret"
+    )
+
+    assert session.server_instance_id == password_server.server.instance_id
+
+
 def test_a_session_starts_disconnected(session: FrontendSession) -> None:
     """A new session is not connected and has the lowest access level."""
     assert session.is_connected is False

@@ -116,6 +116,9 @@ class FrontendSession:
         port (int): The TCP port of the server the session talks to.
         use_tls (bool): Whether the connection is secured with TLS 1.3.
         server_name (str): The readable name of the server, when known.
+        server_instance_id (str | None): The permanent identifier of the
+            server, announced before any authentication. It is `None` while
+            disconnected, or when the server is too old to announce one.
     """
 
     def __init__(self, client_factory: Callable[..., GameClient] = GameClient):
@@ -153,6 +156,7 @@ class FrontendSession:
         self.port: int = DEFAULT_SERVER_PORT
         self.use_tls: bool = False
         self.server_name: str = ""
+        self.server_instance_id: str | None = None
 
     # ------------------------------------------------------------------ #
     # Read-only properties
@@ -633,6 +637,9 @@ class FrontendSession:
         self.port = port
         self.use_tls = use_tls
         self.server_name = name
+        # A server older than revision 2.4 does not announce any identifier.
+        instance_id = getattr(client, "server_instance_id", None)
+        self.server_instance_id = instance_id if isinstance(instance_id, str) else None
         self.__access_level = AccessLevel.OPEN
         self.__user = None
         self._forget_players()
@@ -677,6 +684,7 @@ class FrontendSession:
         client = self.__client
         self.__client = None
         self.__connection_id = None
+        self.server_instance_id = None
         self.__access_level = AccessLevel.OPEN
         self.__user = None
         self._forget_players()

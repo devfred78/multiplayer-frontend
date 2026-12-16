@@ -33,6 +33,7 @@ def test_a_discovery_answer_is_parsed() -> None:
             "unencrypted_port": 65433,
             "use_tls": True,
             "password_required": True,
+            "instance_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
         }
     )
 
@@ -43,6 +44,7 @@ def test_a_discovery_answer_is_parsed() -> None:
         unencrypted_port=65433,
         use_tls=True,
         password_required=True,
+        instance_id="0f8fad5b-d9cb-469f-a165-70867728950e",
     )
 
 
@@ -54,6 +56,7 @@ def test_a_discovery_answer_without_optional_fields_is_parsed() -> None:
     assert server.unencrypted_port is None
     assert server.use_tls is False
     assert server.password_required is False
+    assert server.instance_id is None
 
 
 def test_the_status_of_a_server_is_parsed() -> None:

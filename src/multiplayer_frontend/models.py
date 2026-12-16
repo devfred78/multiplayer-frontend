@@ -40,6 +40,18 @@ def _as_str(value: Any, default: str = "") -> str:
     return value if isinstance(value, str) else default
 
 
+def _as_optional_str(value: Any) -> str | None:
+    """Converts a payload value into a non-empty string or `None`.
+
+    Args:
+        value (Any): The raw value read from the payload.
+
+    Returns:
+        str | None: The value when it is a non-empty string, `None` otherwise.
+    """
+    return value if isinstance(value, str) and value else None
+
+
 def _as_int(value: Any, default: int = 0) -> int:
     """Converts a payload value into an integer.
 
@@ -113,6 +125,8 @@ class DiscoveredServer:
         unencrypted_port (int | None): The optional unencrypted TCP port.
         use_tls (bool): Whether the main port is secured with TLS 1.3.
         password_required (bool): Whether a server password is required.
+        instance_id (str | None): The permanent identifier of the server,
+            `None` when the server does not announce one.
     """
 
     name: str
@@ -121,6 +135,7 @@ class DiscoveredServer:
     unencrypted_port: int | None = None
     use_tls: bool = False
     password_required: bool = False
+    instance_id: str | None = None
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> DiscoveredServer:
@@ -140,6 +155,7 @@ class DiscoveredServer:
             unencrypted_port=_as_optional_int(payload.get("unencrypted_port")),
             use_tls=bool(payload.get("use_tls", False)),
             password_required=bool(payload.get("password_required", False)),
+            instance_id=_as_optional_str(payload.get("instance_id")),
         )
 
 
