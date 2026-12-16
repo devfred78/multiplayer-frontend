@@ -747,7 +747,7 @@ wheels = [
 
 [[package]]
 name = "multiplayer"
-version = "3.4.0"
+version = "3.5.0"
 source = { editable = "../multiplayer" }
 dependencies = [
     { name = "bcrypt" },
