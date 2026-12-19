@@ -50,8 +50,10 @@ async def _create_user(
     await press(user, state.translate("users.create"))
     await user.should_see(state.translate("account.create_title"))
     await fill(user, state.translate("account.username"), username)
+    await press(user, state.translate("account.set_password"))
     await fill(user, state.translate("account.password"), "secret")
     await fill(user, state.translate("account.password_confirmation"), "secret")
+    await press(user, state.translate("common.confirm"))
     if role is not None:
         await fill(user, state.translate("account.role"), role.value)
     await press(user, state.translate("common.create"))

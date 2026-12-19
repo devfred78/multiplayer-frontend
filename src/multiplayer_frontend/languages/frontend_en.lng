@@ -78,6 +78,7 @@
 
   "account.create_title": "Create an account",
   "account.username": "User name",
+  "account.set_password": "Set password",
   "account.password": "Password",
   "account.password_confirmation": "Password confirmation",
   "account.email": "Email",

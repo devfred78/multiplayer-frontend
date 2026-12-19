@@ -25,7 +25,7 @@ from ..models import UserAccount
 from ..state import ApplicationState
 from ..viewmodel import role_label_key
 from .components import confirm, guarded, render_avatar
-from .connection import open_account_dialog, open_profile_dialog
+from .connection import open_profile_dialog
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +113,7 @@ class UsersArea:
 
     def _open_account_dialog(self) -> None:
         """Opens the window creating an account whose role may be chosen."""
-        open_account_dialog(self.__state, self.__on_change, choose_role=True)
+        open_profile_dialog(self.__state, self.__on_change, create_as="admin")
 
     def _open_edit_dialog(self, account: UserAccount) -> None:
         """Opens the window editing an account.

@@ -308,11 +308,21 @@ async def test_a_group_administrator_can_edit_their_group(
     ui_state.create_account(username, "secret", role=UserRole.GROUP_ADMIN)
     group_id = ui_state.create_group(group_name)
     ui_state.assign_group_administrators(group_id, [username])
+    other = unique_name("other")
+    ui_state.create_group(other)
     ui_state.logout()
     ui_state.login(username, "secret")
     await ui_user.open("/")
 
+    await click_on(ui_user, other)
+    await ui_user.should_see(ui_state.translate("group.opened", name=other))
+    await ui_user.should_not_see("edit-group-image")
     await click_on(ui_user, group_name)
+    await ui_user.should_see("edit-group-image")
+    ui_user.find("edit-group-image").click()
+    await click_image(ui_user, ui_state.assets.illustration_url(ui_state.assets.illustrations[0]) or "")
+    await press(ui_user, ui_state.translate("common.cancel"))
+    assert ui_state.config.group_illustration(group_id) is None
     await press(ui_user, ui_state.translate("group.edit"))
     await ui_user.should_see(
         ui_state.translate("group.manage_title", name=group_name)
@@ -761,7 +771,7 @@ async def test_the_management_window_lifts_a_ban_and_removes_a_password(
     )
 
 
-async def test_the_management_window_chooses_an_illustration(
+async def test_the_group_image_opens_the_illustration_picker(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
     """The illustration chosen for a group is stored by the frontend."""
@@ -774,8 +784,8 @@ async def test_the_management_window_chooses_an_illustration(
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
-    await press(ui_user, ui_state.translate("group.edit"))
-    await press(ui_user, ui_state.translate("group.illustration"))
+    await ui_user.should_see("edit-group-image")
+    ui_user.find("edit-group-image").click()
     await click_image(ui_user, ui_state.assets.illustration_url(illustrations[0]) or "")
     await press(ui_user, ui_state.translate("common.save"))
 

@@ -123,15 +123,15 @@ STYLE_SHEET = """
 .mf-game-orange { background: #c2570c; }
 .mf-game-red { background: #b91c1c; }
 .mf-game-created { box-shadow: 0 0 0 4px #d4af37; }
-.mf-profile-avatar {
+.mf-editable-image {
     width: min(11rem, 32vw);
     aspect-ratio: 1;
     padding: 0;
     overflow: hidden;
     border-radius: .5rem;
 }
-.mf-profile-avatar .q-btn__content { position: absolute; inset: 0; }
-.mf-profile-avatar .mf-edit-overlay {
+.mf-editable-image .q-btn__content { position: absolute; inset: 0; }
+.mf-editable-image .mf-edit-overlay {
     position: absolute;
     inset: 0;
     display: grid;
@@ -141,7 +141,7 @@ STYLE_SHEET = """
     opacity: 0;
     transition: opacity 150ms;
 }
-.mf-profile-avatar:is(:hover, :focus-visible) .mf-edit-overlay { opacity: 1; }
+.mf-editable-image:is(:hover, :focus-visible) .mf-edit-overlay { opacity: 1; }
 .mf-picker-panel {
     border: 2px solid #1d4ed8;
     border-radius: 0.375rem;
@@ -453,6 +453,19 @@ def render_avatar(
     return container
 
 
+def editable_image(
+    source: str | None, label: str, marker: str, on_click: Callable[[], None]
+) -> ui.image:
+    """Show an image button with a pencil on hover or keyboard focus."""
+    with ui.button(on_click=on_click).props(
+        f'flat aria-label="{label}"'
+    ).classes("mf-editable-image shrink-0").mark(marker):
+        image = ui.image(source or "").classes("w-full h-full")
+        with ui.element("span").classes("mf-edit-overlay"):
+            ui.icon("edit", size="2rem")
+    return image
+
+
 class AvatarPicker:
     """Button opening a highlighted area to choose an avatar.
 
@@ -681,7 +694,7 @@ class ImagePicker:
     def __init__(
         self,
         state: ApplicationState,
-        label: str,
+        label: str | None,
         names: tuple[str, ...],
         value: str | None = None,
         *,
@@ -693,7 +706,7 @@ class ImagePicker:
         Args:
             state (ApplicationState): The state providing the images and the
                 localised texts.
-            label (str): The text of the button opening the picker.
+            label (str | None): Button text, or None to show the choices directly.
             names (tuple[str, ...]): The file names of the selectable images.
             value (str | None): The file name selected initially. Defaults to
                 `None`.
@@ -710,12 +723,13 @@ class ImagePicker:
 
         with ui.column().classes("gap-1"):
             with ui.row().classes("items-center gap-2"):
-                ui.button(label, on_click=self._toggle).props("outline dense")
+                if label is not None:
+                    ui.button(label, on_click=self._toggle).props("outline dense")
                 self.__preview = ui.image(self._url(self.value)).classes(
                     "mf-picker-image"
                 )
             self.__panel = ui.row().classes("mf-picker-panel gap-2 flex-wrap")
-            self.__panel.set_visibility(False)
+            self.__panel.set_visibility(label is None)
         self._fill_panel()
 
     def _url(self, name: str | None) -> str:

@@ -78,6 +78,7 @@
 
   "account.create_title": "Créer un compte",
   "account.username": "Nom d'utilisateur",
+  "account.set_password": "Définir le mot de passe",
   "account.password": "Mot de passe",
   "account.password_confirmation": "Confirmation du mot de passe",
   "account.email": "Adresse e-mail",

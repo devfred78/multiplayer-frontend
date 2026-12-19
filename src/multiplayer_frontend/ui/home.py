@@ -55,6 +55,7 @@ from .components import (
     ask_password,
     capacity_label,
     confirm,
+    editable_image,
     game_square,
     group_square,
     guarded,
@@ -499,18 +500,21 @@ class HomeArea:
                 illustration = state.assets.illustration_url(
                     state.config.group_illustration(group.group_id)
                 )
-                with ui.element("div").classes(
-                    "flex items-center justify-center rounded"
-                ).style(
-                    "width: 11rem; height: 11rem; min-width: 11rem; min-height: 11rem;"
-                    " background: #e5e7eb;"
-                ):
-                    if illustration:
-                        ui.image(illustration).style(
-                            "width: 11rem; height: 11rem; object-fit: contain;"
-                        )
-                    else:
-                        ui.icon("groups").style("font-size: 4rem; color: #6b7280;")
+                if can_edit:
+                    editable_image(
+                        illustration,
+                        state.translate("group.illustration"),
+                        "edit-group-image",
+                        lambda: self._open_group_image(group),
+                    )
+                elif illustration:
+                    ui.image(illustration).classes("rounded shrink-0").style(
+                        "width: 11rem; height: 11rem;"
+                    )
+                else:
+                    ui.icon("groups").classes("bg-gray-200 rounded text-gray-500").style(
+                        "width: 11rem; height: 11rem; font-size: 4rem;"
+                    )
 
                 with ui.column().classes("gap-2"):
                     ui.label(group.name).classes("text-2xl font-semibold")
@@ -645,6 +649,39 @@ class HomeArea:
             state.open_groups = {group.group_id}
         self.__on_change()
 
+    def _open_group_image(self, group: GroupSummary) -> None:
+        """Choose an illustration only while authorized for this group."""
+        state = self.__state
+        group_id = group.group_id
+
+        def allowed() -> bool:
+            return state.group(group_id) is not None and can_administer_group(
+                state.access_level, group_id, state.managed_groups
+            )
+
+        if not allowed():
+            return
+        with ui.dialog() as dialog, ui.card().classes("w-[30rem]"):
+            dialog.on("hide", dialog.delete)
+            ui.label(state.translate("group.illustration")).classes("text-lg font-medium")
+            ui.label(group.name).classes("text-sm text-gray-600")
+            picker = ImagePicker(
+                state, None, state.assets.illustrations,
+                state.config.group_illustration(group_id),
+            )
+
+            def save() -> None:
+                dialog.close()
+                if allowed() and picker.value and picker.value in state.assets.illustrations:
+                    state.config.set_group_illustration(group_id, picker.value)
+                    ui.notify(state.translate("group.illustration_saved"))
+                    self.__on_change()
+
+            with ui.row().classes("w-full justify-end"):
+                ui.button(state.translate("common.cancel"), on_click=dialog.close).props("flat")
+                ui.button(state.translate("common.save"), on_click=save)
+        dialog.open()
+
     def _open_group_management(self, group: GroupSummary) -> None:
         """Opens the window used to manage a group.
 
@@ -670,16 +707,6 @@ class HomeArea:
             ).classes("w-full")
             ui.label(state.translate("group.password_hint")).classes(
                 "text-xs text-gray-500"
-            )
-
-            ui.label(state.translate("group.illustration")).classes(
-                "text-sm text-gray-600"
-            )
-            illustration = ImagePicker(
-                state,
-                state.translate("group.illustration"),
-                state.assets.illustrations,
-                state.config.group_illustration(group.group_id),
             )
 
             game_template: ui.select | None = None
@@ -751,11 +778,6 @@ class HomeArea:
                         ui.notify(
                             state.translate("group.password_updated"), type="positive"
                         )
-                if illustration.value:
-                    state.config.set_group_illustration(
-                        group.group_id, illustration.value
-                    )
-                    ui.notify(state.translate("group.illustration_saved"))
                 if (
                     game_template is not None
                     and game_template.enabled

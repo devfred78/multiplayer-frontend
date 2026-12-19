@@ -148,15 +148,23 @@ async def test_an_account_is_created_from_its_window(
 
     await press(ui_user, ui_state.translate("connection.create_account"))
     await ui_user.should_see(ui_state.translate("account.create_title"))
+    await ui_user.should_not_see(ui_state.translate("account.role"))
+    ui_user.find("profile-avatar").click()
+    avatar = f"preset:{ui_state.config.site_banner}:die"
+    ui_user.find(avatar).click()
+    await press(ui_user, ui_state.translate("common.confirm"))
     await fill(ui_user, ui_state.translate("account.username"), username)
+    await press(ui_user, ui_state.translate("account.set_password"))
     await fill(ui_user, ui_state.translate("account.password"), "secret")
     await fill(ui_user, ui_state.translate("account.password_confirmation"), "secret")
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("common.create"))
 
     await notified(
         ui_user, ui_state.translate("account.created", username=username)
     )
     assert ui_state.config.account_language(username) == "en"
+    assert ui_state.config.account_avatar(username) == avatar
     ui_state.login(username, "secret")
     assert ui_state.access_level is AccessLevel.PLAYER
 
@@ -171,9 +179,10 @@ async def test_the_account_window_checks_the_confirmation(
 
     await press(ui_user, ui_state.translate("connection.create_account"))
     await fill(ui_user, ui_state.translate("account.username"), username)
+    await press(ui_user, ui_state.translate("account.set_password"))
     await fill(ui_user, ui_state.translate("account.password"), "secret")
     await fill(ui_user, ui_state.translate("account.password_confirmation"), "other")
-    await press(ui_user, ui_state.translate("common.create"))
+    await press(ui_user, ui_state.translate("common.confirm"))
 
     await notified(ui_user, ui_state.translate("account.password_mismatch"))
     assert ui_state.config.account_language(username) is None
@@ -187,8 +196,10 @@ async def test_the_account_window_needs_a_name(
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("connection.create_account"))
+    await press(ui_user, ui_state.translate("account.set_password"))
     await fill(ui_user, ui_state.translate("account.password"), "secret")
     await fill(ui_user, ui_state.translate("account.password_confirmation"), "secret")
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("common.create"))
 
     await notified(ui_user, ui_state.translate("account.missing_credentials"))
@@ -203,8 +214,10 @@ async def test_a_refused_account_creation_is_reported(
 
     await press(ui_user, ui_state.translate("connection.create_account"))
     await fill(ui_user, ui_state.translate("account.username"), ADMIN_USERNAME)
+    await press(ui_user, ui_state.translate("account.set_password"))
     await fill(ui_user, ui_state.translate("account.password"), "secret")
     await fill(ui_user, ui_state.translate("account.password_confirmation"), "secret")
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("common.create"))
 
     await notified(ui_user, failure(ui_state, "account.creation_failed"))
