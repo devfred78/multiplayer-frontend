@@ -29,6 +29,7 @@ from ..constants import (
     TemplateKind,
 )
 from ..exceptions import AvatarUploadError, FrontendError
+from ..illustration_presets import CATALOGS, illustration_preset
 from ..models import GameSummary, GroupSummary
 from ..site_icon import (
     UPLOADED_SITE_ICON_NAME,
@@ -468,8 +469,8 @@ def editable_image(
     return image
 
 
-class AvatarPicker:
-    """Button opening a highlighted area to choose an avatar.
+class ImagePicker:
+    """Shared picker for avatars, groups and games.
 
     Choose a themed game piece or crop a personal image.
     """
@@ -481,27 +482,31 @@ class AvatarPicker:
         value: str | None = None,
         *,
         upload: UploadedAvatar | None = None,
+        kind: str = "avatar",
         on_change: Callable[[str], None] | None = None,
     ):
-        """Builds the avatar picker.
+        """Builds the themed image picker.
 
         Args:
             state (ApplicationState): The state providing the images and the
                 localised texts.
             label (str | None): Button text, or None for an always visible panel.
+            kind: Select the avatar, group or game catalog.
             upload: Previously cropped image to preview.
-            value (str | None): The avatar selected initially. Defaults to `None`.
+            value (str | None): The image selected initially. Defaults to `None`.
             on_change (Callable[[str], None] | None): A callable invoked with
-                the encoded key of the newly selected avatar. Defaults to `None`.
+                the encoded key of the newly selected image. Defaults to `None`.
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[str], None] | None = on_change
         self.upload = upload
         self.__staged_path: Path | None = None
         self.__large_preview: ui.image
-        self.value = value or state.assets.default_avatar
+        self.kind = kind
+        self.prefix = "preset" if kind == "avatar" else kind
+        self.value = (value or state.assets.default_avatar) if kind == "avatar" else value
         self._color = state.config.site_banner
-        if value and preset_url(value):
+        if value and self._is_preset(value):
             self._color = value.split(":")[1]
 
         with ui.column().classes("gap-1 w-full"):
@@ -525,9 +530,20 @@ class AvatarPicker:
         """Shows or hides the area holding the avatar choices."""
         self.__panel.set_visibility(not self.__panel.visible)
 
+    def _is_preset(self, value: str) -> bool:
+        """Do not recolor an inherited group image in the game picker."""
+        if self.kind == "avatar":
+            return bool(preset_url(value))
+        return value.startswith(self.prefix + ":") and bool(illustration_preset(value))
+
     def _update_previews(self) -> None:
         """Show the same image in both previews."""
-        source = self.upload.data_url if self.upload else self.__state.assets.avatar_url(self.value)
+        if self.upload:
+            source = self.upload.data_url
+        elif self.kind == "avatar":
+            source = self.__state.assets.avatar_url(self.value)
+        else:
+            source = self.__state.assets.illustration_url(self.value, game=self.kind == "game")
         for preview in (self.__small_preview, self.__large_preview):
             if preview is None:
                 continue
@@ -552,7 +568,7 @@ class AvatarPicker:
                     ).style("object-fit: cover;")
 
             with ui.column().classes("w-full gap-2"):
-                ui.label(state.translate("account.presets")).classes(
+                ui.label(state.translate("account.presets" if self.kind == "avatar" else "illustration.presets")).classes(
                     "text-sm font-medium text-gray-700"
                 )
                 with ui.grid(columns=5).classes("w-full max-w-xs gap-2"):
@@ -560,21 +576,23 @@ class AvatarPicker:
                         button = ui.button(
                             icon="check" if color == self._color else None,
                             on_click=lambda c=color: self._choose_color(c),
-                        ).mark(f"avatar-color-{color}").props("dense unelevated").style(
+                        ).mark(f"{self.kind}-color-{color}").props("dense unelevated").style(
                             f"background: linear-gradient(135deg,{light},{dark}) !important"
                         )
                         label = state.translate(f"settings.banner_{color}")
                         button.props(f'aria-label="{label}"').tooltip(label)
-                    for piece in PIECES:
-                        key = f"preset:{self._color}:{piece}"
+                    for piece in (PIECES if self.kind == "avatar" else CATALOGS[self.kind]):
+                        key = f"{self.prefix}:{self._color}:{piece}"
                         with ui.button(on_click=lambda k=key: self._choose_preset(k)).props(
                             "flat dense"
                         ).mark(key).classes("mf-avatar-thumb").style("width:100%; height:auto; padding:0") as button:
                             if self.upload is None and self.value == key:
                                 button.classes(add="mf-selected")
-                            label = state.translate(f"account.piece_{piece}")
+                            label = state.translate(
+                                f"account.piece_{piece}" if self.kind == "avatar" else f"illustration.{piece}"
+                            )
                             button.props(f'aria-label="{label}"').tooltip(label)
-                            ui.image(preset_url(key) or "").props("ratio=1").classes("w-full")
+                            ui.image(preset_url(key) or illustration_preset(key) or "").props("ratio=1").classes("w-full")
 
             # Zone to upload a personal image
             with ui.column().classes("w-full gap-1"):
@@ -600,7 +618,7 @@ class AvatarPicker:
 
         The original image is temporarily written to the disk; the window
         deletes that file when it closes, whether the crop is validated or
-        cancelled. Only the cropped image is kept as the avatar choice.
+        cancelled. Only the cropped image is kept.
 
         Args:
             event (Any): The NiceGUI upload event holding the image.
@@ -637,7 +655,7 @@ class AvatarPicker:
             raise
 
     def _accept_crop(self, cropped: UploadedAvatar) -> None:
-        """Keeps the cropped image as the avatar choice.
+        """Keeps the cropped image as the current choice.
 
         Args:
             cropped (UploadedAvatar): The image produced by the crop window.
@@ -647,7 +665,7 @@ class AvatarPicker:
         ui.notify(self.__state.translate("account.upload_ready"), type="positive")
         self._fill_panel()
         self._update_previews()
-        if self.__on_change is not None:
+        if self.__on_change is not None and self.value is not None:
             self.__on_change(self.value)
 
     def _cancel_crop(self) -> None:
@@ -667,10 +685,11 @@ class AvatarPicker:
     def _choose_color(self, color: str) -> None:
         """Recolor an active preset without replacing a personal image."""
         self._color = color
-        if self.upload is None and self.value and preset_url(self.value):
-            self._choose_preset(f"preset:{color}:{self.value.split(':')[-1]}")
+        if self.upload is None and self.value and self._is_preset(self.value):
+            self._choose_preset(f"{self.prefix}:{color}:{self.value.split(':')[-1]}")
         else:
             self._fill_panel()
+            self._update_previews()
 
     def _choose_preset(self, key: str) -> None:
         """Apply a complete vector portrait."""
@@ -682,101 +701,8 @@ class AvatarPicker:
             self.__on_change(key)
 
 
-class ImagePicker:
-    """Button opening a highlighted area to choose an image.
-
-    The picker is used both for the avatar of a user and for the illustration
-    of a group or of a game: the button displays the current choice, and
-    pressing it reveals the available images as square pictures.
-
-    Attributes:
-        value (str | None): The file name of the selected image.
-    """
-
-    def __init__(
-        self,
-        state: ApplicationState,
-        label: str | None,
-        names: tuple[str, ...],
-        value: str | None = None,
-        *,
-        avatars: bool = False,
-        on_change: Callable[[str], None] | None = None,
-    ):
-        """Builds the picker.
-
-        Args:
-            state (ApplicationState): The state providing the images and the
-                localised texts.
-            label (str | None): Button text, or None to show the choices directly.
-            names (tuple[str, ...]): The file names of the selectable images.
-            value (str | None): The file name selected initially. Defaults to
-                `None`.
-            avatars (bool): Whether the images are avatars rather than
-                illustrations. Defaults to `False`.
-            on_change (Callable[[str], None] | None): A callable invoked with
-                the file name of the newly selected image. Defaults to `None`.
-        """
-        self.value: str | None = value
-        self.__state: ApplicationState = state
-        self.__names: tuple[str, ...] = names
-        self.__avatars: bool = avatars
-        self.__on_change: Callable[[str], None] | None = on_change
-
-        with ui.column().classes("gap-1"):
-            with ui.row().classes("items-center gap-2"):
-                if label is not None:
-                    ui.button(label, on_click=self._toggle).props("outline dense")
-                self.__preview = ui.image(self._url(self.value)).classes(
-                    "mf-picker-image"
-                )
-            self.__panel = ui.row().classes("mf-picker-panel gap-2 flex-wrap")
-            self.__panel.set_visibility(label is None)
-        self._fill_panel()
-
-    def _url(self, name: str | None) -> str:
-        """Returns the URL of an image.
-
-        Args:
-            name (str | None): The file name of the image.
-
-        Returns:
-            str: The URL of the image, or an empty string when unavailable.
-        """
-        assets = self.__state.assets
-        url = assets.avatar_url(name) if self.__avatars else assets.illustration_url(name)
-        return url or ""
-
-    def _toggle(self) -> None:
-        """Shows or hides the area holding the selectable images."""
-        self.__panel.set_visibility(not self.__panel.visible)
-
-    def _fill_panel(self) -> None:
-        """Draws one clickable picture per selectable image."""
-        self.__panel.clear()
-        if not self.__names:
-            with self.__panel:
-                ui.label(self.__state.translate("common.none"))
-            return
-        with self.__panel:
-            for name in self.__names:
-                image = ui.image(self._url(name)).classes("mf-picker-image")
-                if name == self.value:
-                    image.classes(add="mf-selected")
-                image.on("click", lambda _=None, chosen=name: self._select(chosen))
-
-    def _select(self, name: str) -> None:
-        """Selects an image.
-
-        Args:
-            name (str): The file name of the selected image.
-        """
-        self.value = name
-        self.__preview.set_source(self._url(name))
-        self.__panel.set_visibility(False)
-        self._fill_panel()
-        if self.__on_change is not None:
-            self.__on_change(name)
+class AvatarPicker(ImagePicker):
+    """Avatar picker used by account and profile forms."""
 
 
 class SiteIconPicker:
@@ -1117,7 +1043,7 @@ def game_square(
             with ui.element("div").classes("mf-square-marker"):
                 ui.label(marker)
         illustration = state.assets.illustration_url(
-            state.illustration_of_game(game)
+            state.illustration_of_game(game), game=True
         )
         if illustration:
             with ui.element("div").classes("mf-square-illustration"):

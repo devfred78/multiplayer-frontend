@@ -296,7 +296,7 @@ def _copy_or_link(source: str, destination: str) -> None:
 
 
 def _ignore_generated(directory: str, names: list[str]) -> set[str]:
-    """Excludes the writable avatars and the crop staging from a copy.
+    """Excludes personal images and the crop staging from a copy.
 
     Args:
         directory (str): The directory being copied.
@@ -308,6 +308,8 @@ def _ignore_generated(directory: str, names: list[str]) -> set[str]:
     ignored = {CROP_STAGING_DIR_NAME}
     if Path(directory) == SHIPPED_IMAGES_DIR / AVATARS_DIR_NAME:
         ignored.add(USERS_AVATARS_DIR_NAME)
+    if Path(directory) == SHIPPED_IMAGES_DIR / "illustrations":
+        ignored.add("uploads")
     return ignored
 
 

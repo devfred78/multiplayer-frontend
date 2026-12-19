@@ -12,7 +12,6 @@ from conftest import (
     ADMIN_USERNAME,
     ServerHandle,
     button_enabled,
-    click_image,
     click_on,
     eventually,
     failure,
@@ -321,7 +320,7 @@ async def test_a_group_administrator_can_edit_their_group(
     await click_on(ui_user, group_name)
     await ui_user.should_see("edit-group-image")
     ui_user.find("edit-group-image").click()
-    await click_image(ui_user, ui_state.assets.illustration_url(ui_state.assets.illustrations[0]) or "")
+    ui_user.find("group:blue:tree").click()
     await press(ui_user, ui_state.translate("common.cancel"))
     assert ui_state.config.group_illustration(group_id) is None
     await press(ui_user, ui_state.translate("group.edit"))
@@ -368,12 +367,12 @@ async def test_a_game_is_created_from_the_new_game_area(
     await fill(ui_user, ui_state.translate("new_game.name"), name)
     await fill(ui_user, ui_state.translate("new_game.min_players"), 2)
     await fill(ui_user, ui_state.translate("new_game.max_players"), 2)
-    image, other = ui_state.assets.illustrations[:2]
+    image, other = "game:blue:dice", "game:blue:cards"
     ui_user.find("new-game-image").click()
-    await click_image(ui_user, ui_state.assets.illustration_url(image) or "")
+    ui_user.find(image).click()
     await press(ui_user, ui_state.translate("common.confirm"))
     ui_user.find("new-game-image").click()
-    await click_image(ui_user, ui_state.assets.illustration_url(other) or "")
+    ui_user.find(other).click()
     await press(ui_user, ui_state.translate("common.cancel"))
     await press(ui_user, ui_state.translate("common.create"))
 
@@ -474,12 +473,12 @@ async def test_a_group_is_created_from_the_new_group_area(
     await press(ui_user, ui_state.translate("home.new_group"))
     await ui_user.should_see(ui_state.translate("new_group.title"))
     await fill(ui_user, ui_state.translate("new_group.name"), name)
-    image, other = ui_state.assets.illustrations[:2]
+    image, other = "group:blue:guild", "group:blue:tree"
     ui_user.find("new-group-image").click()
-    await click_image(ui_user, ui_state.assets.illustration_url(image) or "")
+    ui_user.find(image).click()
     await press(ui_user, ui_state.translate("common.confirm"))
     ui_user.find("new-group-image").click()
-    await click_image(ui_user, ui_state.assets.illustration_url(other) or "")
+    ui_user.find(other).click()
     await press(ui_user, ui_state.translate("common.cancel"))
     await press(ui_user, ui_state.translate("common.create"))
 
@@ -797,18 +796,17 @@ async def test_the_group_image_opens_the_illustration_picker(
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     group_name = unique_name("group")
     group_id = ui_state.create_group(group_name)
-    illustrations = ui_state.assets.illustrations
-    assert illustrations, "The project ships at least one illustration."
+    illustration = "group:blue:castle"
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
     await ui_user.should_see("edit-group-image")
     ui_user.find("edit-group-image").click()
-    await click_image(ui_user, ui_state.assets.illustration_url(illustrations[0]) or "")
+    ui_user.find(illustration).click()
     await press(ui_user, ui_state.translate("common.save"))
 
     await notified(ui_user, ui_state.translate("group.illustration_saved"))
-    assert ui_state.config.group_illustration(group_id) == illustrations[0]
+    assert ui_state.config.group_illustration(group_id) == illustration
 
 
 async def test_a_group_is_deleted_after_confirmation(
@@ -1408,7 +1406,7 @@ async def test_game_image_permissions(
     if actor not in ("admin", "creator"):
         ui_state.logout()
         ui_state.login(username, "secret")
-    original, replacement = ui_state.assets.illustrations[:2]
+    original, replacement = "group:red:guild", "game:blue:race"
     ui_state.config.set_group_illustration(group_id, original)
     ui_state.open_groups = {group_id}
     ui_state.open_games = {game_id}
@@ -1418,7 +1416,7 @@ async def test_game_image_permissions(
         await ui_user.should_not_see("edit-game-image")
         return
     ui_user.find("edit-game-image").click()
-    await click_image(ui_user, ui_state.assets.illustration_url(replacement) or "")
+    ui_user.find(replacement).click()
     await press(ui_user, ui_state.translate("common.save"))
     await notified(ui_user, ui_state.translate("game.illustration_saved"))
     assert ui_state.config.game_illustration(game_id) == replacement
@@ -1437,12 +1435,12 @@ async def test_guest_game_image_dismissal_and_permission_change(
     await click_on(ui_user, name)
     await ui_user.should_see("edit-game-image")
     ui_user.find("edit-game-image").click()
-    image = ui_state.assets.illustrations[0]
-    await click_image(ui_user, ui_state.assets.illustration_url(image) or "")
+    image = "game:blue:tiles"
+    ui_user.find(image).click()
     await press(ui_user, ui_state.translate("common.cancel"))
     assert ui_state.config.game_illustration(game_id) is None
     ui_user.find("edit-game-image").click()
-    await click_image(ui_user, ui_state.assets.illustration_url(image) or "")
+    ui_user.find(image).click()
     ui_state.disconnect()
     ui_state.connect(running_server.host, running_server.port)
     await press(ui_user, ui_state.translate("common.save"))
@@ -1455,7 +1453,7 @@ async def test_new_game_previews_group_image_without_copying_it(
     """Switching groups updates the preview and keeps inheritance on creation."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
-    first, second = ui_state.assets.illustrations[:2]
+    first, second = "group:green:tree", "group:red:ship"
     groups = [
         ui_state.create_group(unique_name("group"), illustration=image)
         for image in (first, second)

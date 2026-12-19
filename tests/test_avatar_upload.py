@@ -13,6 +13,7 @@ from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ServerHandle,
+    fill,
     notified,
     press,
     unique_name,
@@ -651,3 +652,42 @@ async def test_the_uploader_shows_the_configured_size(
         AvatarPicker(ui_state, ui_state.translate("account.choose_avatar"))
         labels = [element.text for element in ElementFilter(kind=ui.label)]
     assert ui_state.translate("account.upload_hint", size=2) in labels
+
+
+@pytest.mark.parametrize("kind", ["game", "group"])
+async def test_personal_illustration_is_saved_only_on_creation(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle,
+    tmp_path: Path, kind: str,
+) -> None:
+    """The creation draft keeps the crop in memory until the server accepts it."""
+    ui_state.assets = AssetLibrary(tmp_path)
+    ui_state.avatar_store = UserAvatarStore(tmp_path)
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+    name = unique_name(kind)
+    await press(ui_user, ui_state.translate(f"home.new_{kind}"))
+    await fill(ui_user, ui_state.translate(f"new_{kind}.name"), name)
+    ui_user.find(f"new-{kind}-image").click()
+    with ui_user:
+        uploader = list(ElementFilter(kind=Upload, only_visible=True))[-1]
+        await uploader.handle_uploads([
+            SmallFileUpload(name="board.png", content_type="image/png",
+                            _data=image_bytes("PNG", (96, 64)))
+        ])
+    await press(ui_user, ui_state.translate("crop.validate"))
+    await press(ui_user, ui_state.translate("common.confirm"))
+    assert not ui_state.avatar_store.staging_dir.exists()
+    assert not (tmp_path / "illustrations" / "uploads").exists()
+    await press(ui_user, ui_state.translate("common.create"))
+    await notified(ui_user, ui_state.translate(f"new_{kind}.created", name=name))
+    if kind == "game":
+        game = next(g for g in ui_state.games if g.name == name)
+        reference = ui_state.config.game_illustration(game.game_id)
+    else:
+        group = next(g for g in ui_state.groups if g.name == name)
+        reference = ui_state.config.group_illustration(group.group_id)
+    assert reference and reference.startswith("uploads/")
+    assert ui_state.assets.illustration_url(reference) == f"/images/illustrations/{reference}"
+    with Image.open(tmp_path / "illustrations" / reference) as result:
+        assert result.size == (512, 512)

@@ -18,6 +18,7 @@ from typing import Any
 
 from nicegui import ui
 
+from ..avatar_upload import UploadedAvatar
 from ..constants import (
     AccessLevel,
     GameAction,
@@ -25,6 +26,7 @@ from ..constants import (
     ParticipationRole,
     UserRole,
 )
+from ..exceptions import AvatarUploadError
 from ..models import (
     DiscoveredServer,
     GameSummary,
@@ -654,7 +656,7 @@ class HomeArea:
         state = self.__state
         group_id = group.group_id
         self._open_image_picker(
-            group.name, "group.illustration", "group.illustration_saved",
+            "group", group.name, "group.illustration", "group.illustration_saved",
             state.config.group_illustration(group_id),
             lambda: state.group(group_id) is not None and can_administer_group(
                 state.access_level, group_id, state.managed_groups
@@ -679,7 +681,7 @@ class HomeArea:
         """Save a game override without changing the group illustration."""
         state = self.__state
         self._open_image_picker(
-            game.name, "new_game.illustration", "game.illustration_saved",
+            "game", game.name, "new_game.illustration", "game.illustration_saved",
             state.illustration_of_game(game),
             lambda: self._can_edit_game_image(game.game_id),
             lambda image: state.config.set_game_illustration(game.game_id, image),
@@ -687,12 +689,14 @@ class HomeArea:
 
     def _open_image_picker(
         self,
+        kind: str,
         name: str,
         title_key: str,
         saved_key: str | None,
-        current: str | None,
+        current: str | UploadedAvatar | None,
         allowed: Callable[[], bool],
-        store: Callable[[str], None],
+        store: Callable[[str], None] | None = None,
+        draft: Callable[[str | UploadedAvatar], None] | None = None,
     ) -> None:
         """Recheck permissions before committing a selected illustration."""
         if not allowed():
@@ -703,15 +707,33 @@ class HomeArea:
             ui.label(state.translate(title_key)).classes("text-lg font-medium")
             if name:
                 ui.label(name).classes("text-sm text-gray-600")
-            picker = ImagePicker(state, None, state.assets.illustrations, current)
+            picker = ImagePicker(
+                state, None, kind=kind,
+                value=current if isinstance(current, str) else None,
+                upload=current if isinstance(current, UploadedAvatar) else None,
+            )
 
             def save() -> None:
+                choice = picker.upload or picker.value
+                if not allowed() or not choice or choice == current:
+                    dialog.close()
+                    return
+                if draft:
+                    draft(choice)
+                elif store and saved_key:
+                    try:
+                        with state.assets.prepare_illustration(
+                            choice, state.config.max_avatar_file_size
+                        ) as reference:
+                            if reference:
+                                store(reference)
+                    except AvatarUploadError as exc:
+                        ui.notify(state.translate(exc.reason_key), type="negative")
+                        return
+                    ui.notify(state.translate(saved_key))
                 dialog.close()
-                if allowed() and picker.value and picker.value in state.assets.illustrations:
-                    store(picker.value)
-                    if saved_key:
-                        ui.notify(state.translate(saved_key))
-                        self.__on_change()
+                if saved_key:
+                    self.__on_change()
 
             with ui.row().classes("w-full justify-end"):
                 ui.button(state.translate("common.cancel"), on_click=dialog.close).props("flat")
@@ -721,36 +743,43 @@ class HomeArea:
 
     def _creation_image(
         self, name: ui.input, group: ui.select | None = None
-    ) -> Callable[[], str | None]:
+    ) -> Callable[[], str | UploadedAvatar | None]:
         """Preview the inherited image but submit only an explicit choice."""
         state = self.__state
-        selected: str | None = None
+        selected: str | UploadedAvatar | None = None
+        kind = "game" if group is not None else "group"
         title = "new_game.illustration" if group is not None else "new_group.illustration"
 
-        def current() -> str | None:
+        def current() -> str | UploadedAvatar | None:
             if selected is None and group is not None and group.value:
                 return state.config.group_illustration(group.value)
             return selected
 
-        def refresh() -> None:
-            preview.set_source(state.assets.illustration_url(current()) or "")
+        def source() -> str:
+            image = current()
+            if isinstance(image, UploadedAvatar):
+                return image.data_url
+            return state.assets.illustration_url(image, game=group is not None) or ""
 
-        def choose(image: str) -> None:
+        def refresh() -> None:
+            preview.set_source(source())
+
+        def choose(image: str | UploadedAvatar) -> None:
             nonlocal selected
             selected = image
             refresh()
 
         def open_picker() -> None:
             self._open_image_picker(
-                name.value or "", title, None, current(),
-                lambda: not preview.is_deleted, choose,
+                kind, name.value or "", title, None, current(),
+                lambda: not preview.is_deleted, draft=choose,
             )
 
         label = state.translate(title)
         with ui.column().classes("gap-1"):
             ui.label(label).classes("text-sm text-gray-600")
             preview = editable_image(
-                state.assets.illustration_url(current()), label,
+                source(), label,
                 "new-game-image" if group is not None else "new-group-image",
                 open_picker,
             )
@@ -1071,7 +1100,7 @@ class HomeArea:
                     with row:
                         with ui.element("td"), ui.row().classes("items-center gap-2"):
                             illustration = state.assets.illustration_url(
-                                state.illustration_of_game(game)
+                                state.illustration_of_game(game), game=True
                             )
                             if illustration:
                                 ui.image(illustration).style(
@@ -1174,7 +1203,7 @@ class HomeArea:
             # Line 1: icon on the left, name/state/counts on the right.
             with ui.row().classes("gap-4 items-center flex-wrap"):
                 illustration = state.assets.illustration_url(
-                    state.illustration_of_game(game)
+                    state.illustration_of_game(game), game=True
                 )
                 paused = game.state is GameState.PAUSING
                 with ui.element("div").classes("relative shrink-0").style("width:4rem;height:4rem"):

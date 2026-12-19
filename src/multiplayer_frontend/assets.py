@@ -12,10 +12,19 @@ inherits the illustration of its group, as required by the specifications.
 from __future__ import annotations
 
 import logging
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from uuid import uuid4
 
 from .avatar_presets import preset_url
-from .avatar_upload import is_uploaded_avatar, relative_path
+from .avatar_upload import (
+    UploadedAvatar,
+    is_uploaded_avatar,
+    relative_path,
+    validate_avatar,
+)
 from .constants import (
     AVATARS_DIR_NAME,
     DEFAULT_AVATAR_FILE_NAME,
@@ -25,6 +34,8 @@ from .constants import (
     SITE_ICONS_DIR_NAME,
     images_directory,
 )
+from .exceptions import AvatarUploadError
+from .illustration_presets import illustration_preset
 from .site_icon import is_valid_reference
 
 logger = logging.getLogger(__name__)
@@ -226,7 +237,34 @@ class AssetLibrary:
             return self.uploaded_avatar_url(name) or self.default_avatar_url
         return self._url(AVATARS_DIR_NAME, name, self.avatars, self.default_avatar)
 
-    def illustration_url(self, name: str | None) -> str | None:
+    @contextmanager
+    def prepare_illustration(
+        self, choice: str | UploadedAvatar | None, max_size: int
+    ) -> Iterator[str | None]:
+        """Publish a crop under a fresh name and roll it back on failed creation."""
+        if not isinstance(choice, UploadedAvatar):
+            yield choice
+            return
+        suffix = Path(validate_avatar(choice, max_size)).suffix
+        reference = f"uploads/{uuid4().hex}{suffix}"
+        path = self.root / ILLUSTRATIONS_DIR_NAME / reference
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            stream = path.open("xb")
+        except OSError as exc:
+            raise AvatarUploadError("Cannot store the illustration.") from exc
+        try:
+            try:
+                with stream:
+                    stream.write(choice.data)
+            except OSError as exc:
+                raise AvatarUploadError("Cannot write the illustration.") from exc
+            yield reference
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+
+    def illustration_url(self, name: str | None, *, game: bool = False) -> str | None:
         """Returns the URL of an illustration.
 
         Args:
@@ -237,10 +275,21 @@ class AssetLibrary:
             str | None: The URL to use in the interface, or `None` when the
             illustration does not exist and no default one is available.
         """
+        if preset := illustration_preset(name):
+            return preset
+        if (
+            name
+            and re.fullmatch(r"uploads/[0-9a-f]{32}\.(?:jpg|png)", name)
+            and (self.root / ILLUSTRATIONS_DIR_NAME / name).is_file()
+        ):
+            return f"{IMAGES_URL_PREFIX}/{ILLUSTRATIONS_DIR_NAME}/{name}"
+        names = self.illustrations
+        if game and name not in names and "game_default.svg" in names:
+            return f"{IMAGES_URL_PREFIX}/{ILLUSTRATIONS_DIR_NAME}/game_default.svg"
         return self._url(
             ILLUSTRATIONS_DIR_NAME,
             name,
-            self.illustrations,
+            names,
             self.default_illustration,
         )
 

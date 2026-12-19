@@ -1,13 +1,17 @@
 """Tests of the access to the images of the user interface."""
 
 from pathlib import Path
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 from multiplayer_frontend.assets import AssetLibrary
+from multiplayer_frontend.banner_colors import PALETTES
 from multiplayer_frontend.constants import (
     DEFAULT_ILLUSTRATION_FILE_NAME,
     IMAGES_URL_PREFIX,
     images_directory,
 )
+from multiplayer_frontend.illustration_presets import CATALOGS, illustration_preset
 
 
 def build_library(root: Path, avatars: tuple[str, ...], illustrations: tuple[str, ...]) -> AssetLibrary:
@@ -156,3 +160,22 @@ def test_no_url_is_built_without_any_image(tmp_path: Path) -> None:
 
     assert library.avatar_url("wq.png") is None
     assert library.illustration_url(None) is None
+
+
+def test_illustration_catalogs_are_distinct_vector_images() -> None:
+    """Both catalogs have ten drawings in each of the five banner colors."""
+    assert set(CATALOGS) == {"game", "group"}
+    images = set()
+    for kind, drawings in CATALOGS.items():
+        assert len(drawings) == 10
+        for name in drawings:
+            for color, (dark, light) in PALETTES.items():
+                url = illustration_preset(f"{kind}:{color}:{name}")
+                assert url and url.startswith("data:image/svg+xml,")
+                svg = unquote(url.split(",", 1)[1])
+                assert dark in svg and light in svg
+                assert ElementTree.fromstring(svg).tag == "{http://www.w3.org/2000/svg}svg"
+                images.add(svg)
+    assert len(images) == 100
+    assert illustration_preset("group:blue:dice") is None
+    assert illustration_preset("game:blue:castle") is None

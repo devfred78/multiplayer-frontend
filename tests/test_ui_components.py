@@ -7,7 +7,7 @@ it through a simulated browser.
 from collections.abc import Callable
 from typing import Any
 
-from conftest import click_image, click_on, eventually, fill, notified, press
+from conftest import click_on, eventually, fill, notified, press
 from nicegui import ui
 from nicegui.testing.user import User
 from nicegui.testing.user_interaction import UserInteraction
@@ -434,39 +434,17 @@ async def test_render_avatar_non_admin_has_no_badge(ui_state: ApplicationState) 
         await user.should_not_see("ADMIN")
 
 
-async def test_the_image_picker_selects_an_image(ui_state: ApplicationState) -> None:
-    """Choosing a picture updates the value and calls the handler."""
-    names = ui_state.assets.illustrations
-    assert len(names) >= 2, "The project ships several illustrations."
+async def test_the_game_picker_recolors_a_selection(ui_state: ApplicationState) -> None:
+    """Changing palettes keeps the motif and updates the preview."""
     chosen: list[str] = []
-    pickers: list[ImagePicker] = []
-
-    def root() -> None:
-        """Draws the picker under test."""
-        pickers.append(
-            ImagePicker(ui_state, "Pick", names, names[0], on_change=chosen.append)
-        )
-
-    async with user_simulation(root=root) as user:
-        await user.open("/")
-        await press(user, "Pick")
-        await click_image(user, ui_state.assets.illustration_url(names[1]) or "")
-        await eventually(lambda: chosen == [names[1]])
-
-    assert pickers[-1].value == names[1]
-
-
-async def test_the_image_picker_without_image_says_so(
-    ui_state: ApplicationState,
-) -> None:
-    """A picker without any selectable image displays a placeholder."""
-
     async with user_simulation(
-        root=lambda: ImagePicker(ui_state, "Pick", (), avatars=True)
+        root=lambda: ImagePicker(ui_state, None, kind="game", on_change=chosen.append)
     ) as user:
         await user.open("/")
-        await press(user, "Pick")
-        await user.should_see(ui_state.translate("common.none"))
+        user.find("game-color-green").click()
+        user.find("game:green:dice").click()
+        user.find("game-color-red").click()
+        assert chosen == ["game:green:dice", "game:red:dice"]
 
 
 async def test_the_language_list_selects_a_language(
@@ -545,7 +523,7 @@ async def test_a_group_square_displays_svg_illustration(
 ) -> None:
     """A group square correctly displays an SVG illustration configured for the group."""
     group = GroupSummary(group_id="group-svg", name="Chess Club", games_count=1)
-    ui_state.config.set_group_illustration("group-svg", "chess_green.svg")
+    ui_state.config.set_group_illustration("group-svg", "group:green:castle")
 
     async with user_simulation(
         root=lambda: group_square(ui_state, group, lambda _: None)
@@ -554,7 +532,7 @@ async def test_a_group_square_displays_svg_illustration(
         with user:
             images = list(user.find(kind=ui.image).elements)
             assert len(images) == 1
-            assert images[0]._props.get("src") == f"{IMAGES_URL_PREFIX}/illustrations/chess_green.svg"
+            assert images[0]._props.get("src") == ui_state.assets.illustration_url("group:green:castle")
 
 
 async def test_a_game_square_shows_the_game(ui_state: ApplicationState) -> None:
@@ -596,7 +574,7 @@ async def test_a_game_square_shows_the_game(ui_state: ApplicationState) -> None:
             assert len(images) == 1
             assert (
                 images[0]._props.get("src")
-                == f"{IMAGES_URL_PREFIX}/illustrations/game_group_default.png"
+                == f"{IMAGES_URL_PREFIX}/illustrations/game_default.svg"
             )
             assert images[0]._style.get("width") == "64px"
             assert images[0]._style.get("height") == "64px"
@@ -661,7 +639,7 @@ async def test_a_game_square_displays_svg_illustration(
         max_players=2,
         observers_count=0,
     )
-    ui_state.config.set_game_illustration("game-svg-1", "backgammon_yellow.svg")
+    ui_state.config.set_game_illustration("game-svg-1", "game:orange:race")
 
     async with user_simulation(
         root=lambda: game_square(ui_state, game, lambda _: None)
@@ -670,7 +648,7 @@ async def test_a_game_square_displays_svg_illustration(
         with user:
             images = list(user.find(kind=ui.image).elements)
             assert len(images) == 1
-            assert images[0]._props.get("src") == f"{IMAGES_URL_PREFIX}/illustrations/backgammon_yellow.svg"
+            assert images[0]._props.get("src") == ui_state.assets.illustration_url("game:orange:race")
 
 
 async def test_a_section_has_a_title(ui_state: ApplicationState) -> None:

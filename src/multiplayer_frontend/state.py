@@ -1535,7 +1535,7 @@ class ApplicationState:
         name: str,
         *,
         password: str | None = None,
-        illustration: str | None = None,
+        illustration: str | UploadedAvatar | None = None,
         game_factory_template_id: str | None = None,
     ) -> str:
         """Creates a group and stores its illustration.
@@ -1548,7 +1548,7 @@ class ApplicationState:
             name (str): The name of the group to create.
             password (str | None): The password protecting the group.
                 Defaults to `None`.
-            illustration (str | None): The illustration of the group.
+            illustration (str | UploadedAvatar | None): The illustration of the group.
                 Defaults to `None`.
             game_factory_template_id (str | None): The game creation template
                 building the form filled to create each game of the group.
@@ -1561,15 +1561,18 @@ class ApplicationState:
             ValueError: If the name is empty.
             ServerCommunicationError: If the server refuses the creation.
         """
-        attributes = {"illustration": illustration} if illustration else None
-        group_id = self.session.create_group(
-            name,
-            password=password,
-            attributes=attributes,
-            game_factory_template_id=game_factory_template_id or None,
-        )
-        if group_id and illustration:
-            self.config.set_group_illustration(group_id, illustration)
+        with self.assets.prepare_illustration(
+            illustration, self.config.max_avatar_file_size
+        ) as reference:
+            attributes = {"illustration": reference} if reference else None
+            group_id = self.session.create_group(
+                name,
+                password=password,
+                attributes=attributes,
+                game_factory_template_id=game_factory_template_id or None,
+            )
+            if group_id and reference:
+                self.config.set_group_illustration(group_id, reference)
         self.refresh()
         return group_id
 
@@ -1724,7 +1727,7 @@ class ApplicationState:
         group_id: str | None = None,
         group_password: str | None = None,
         password: str | None = None,
-        illustration: str | None = None,
+        illustration: str | UploadedAvatar | None = None,
         min_players: int = 0,
         max_players: int | None = None,
         max_observers: int | None = None,
@@ -1747,7 +1750,7 @@ class ApplicationState:
                 this session is used. Defaults to `None`.
             password (str | None): The password protecting the game. Defaults
                 to `None`.
-            illustration (str | None): The illustration of the game. Defaults
+            illustration (str | UploadedAvatar | None): The illustration of the game. Defaults
                 to `None`.
             min_players (int): The minimum number of players required to
                 start the game, `0` for no minimum. Defaults to `0`.
@@ -1773,28 +1776,31 @@ class ApplicationState:
                 negative, or if form values are given without a group.
             ServerCommunicationError: If the server refuses the creation.
         """
-        attributes = {"illustration": illustration} if illustration else None
-        game_id = self.session.create_game(
-            name,
-            group_id=group_id or None,
-            group_password=(
-                group_password or self.__group_passwords.get(group_id or "")
-            ),
-            password=password,
-            min_players=min_players,
-            max_players=max_players,
-            max_observers=max_observers,
-            turn_based=turn_based,
-            attributes=attributes,
-            factory_template_id=factory_template_id or None,
-            game_factory_values=game_factory_values,
-        )
-        if game_id:
-            if self.username is None:
-                self.__guest_games.add(game_id)
-            self.config.add_created_game(self.username, game_id)
-            if illustration:
-                self.config.set_game_illustration(game_id, illustration)
+        with self.assets.prepare_illustration(
+            illustration, self.config.max_avatar_file_size
+        ) as reference:
+            attributes = {"illustration": reference} if reference else None
+            game_id = self.session.create_game(
+                name,
+                group_id=group_id or None,
+                group_password=(
+                    group_password or self.__group_passwords.get(group_id or "")
+                ),
+                password=password,
+                min_players=min_players,
+                max_players=max_players,
+                max_observers=max_observers,
+                turn_based=turn_based,
+                attributes=attributes,
+                factory_template_id=factory_template_id or None,
+                game_factory_values=game_factory_values,
+            )
+            if game_id:
+                if self.username is None:
+                    self.__guest_games.add(game_id)
+                self.config.add_created_game(self.username, game_id)
+                if reference:
+                    self.config.set_game_illustration(game_id, reference)
         self.refresh()
         return game_id
 
