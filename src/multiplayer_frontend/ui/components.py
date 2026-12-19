@@ -17,7 +17,6 @@ from ..assets import AssetLibrary
 from ..avatar_presets import PIECES, preset_url
 from ..avatar_upload import (
     UploadedAvatar,
-    is_uploaded_avatar,
     normalize_image,
     validate_avatar,
 )
@@ -401,11 +400,11 @@ def render_avatar(
     size: int = 32,
     classes: str = "rounded",
 ) -> ui.element:
-    """Renders a user avatar by layering background and character images, or using default SVG.
+    """Renders a user avatar with an optional administrator badge.
 
     Args:
         assets (AssetLibrary): The image asset library.
-        avatar (str | None): The encoded avatar key (background:character), SVG file name, or legacy name.
+        avatar (str | None): The preset key, upload reference or image name.
         is_admin (bool): Whether the user is a server administrator. If true, an "ADMIN" badge
             is overlaid at the bottom of the avatar. Defaults to False.
         size (int): Dimension in pixels (width and height). Defaults to 32.
@@ -414,22 +413,16 @@ def render_avatar(
     Returns:
         ui.element: The avatar container element.
     """
-    bg_url, char_url = assets.avatar_urls(avatar, size=size)
+    source = assets.avatar_url(avatar)
     with ui.element("div").classes(
         f"relative overflow-hidden inline-block shrink-0 {classes}"
     ).style(
         f"width: {size}px; height: {size}px; min-width: {size}px; min-height: {size}px;"
     ) as container:
-        if bg_url:
-            ui.image(bg_url).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
-        if char_url:
-            ui.image(char_url).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
-        elif not bg_url:
-            fallback = assets.avatar_url(avatar, size=size) or assets.default_avatar_url
-            if fallback:
-                ui.image(fallback).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
-            else:
-                ui.icon("account_circle").classes("w-full h-full text-gray-400")
+        if source:
+            ui.image(source).classes("absolute inset-0 w-full h-full").style("object-fit: cover;")
+        else:
+            ui.icon("account_circle").classes("w-full h-full text-gray-400")
         if is_admin:
             badge_height = max(8, int(size * 0.28))
             font_size = max(7, int(size * 0.22))
@@ -469,24 +462,11 @@ class AvatarPicker:
         self.__on_change: Callable[[str], None] | None = on_change
         self.upload: UploadedAvatar | None = None
         self.__staged_path: Path | None = None
-        self.__large_bg: ui.image | None = None
-        self.__large_char: ui.image | None = None
-        assets = state.assets
-
-        bg_init, char_init = assets.split_avatar(value)
-        self.selected_background: str | None = bg_init or assets.default_background
-        self.selected_character: str | None = char_init or assets.default_character
+        self.__large_preview: ui.image
+        self.value = value or state.assets.default_avatar
         self._color = state.config.site_banner
         if value and preset_url(value):
             self._color = value.split(":")[1]
-        if is_uploaded_avatar(value) or preset_url(value):
-            self.value: str | None = value
-        elif self.selected_background and self.selected_character:
-            self.value = f"{self.selected_background}:{self.selected_character}"
-        elif self.selected_character or self.selected_background:
-            self.value = self.selected_character or self.selected_background
-        else:
-            self.value = value or assets.default_avatar
 
         with ui.column().classes("gap-1 w-full"):
             with ui.row().classes("items-center gap-2"):
@@ -495,10 +475,7 @@ class AvatarPicker:
                     "relative overflow-hidden inline-block shrink-0 rounded border border-gray-300"
                 ).style("width: 36px; height: 36px; min-width: 36px; min-height: 36px;")
                 with self.__button_preview:
-                    self.__btn_bg = ui.image("").classes(
-                        "absolute inset-0 w-full h-full"
-                    ).style("object-fit: cover;")
-                    self.__btn_char = ui.image("").classes(
+                    self.__small_preview = ui.image("").classes(
                         "absolute inset-0 w-full h-full"
                     ).style("object-fit: cover;")
             self.__panel = ui.column().classes("mf-picker-panel gap-3 w-full")
@@ -510,49 +487,12 @@ class AvatarPicker:
         """Shows or hides the area holding the avatar choices."""
         self.__panel.set_visibility(not self.__panel.visible)
 
-    def _preview_sources(self, size: int) -> tuple[str, str]:
-        """Returns the images to layer in the previews.
-
-        Args:
-            size (int): The dimension of the catalog images, in pixels.
-
-        Returns:
-            tuple[str, str]: The URL of the background and the URL of the
-                character. An uploaded image is returned alone as the second
-                URL, since it is a complete illustration.
-        """
-        assets = self.__state.assets
-        if self.upload is not None:
-            return "", self.upload.data_url
-        if preset := preset_url(self.value):
-            return "", preset
-        is_uploaded = is_uploaded_avatar(self.value)
-        if is_uploaded:
-            return "", assets.uploaded_avatar_url(self.value) or (
-                assets.default_avatar_url or ""
-            )
-        background = assets.background_url(self.selected_background, size=size) or ""
-        character = assets.character_url(self.selected_character, size=size) or ""
-        if not background and not character:
-            return "", assets.avatar_url(self.value, size=size) or (
-                assets.default_avatar_url or ""
-            )
-        return background, character
-
     def _update_previews(self) -> None:
-        """Refreshes the small and the large previews of the current choice."""
-        background, character = self._preview_sources(64)
-        self.__btn_bg.set_source(background)
-        self.__btn_bg.set_visibility(bool(background))
-        self.__btn_char.set_source(character)
-        self.__btn_char.set_visibility(bool(character))
-        if self.__large_bg is not None:
-            background, character = self._preview_sources(128)
-            self.__large_bg.set_source(background)
-            self.__large_bg.set_visibility(bool(background))
-            if self.__large_char is not None:
-                self.__large_char.set_source(character)
-                self.__large_char.set_visibility(bool(character))
+        """Show the same image in both previews."""
+        source = self.upload.data_url if self.upload else self.__state.assets.avatar_url(self.value)
+        for preview in (self.__small_preview, self.__large_preview):
+            preview.set_source(source or "")
+            preview.set_visibility(bool(source))
 
     def _fill_panel(self) -> None:
         """Draws the preview, presets and upload area."""
@@ -567,15 +507,9 @@ class AvatarPicker:
                 with ui.element("div").classes(
                     "relative overflow-hidden rounded-lg shadow border border-gray-300"
                 ).style("width: 128px; height: 128px; min-width: 128px; min-height: 128px;"):
-                    background, character = self._preview_sources(128)
-                    self.__large_bg = ui.image(background).classes(
+                    self.__large_preview = ui.image("").classes(
                         "absolute inset-0 w-full h-full"
                     ).style("object-fit: cover;")
-                    self.__large_bg.set_visibility(bool(background))
-                    self.__large_char = ui.image(character).classes(
-                        "absolute inset-0 w-full h-full"
-                    ).style("object-fit: cover;")
-                    self.__large_char.set_visibility(bool(character))
 
             with ui.column().classes("w-full gap-2"):
                 ui.label(state.translate("account.presets")).classes(
@@ -704,8 +638,8 @@ class AvatarPicker:
         """Apply a complete vector portrait."""
         self.upload = None
         self.value = key
-        self._update_previews()
         self._fill_panel()
+        self._update_previews()
         if self.__on_change is not None:
             self.__on_change(key)
 

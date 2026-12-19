@@ -34,19 +34,11 @@ def test_the_images_of_the_project_are_found() -> None:
     """The images shipped with the project are listed."""
     library = AssetLibrary(images_directory())
 
-    assert library.manifest is not None
-    assert library.characters
-    assert library.backgrounds
-    assert library.characters_archetypes
-    assert library.backgrounds_archetypes
     assert library.avatars
     assert library.illustrations
-    assert library.default_background is not None
-    assert library.default_character is not None
     assert library.default_avatar == "avatar_default.svg"
     assert library.default_avatar_file == "avatar_default.svg"
     assert library.default_avatar_url == f"{IMAGES_URL_PREFIX}/avatars/avatar_default.svg"
-    assert library.default_composite_avatar is not None
     assert library.default_illustration == DEFAULT_ILLUSTRATION_FILE_NAME
     assert library.default_illustration_file == DEFAULT_ILLUSTRATION_FILE_NAME
     assert (
@@ -55,38 +47,11 @@ def test_the_images_of_the_project_are_found() -> None:
     )
 
 
-def test_avatar_urls_resolution() -> None:
-    """Resolves background, character, default SVG and composite avatar URLs."""
+def test_preset_resolution() -> None:
+    """A preset is self-contained and unknown keys use the neutral image."""
     library = AssetLibrary(images_directory())
-    bg_key = library.default_background
-    char_key = library.default_character
-
-    assert bg_key is not None
-    assert char_key is not None
-
-    bg_url = library.background_url(bg_key, size=64)
-    assert bg_url is not None
-    assert f"/backgrounds/{bg_key}/64.webp" in bg_url
-
-    char_url = library.character_url(char_key, size=128)
-    assert char_url is not None
-    assert f"/characters/{char_key}/128.webp" in char_url
-
-    avatar_bg, avatar_char = library.avatar_urls(f"{bg_key}:{char_key}", size=32)
-    assert avatar_bg == library.background_url(bg_key, size=32)
-    assert avatar_char == library.character_url(char_key, size=32)
-
-    # Default SVG resolution and fallback
-    svg_bg, svg_char = library.avatar_urls("avatar_default.svg", size=32)
-    assert svg_bg is None
-    assert svg_char == f"{IMAGES_URL_PREFIX}/avatars/avatar_default.svg"
-    assert library.avatar_url("avatar_default.svg") == f"{IMAGES_URL_PREFIX}/avatars/avatar_default.svg"
-    assert library.avatar_url("avatar_default") == f"{IMAGES_URL_PREFIX}/avatars/avatar_default.svg"
-
-    # Split avatar
-    assert library.split_avatar(f"{bg_key}:{char_key}") == (bg_key, char_key)
-    assert library.split_avatar(None) == (None, None)
-    assert library.split_avatar("avatar_default.svg") == (None, None)
+    assert (library.avatar_url("preset:green:rook") or "").startswith("data:image/svg+xml,")
+    assert library.avatar_url("preset:green:unknown") == library.default_avatar_url
 
 
 def test_the_images_are_sorted(tmp_path: Path) -> None:

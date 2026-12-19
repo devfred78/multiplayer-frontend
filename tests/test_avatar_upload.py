@@ -220,7 +220,6 @@ def test_the_asset_library_resolves_uploaded_avatars(tmp_path: Path) -> None:
     version = f"{details.st_mtime_ns}-{details.st_size}"
     expected = f"{IMAGES_URL_PREFIX}/avatars/{REFERENCE}?v={version}"
     assert library.uploaded_avatar_url(REFERENCE) == expected
-    assert library.avatar_urls(REFERENCE) == (None, expected)
     assert library.avatar_url(REFERENCE) == expected
     assert library.uploaded_avatar_url("users/unknown/avatar.png") is None
 

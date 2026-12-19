@@ -505,11 +505,7 @@ GAME_DELETED_NOTIFICATION = "GAME_DELETED"
 AVATARS_DIR_NAME = "avatars"
 SITE_ICONS_DIR_NAME = "site-icons"
 ILLUSTRATIONS_DIR_NAME = "illustrations"
-MASTERS_DIR_NAME = "masters"
-BACKGROUNDS_DIR_NAME = "backgrounds"
-CHARACTERS_DIR_NAME = "characters"
 USERS_AVATARS_DIR_NAME = "users"
-MANIFEST_FILE_NAME = "manifest.json"
 
 # Prefix of the configuration values referencing an uploaded avatar. The rest
 # of the value is `<user UUID>/<file name>` under `avatars/users/`.
@@ -555,12 +551,6 @@ DEFAULT_AVATAR_FILE_NAME = "avatar_default.svg"
 
 # Name of the default illustration file for groups and games.
 DEFAULT_ILLUSTRATION_FILE_NAME = "game_group_default.png"
-
-# Resolutions of the generated avatar variants (square, in pixels).
-AVATAR_VARIANT_SIZES = (32, 64, 128, 256, 512, 1024)
-
-# Minimum side size, in pixels, for a master image.
-MIN_MASTER_IMAGE_SIZE = 1024
 
 # URL prefix under which the images directory is published by the web server.
 IMAGES_URL_PREFIX = "/images"

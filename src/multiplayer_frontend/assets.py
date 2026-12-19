@@ -4,9 +4,6 @@ The images are stored outside of the package, in the `images/` directory of
 the project: the player avatars in the `avatars/` subdirectory and the group
 illustrations in the `illustrations/` subdirectory.
 
-The `avatars/` directory contains `manifest.json`, `backgrounds/`, `characters/`
-and `masters/` subdirectories according to the avatar specifications.
-
 This module lists the available images and resolves which illustration must
 be displayed for a group or for a game. A game with no illustration of its own
 inherits the illustration of its group, as required by the specifications.
@@ -14,23 +11,17 @@ inherits the illustration of its group, as required by the specifications.
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
-from typing import Any
 
 from .avatar_presets import preset_url
 from .avatar_upload import is_uploaded_avatar, relative_path
 from .constants import (
-    AVATAR_VARIANT_SIZES,
     AVATARS_DIR_NAME,
-    BACKGROUNDS_DIR_NAME,
-    CHARACTERS_DIR_NAME,
     DEFAULT_AVATAR_FILE_NAME,
     DEFAULT_ILLUSTRATION_FILE_NAME,
     ILLUSTRATIONS_DIR_NAME,
     IMAGES_URL_PREFIX,
-    MANIFEST_FILE_NAME,
     SITE_ICONS_DIR_NAME,
     images_directory,
 )
@@ -60,43 +51,7 @@ class AssetLibrary:
                 Defaults to `None`.
         """
         self.root: Path = root if root is not None else images_directory()
-        self.__manifest: dict[str, Any] | None = None
-        self.__manifest_loaded: bool = False
 
-    # ------------------------------------------------------------------ #
-    # Manifest loading
-    # ------------------------------------------------------------------ #
-    def _load_manifest(self) -> dict[str, Any] | None:
-        """Loads and caches the avatar manifest.json if present.
-
-        Returns:
-            dict[str, Any] | None: The parsed manifest dictionary, or `None`
-            when the manifest file does not exist or cannot be parsed.
-        """
-        if self.__manifest_loaded:
-            return self.__manifest
-
-        manifest_path = self.root / AVATARS_DIR_NAME / MANIFEST_FILE_NAME
-        if manifest_path.is_file():
-            try:
-                self.__manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            except Exception:
-                logger.exception("Failed to parse avatar manifest at '%s'.", manifest_path)
-                self.__manifest = None
-        else:
-            self.__manifest = None
-
-        self.__manifest_loaded = True
-        return self.__manifest
-
-    @property
-    def manifest(self) -> dict[str, Any] | None:
-        """The parsed avatar manifest, if available."""
-        return self._load_manifest()
-
-    # ------------------------------------------------------------------ #
-    # Listing
-    # ------------------------------------------------------------------ #
     def _names(self, subdirectory: str) -> tuple[str, ...]:
         """Lists the image file names of a subdirectory.
 
@@ -120,82 +75,6 @@ class AssetLibrary:
         )
 
     @property
-    def characters_archetypes(self) -> tuple[dict[str, str], ...]:
-        """The list of character archetypes defined in the manifest."""
-        manifest = self.manifest
-        if manifest and isinstance(manifest.get("characters_archetypes"), list):
-            return tuple(manifest["characters_archetypes"])
-        return ()
-
-    @property
-    def backgrounds_archetypes(self) -> tuple[dict[str, str], ...]:
-        """The list of background archetypes defined in the manifest."""
-        manifest = self.manifest
-        if manifest and isinstance(manifest.get("backgrounds_archetypes"), list):
-            return tuple(manifest["backgrounds_archetypes"])
-        return ()
-
-    @property
-    def characters(self) -> tuple[str, ...]:
-        """The identifiers (archetype/reference) of available characters."""
-        manifest = self.manifest
-        if manifest and isinstance(manifest.get("characters"), list):
-            return tuple(
-                f"{item['archetype_id']}/{item['reference']}"
-                for item in manifest["characters"]
-                if isinstance(item, dict) and "archetype_id" in item and "reference" in item
-            )
-
-        # Fallback to scanning characters directory if manifest is absent
-        char_dir = self.root / AVATARS_DIR_NAME / CHARACTERS_DIR_NAME
-        if char_dir.is_dir():
-            result: list[str] = []
-            for arch in sorted(char_dir.iterdir()):
-                if arch.is_dir():
-                    for ref in sorted(arch.iterdir()):
-                        if ref.is_dir():
-                            result.append(f"{arch.name}/{ref.name}")
-            if result:
-                return tuple(result)
-        return ()
-
-    @property
-    def backgrounds(self) -> tuple[str, ...]:
-        """The identifiers (archetype/reference) of available backgrounds."""
-        manifest = self.manifest
-        if manifest and isinstance(manifest.get("backgrounds"), list):
-            return tuple(
-                f"{item['archetype_id']}/{item['reference']}"
-                for item in manifest["backgrounds"]
-                if isinstance(item, dict) and "archetype_id" in item and "reference" in item
-            )
-
-        # Fallback to scanning backgrounds directory if manifest is absent
-        bg_dir = self.root / AVATARS_DIR_NAME / BACKGROUNDS_DIR_NAME
-        if bg_dir.is_dir():
-            result: list[str] = []
-            for arch in sorted(bg_dir.iterdir()):
-                if arch.is_dir():
-                    for ref in sorted(arch.iterdir()):
-                        if ref.is_dir():
-                            result.append(f"{arch.name}/{ref.name}")
-            if result:
-                return tuple(result)
-        return ()
-
-    @property
-    def default_background(self) -> str | None:
-        """The first available background identifier, or `None`."""
-        bgs = self.backgrounds
-        return bgs[0] if bgs else None
-
-    @property
-    def default_character(self) -> str | None:
-        """The first available character identifier, or `None`."""
-        chars = self.characters
-        return chars[0] if chars else None
-
-    @property
     def default_avatar_file(self) -> str | None:
         """The default avatar SVG file name if present on disk, or `None`."""
         if (self.root / AVATARS_DIR_NAME / DEFAULT_AVATAR_FILE_NAME).is_file():
@@ -210,30 +89,8 @@ class AssetLibrary:
         return None
 
     @property
-    def default_composite_avatar(self) -> str | None:
-        """The default composite avatar (background:character), or `None`."""
-        default_bg = self.default_background
-        default_char = self.default_character
-        if default_bg and default_char:
-            return f"{default_bg}:{default_char}"
-        return default_char
-
-    @property
     def avatars(self) -> tuple[str, ...]:
-        """The available player avatar identifiers or legacy file names.
-
-        Returns:
-            tuple[str, ...]: The sorted avatar identifiers.
-        """
-        # If manifest or structured directories exist, return composite avatar strings
-        chars = self.characters
-        default_bg = self.default_background
-        if chars and default_bg:
-            return tuple(f"{default_bg}:{char}" for char in chars)
-        if chars:
-            return chars
-
-        # Otherwise fallback to legacy flat files in avatars/
+        """List standalone avatar files."""
         return self._names(AVATARS_DIR_NAME)
 
     @property
@@ -247,20 +104,9 @@ class AssetLibrary:
 
     @property
     def default_avatar(self) -> str | None:
-        """The avatar used when the user did not choose one, or for temporary players.
-
-        Returns:
-            str | None: The default avatar file name (such as `avatar_default.svg`),
-            or the default composite avatar key, or `None`.
-        """
+        """Return the neutral SVG or the first available standalone image."""
         if self.default_avatar_file:
             return DEFAULT_AVATAR_FILE_NAME
-        default_bg = self.default_background
-        default_char = self.default_character
-        if default_bg and default_char:
-            return f"{default_bg}:{default_char}"
-        if default_char:
-            return default_char
         avatars = self._names(AVATARS_DIR_NAME)
         return avatars[0] if avatars else None
 
@@ -306,80 +152,6 @@ class AssetLibrary:
     # ------------------------------------------------------------------ #
     # URL resolution
     # ------------------------------------------------------------------ #
-    def _closest_variant_size(self, size: int) -> int:
-        """Finds the closest available variant size in AVATAR_VARIANT_SIZES.
-
-        Args:
-            size (int): Target pixel size.
-
-        Returns:
-            int: The closest supported variant size (32, 64, 128, 256, 512, 1024).
-        """
-        return min(AVATAR_VARIANT_SIZES, key=lambda s: abs(s - size))
-
-    def background_url(self, name: str | None, size: int = 32) -> str | None:
-        """Returns the URL of a background variant.
-
-        Args:
-            name (str | None): Background key (e.g. 'blue/001') or None.
-            size (int): Image dimension in pixels. Defaults to 32.
-
-        Returns:
-            str | None: The URL to the background image, or `None`.
-        """
-        target = name if (name and name in self.backgrounds) else self.default_background
-        if target is None:
-            return None
-        variant_size = self._closest_variant_size(size)
-        return f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{BACKGROUNDS_DIR_NAME}/{target}/{variant_size}.webp"
-
-    def character_url(self, name: str | None, size: int = 32) -> str | None:
-        """Returns the URL of a character variant.
-
-        Args:
-            name (str | None): Character key (e.g. 'alchemist/001') or None.
-            size (int): Image dimension in pixels. Defaults to 32.
-
-        Returns:
-            str | None: The URL to the character image, or `None`.
-        """
-        target = name if (name and name in self.characters) else self.default_character
-        if target is None:
-            # Fallback to legacy flat file if available
-            legacy_names = self._names(AVATARS_DIR_NAME)
-            if name in legacy_names or self.default_avatar in legacy_names:
-                return self._url(AVATARS_DIR_NAME, name, legacy_names, self.default_avatar)
-            return None
-        variant_size = self._closest_variant_size(size)
-        return f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{CHARACTERS_DIR_NAME}/{target}/{variant_size}.webp"
-
-    def split_avatar(self, avatar: str | None) -> tuple[str | None, str | None]:
-        """Splits an avatar string into background and character keys.
-
-        Args:
-            avatar (str | None): Composite avatar string (e.g. 'blue/001:alchemist/001').
-
-        Returns:
-            tuple[str | None, str | None]: (background_key, character_key), or
-            (None, None) when the avatar is not composite or recognized.
-        """
-        if not avatar or avatar == DEFAULT_AVATAR_FILE_NAME or avatar == "avatar_default":
-            return None, None
-
-        if ":" in avatar:
-            bg_key, char_key = avatar.split(":", 1)
-            bg = bg_key if bg_key in self.backgrounds else None
-            char = char_key if char_key in self.characters else None
-            return bg, char
-
-        # If not composite, check if it matches a background or character
-        if avatar in self.characters:
-            return self.default_background, avatar
-        if avatar in self.backgrounds:
-            return avatar, self.default_character
-
-        return None, None
-
     def uploaded_avatar_url(self, reference: str | None) -> str | None:
         """Returns the URL of an avatar uploaded by a user.
 
@@ -446,68 +218,13 @@ class AssetLibrary:
             f"{IMAGES_URL_PREFIX}/{SITE_ICONS_DIR_NAME}/{reference}?v={version}"
         )
 
-    def avatar_urls(
-        self, avatar: str | None, size: int = 32
-    ) -> tuple[str | None, str | None]:
-        """Returns the background and character URLs for a composite avatar.
-
-        Args:
-            avatar (str | None): Composite avatar string, SVG name, legacy
-                avatar name, or reference to an uploaded image.
-            size (int): Image size in pixels. Defaults to 32.
-
-        Returns:
-            tuple[str | None, str | None]: (background_url, character_url). An
-            uploaded image is returned as the character URL, without a
-            background, since it is a complete illustration.
-        """
-        if preset := preset_url(avatar):
-            return None, preset
-        if is_uploaded_avatar(avatar):
-            return None, self.uploaded_avatar_url(avatar)
-
-        default_name = avatar == DEFAULT_AVATAR_FILE_NAME or avatar == "avatar_default"
-        if default_name and self.default_avatar_url:
-            return None, self.default_avatar_url
-
-        # If legacy flat image file exists, return (None, avatar_url)
-        legacy_names = self._names(AVATARS_DIR_NAME)
-        if avatar and avatar in legacy_names:
-            return None, f"{IMAGES_URL_PREFIX}/{AVATARS_DIR_NAME}/{avatar}"
-
-        bg_key, char_key = self.split_avatar(avatar)
-        bg_url = self.background_url(bg_key, size=size) if bg_key else None
-        char_url = self.character_url(char_key, size=size) if char_key else None
-        if bg_url is None and char_url is None and self.default_avatar_url:
-            return None, self.default_avatar_url
-        return bg_url, char_url
-
-    def avatar_url(self, name: str | None, size: int = 32) -> str | None:
-        """Returns the URL of an avatar (character, default SVG, legacy image or upload).
-
-        Args:
-            name (str | None): The file name, composite key or uploaded image
-                reference of the avatar.
-            size (int): Image size in pixels. Defaults to 32.
-
-        Returns:
-            str | None: The URL to use in the interface, or `None`.
-        """
+    def avatar_url(self, name: str | None) -> str | None:
+        """Resolve a vector preset, personal upload or standalone image."""
         if preset := preset_url(name):
             return preset
         if is_uploaded_avatar(name):
             return self.uploaded_avatar_url(name) or self.default_avatar_url
-
-        default_name = name == DEFAULT_AVATAR_FILE_NAME or name == "avatar_default"
-        if default_name and self.default_avatar_url:
-            return self.default_avatar_url
-
-        legacy_names = self._names(AVATARS_DIR_NAME)
-        if legacy_names and (name in legacy_names or not self.characters):
-            return self._url(AVATARS_DIR_NAME, name, legacy_names, self.default_avatar)
-
-        _, char_url = self.avatar_urls(name, size=size)
-        return char_url or self.background_url(name, size=size) or self.default_avatar_url
+        return self._url(AVATARS_DIR_NAME, name, self.avatars, self.default_avatar)
 
     def illustration_url(self, name: str | None) -> str | None:
         """Returns the URL of an illustration.
