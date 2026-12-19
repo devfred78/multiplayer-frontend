@@ -21,7 +21,7 @@ ENV UV_LINK_MODE=copy \
 # a build argument. This default only applies to local builds made without
 # --build-arg; change it to build against another tag or commit of
 # https://github.com/devfred78/multiplayer.
-ARG MULTIPLAYER_REF=v3.0.1
+ARG MULTIPLAYER_REF=v3.6.0
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates git \

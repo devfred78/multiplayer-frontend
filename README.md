@@ -1,6 +1,8 @@
 # Multiplayer Frontend
 
-Web interface to access a server created by the [`multiplayer`](https://github.com/devfred78/multiplayer) library (version 3.3 or newer, see the [releases](https://github.com/devfred78/multiplayer/releases)).
+Multiplayer Frontend 1.4.0 provides a web interface for a multiplayer game
+server. It requires the [`multiplayer` Python library](https://github.com/devfred78/multiplayer/releases)
+version 3.6.0 or newer.
 
 ## About
 
@@ -16,7 +18,8 @@ interface: changes made in one tab are immediately visible in the others. It is
 not designed to expose a multiplayer server to several distinct users: the
 accounts it manages are the accounts of the game server itself.
 
-Unlike a classic web application, no database and no user session are involved.
+Only give trusted users access to the web interface. All connected browsers
+share the same game server login and permissions. The frontend needs no database.
 The interface talks to the server through the `multiplayer` client protocol and
 keeps its own preferences and local data in three small JSON files (see
 [Configuration files](#configuration-files)).
@@ -38,13 +41,17 @@ keeps its own preferences and local data in three small JSON files (see
   join, leave, configure, etc.). Games created by the local user are framed in
   gold.
 - **Administration**: management of server accounts and roles, groups, games
-  and server settings, with the menus adapted to the access level of the
-  connected user.
+  and server settings, with a collapsible drawer that shows actions available
+  to the connected user. Server administrators can also edit the list of
+  administrators for each group.
 - **Templates**: creation of players and games from the templates offered by
   the server, when it supports them.
-- **Avatars**: automatic generation of an avatar, or upload of an image with
-  interactive cropping. Uploaded images are stored with the other images of the
-  frontend.
+- **Avatars and illustrations** ? Choose a board game portrait or upload and
+  crop an avatar. When creating a group or game, preview a preset illustration
+  or upload your own. Game creators and authorised administrators can also
+  change the illustration later.
+- **Site appearance** ? Customise the site name, icon and banner colour for
+  each server profile.
 - **Internationalisation**: the interface is available in English and French;
   the selected language is stored as a local preference.
 - **Embedded web server**: the interface is served by NiceGUI on a configurable
@@ -52,8 +59,16 @@ keeps its own preferences and local data in three small JSON files (see
 
 ## Running locally
 
-Python 3.14 or newer is required, together with the `multiplayer` library. With
-[uv](https://docs.astral.sh/uv/) installed:
+Use Python 3.14 or newer and [uv](https://docs.astral.sh/uv/). The project
+loads `multiplayer` as an editable dependency from `../multiplayer`. From the
+frontend repository root, run the following command if you do not already
+have a compatible checkout there.
+
+```sh
+git clone --branch v3.6.0 https://github.com/devfred78/multiplayer.git ../multiplayer
+```
+
+Then install the dependencies and start the frontend.
 
 ```sh
 uv sync
@@ -85,7 +100,7 @@ ignored by Git:
 | `server/` | Persistence of the first server (`multiplayer.json`, when enabled) |
 | `server2/` | Persistence of the second server, seeded on its first start |
 | `frontend/` | The three configuration files and their migration archives |
-| `images/` | Shipped illustrations and avatars, plus the avatars uploaded from the interface |
+| `images/` | Shipped illustrations and avatars, plus uploaded images |
 
 Data written by former versions directly in `scripts/` and in `images/avatars/users/`
 is moved or copied into these subdirectories on start-up. The root of the data
@@ -153,35 +168,40 @@ and is generally not reliable from a container: prefer an explicit
 
 ### Configuration files
 
-The frontend persists its data in three JSON files under `/data`:
+The Docker volume mounted at `/data` contains the following files and directories.
 
 | File | Content |
 | --- | --- |
-| `frontend-server.json` | Connection to the multiplayer server, and the preferences of the profile (language, site name and icon shown in the browser, maximum avatar size) |
+| `frontend-server.json` | Connection to the multiplayer server, and the preferences of the profile (language, site name, banner colour, site icon, maximum avatar size) |
 | `frontend-settings.json` | Preferences shared by all the profiles (available languages) and the index of the profiles |
-| `frontend-data.json` | Accounts, groups and games |
+| `frontend-data.json` | Accounts, groups, games and local image references |
+| `images/` | Bundled assets, uploaded avatars and illustrations |
 | `profiles/<id>/` | One directory per server profile created after the first one, holding its own `frontend-server.json` and `frontend-data.json` |
 
 The server connection, the preferences and the accounts, groups and games
 belong to a *server profile*: the first profile keeps the two files above, as in former versions,
 and each other server used has its own directory in `profiles/`. The
 settings file (`frontend-settings.json`) is shared by all the profiles and
-holds their index. The language, the site name, the site icon and the maximum
-avatar size are customised independently for each server.
+holds their index. Each server has its own language, site name, banner colour,
+site icon and avatar upload size limit.
 
 A former single `frontend.json` is detected at start-up, split into these
 three files and archived as `frontend.json.migrated-<timestamp>`. Their paths
 can be overridden individually with `MULTIPLAYER_FRONTEND_SERVER_CONFIG`,
 `MULTIPLAYER_FRONTEND_SETTINGS_CONFIG` and `MULTIPLAYER_FRONTEND_DATA_CONFIG`.
 Keep the whole `/data` directory between updates: it also holds the images,
-including uploaded avatars.
+including uploaded avatars and illustrations.
 
-To build the image locally against a specific `multiplayer` version (the
-Dockerfile default is used when the argument is omitted):
+### Building the Docker image locally
+
+Local builds use `multiplayer` version `v3.6.0` by default.
 
 ```sh
-docker build --build-arg MULTIPLAYER_REF=v3.0.1 -t multiplayer-frontend .
+docker build -t multiplayer-frontend .
 ```
+
+To use another compatible tag or commit, pass `--build-arg MULTIPLAYER_REF=<ref>`
+to `docker build`.
 
 Detailed English installation guides for Synology NAS are available in
 `public-doc/`: `docker-synology-dsm7.1.md` (DSM 7.1, Docker package) and
@@ -201,8 +221,8 @@ This project builds on the work of the following libraries and their authors:
   [Tailwind CSS](https://tailwindcss.com/) (Adam Wathan and contributors).
 - [Pillow](https://github.com/python-pillow/Pillow) — the friendly fork by
   Jeffrey "Alex" Clark and contributors of the original Python Imaging Library
-  by Fredrik Lundh: image handling, in particular avatar generation and
-  cropping of uploaded images.
+  by Fredrik Lundh: image handling, including resizing and cropping
+  uploaded images.
 
 Thanks also to the contributors of the development tools used in this
 repository: [pytest](https://github.com/pytest-dev/pytest),
