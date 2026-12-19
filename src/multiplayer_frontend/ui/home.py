@@ -689,7 +689,7 @@ class HomeArea:
         self,
         name: str,
         title_key: str,
-        saved_key: str,
+        saved_key: str | None,
         current: str | None,
         allowed: Callable[[], bool],
         store: Callable[[str], None],
@@ -701,20 +701,62 @@ class HomeArea:
         with ui.dialog() as dialog, ui.card().classes("w-[30rem]"):
             dialog.on("hide", dialog.delete)
             ui.label(state.translate(title_key)).classes("text-lg font-medium")
-            ui.label(name).classes("text-sm text-gray-600")
+            if name:
+                ui.label(name).classes("text-sm text-gray-600")
             picker = ImagePicker(state, None, state.assets.illustrations, current)
 
             def save() -> None:
                 dialog.close()
                 if allowed() and picker.value and picker.value in state.assets.illustrations:
                     store(picker.value)
-                    ui.notify(state.translate(saved_key))
-                    self.__on_change()
+                    if saved_key:
+                        ui.notify(state.translate(saved_key))
+                        self.__on_change()
 
             with ui.row().classes("w-full justify-end"):
                 ui.button(state.translate("common.cancel"), on_click=dialog.close).props("flat")
-                ui.button(state.translate("common.save"), on_click=save)
+                action = "common.save" if saved_key else "common.confirm"
+                ui.button(state.translate(action), on_click=save)
         dialog.open()
+
+    def _creation_image(
+        self, name: ui.input, group: ui.select | None = None
+    ) -> Callable[[], str | None]:
+        """Preview the inherited image but submit only an explicit choice."""
+        state = self.__state
+        selected: str | None = None
+        title = "new_game.illustration" if group is not None else "new_group.illustration"
+
+        def current() -> str | None:
+            if selected is None and group is not None and group.value:
+                return state.config.group_illustration(group.value)
+            return selected
+
+        def refresh() -> None:
+            preview.set_source(state.assets.illustration_url(current()) or "")
+
+        def choose(image: str) -> None:
+            nonlocal selected
+            selected = image
+            refresh()
+
+        def open_picker() -> None:
+            self._open_image_picker(
+                name.value or "", title, None, current(),
+                lambda: not preview.is_deleted, choose,
+            )
+
+        label = state.translate(title)
+        with ui.column().classes("gap-1"):
+            ui.label(label).classes("text-sm text-gray-600")
+            preview = editable_image(
+                state.assets.illustration_url(current()), label,
+                "new-game-image" if group is not None else "new-group-image",
+                open_picker,
+            )
+        if group is not None:
+            group.on_value_change(refresh)
+        return lambda: selected
 
     def _open_group_management(self, group: GroupSummary) -> None:
         """Opens the window used to manage a group.
@@ -1643,11 +1685,7 @@ class HomeArea:
                     ui.label(state.translate("new_game.player_template_hint")).classes(
                         "text-xs text-gray-500"
                     )
-            illustration = ImagePicker(
-                state,
-                state.translate("new_game.illustration"),
-                state.assets.illustrations,
-            )
+            selected_image = self._creation_image(name, group)
 
             def uses_game_form(group_id: str) -> bool:
                 """Tells whether the games of a group are created from a form.
@@ -1753,7 +1791,7 @@ class HomeArea:
                         # sent alongside is only required by the protocol.
                         title or (chosen.name if chosen is not None else group_id),
                         group_id=group_id,
-                        illustration=illustration.value,
+                        illustration=selected_image(),
                         game_factory_values=values,
                     ),
                     failure_key="new_game.failed",
@@ -1811,7 +1849,7 @@ class HomeArea:
                         group_id=group.value or None,
                         group_password=group_password,
                         password=password.value or None,
-                        illustration=illustration.value,
+                        illustration=selected_image(),
                         min_players=minimum,
                         max_players=maximum,
                         max_observers=int(max_observers.value)
@@ -1881,11 +1919,7 @@ class HomeArea:
                 ui.label(state.translate("new_group.game_template_hint")).classes(
                     "text-xs text-gray-500"
                 )
-            illustration = ImagePicker(
-                state,
-                state.translate("new_group.illustration"),
-                state.assets.illustrations,
-            )
+            selected_image = self._creation_image(name)
 
             async def create() -> None:
                 """Creates the group with the values of the area."""
@@ -1903,7 +1937,7 @@ class HomeArea:
                     lambda: state.create_group(
                         title,
                         password=password.value or None,
-                        illustration=illustration.value,
+                        illustration=selected_image(),
                         game_factory_template_id=template_id,
                     ),
                     failure_key="new_group.failed",

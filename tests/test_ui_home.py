@@ -26,6 +26,7 @@ from conftest import (
     value_of,
     wait_for_button,
 )
+from nicegui import ui
 from nicegui.testing.user import User
 
 from multiplayer_frontend.constants import (
@@ -367,6 +368,13 @@ async def test_a_game_is_created_from_the_new_game_area(
     await fill(ui_user, ui_state.translate("new_game.name"), name)
     await fill(ui_user, ui_state.translate("new_game.min_players"), 2)
     await fill(ui_user, ui_state.translate("new_game.max_players"), 2)
+    image, other = ui_state.assets.illustrations[:2]
+    ui_user.find("new-game-image").click()
+    await click_image(ui_user, ui_state.assets.illustration_url(image) or "")
+    await press(ui_user, ui_state.translate("common.confirm"))
+    ui_user.find("new-game-image").click()
+    await click_image(ui_user, ui_state.assets.illustration_url(other) or "")
+    await press(ui_user, ui_state.translate("common.cancel"))
     await press(ui_user, ui_state.translate("common.create"))
 
     await notified(ui_user, ui_state.translate("new_game.created", name=name))
@@ -375,6 +383,7 @@ async def test_a_game_is_created_from_the_new_game_area(
     assert created.min_players == 2
     assert created.max_players == 2
     assert created.game_id in ui_state.created_game_ids()
+    assert ui_state.config.game_illustration(created.game_id) == image
     await ui_user.should_see(name)
     await ui_user.should_not_see(ui_state.translate("new_game.title"))
 
@@ -465,10 +474,19 @@ async def test_a_group_is_created_from_the_new_group_area(
     await press(ui_user, ui_state.translate("home.new_group"))
     await ui_user.should_see(ui_state.translate("new_group.title"))
     await fill(ui_user, ui_state.translate("new_group.name"), name)
+    image, other = ui_state.assets.illustrations[:2]
+    ui_user.find("new-group-image").click()
+    await click_image(ui_user, ui_state.assets.illustration_url(image) or "")
+    await press(ui_user, ui_state.translate("common.confirm"))
+    ui_user.find("new-group-image").click()
+    await click_image(ui_user, ui_state.assets.illustration_url(other) or "")
+    await press(ui_user, ui_state.translate("common.cancel"))
     await press(ui_user, ui_state.translate("common.create"))
 
     await notified(ui_user, ui_state.translate("new_group.created", name=name))
     await eventually(lambda: any(group.name == name for group in ui_state.groups))
+    created = next(group for group in ui_state.groups if group.name == name)
+    assert ui_state.config.group_illustration(created.group_id) == image
     await ui_user.should_see(name)
 
 
@@ -1429,3 +1447,31 @@ async def test_guest_game_image_dismissal_and_permission_change(
     ui_state.connect(running_server.host, running_server.port)
     await press(ui_user, ui_state.translate("common.save"))
     assert ui_state.config.game_illustration(game_id) is None
+
+
+async def test_new_game_previews_group_image_without_copying_it(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Switching groups updates the preview and keeps inheritance on creation."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    first, second = ui_state.assets.illustrations[:2]
+    groups = [
+        ui_state.create_group(unique_name("group"), illustration=image)
+        for image in (first, second)
+    ]
+    await ui_user.open("/")
+    await press(ui_user, ui_state.translate("home.new_game"))
+    await ui_user.should_see("new-game-image")
+    button = next(iter(ui_user.find("new-game-image").elements))
+    preview = next(child for child in button if isinstance(child, ui.image))
+    for group_id, image in zip(groups, (first, second), strict=True):
+        await fill(ui_user, ui_state.translate("new_game.group"), group_id)
+        assert preview.source == ui_state.assets.illustration_url(image)
+    name = unique_name("game")
+    await fill(ui_user, ui_state.translate("new_game.name"), name)
+    await press(ui_user, ui_state.translate("common.create"))
+    await notified(ui_user, ui_state.translate("new_game.created", name=name))
+    game = next(game for game in ui_state.games if game.name == name)
+    assert ui_state.config.game_illustration(game.game_id) is None
+    assert ui_state.illustration_of_game(game) == second
