@@ -19,6 +19,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from .avatar_presets import preset_url
 from .avatar_upload import is_uploaded_avatar, relative_path
 from .constants import (
     AVATAR_VARIANT_SIZES,
@@ -460,6 +461,8 @@ class AssetLibrary:
             uploaded image is returned as the character URL, without a
             background, since it is a complete illustration.
         """
+        if preset := preset_url(avatar):
+            return None, preset
         if is_uploaded_avatar(avatar):
             return None, self.uploaded_avatar_url(avatar)
 
@@ -490,6 +493,8 @@ class AssetLibrary:
         Returns:
             str | None: The URL to use in the interface, or `None`.
         """
+        if preset := preset_url(name):
+            return preset
         if is_uploaded_avatar(name):
             return self.uploaded_avatar_url(name) or self.default_avatar_url
 

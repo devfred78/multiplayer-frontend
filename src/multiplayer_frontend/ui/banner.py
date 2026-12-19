@@ -3,19 +3,13 @@
 from functools import lru_cache
 from urllib.parse import quote
 
-_PALETTES = {
-    "blue": ("#102f60", "#168db6"),
-    "green": ("#063e40", "#26a574"),
-    "purple": ("#342057", "#9756c6"),
-    "red": ("#630f35", "#db4653"),
-    "orange": ("#883317", "#ef942e"),
-}
+from ..banner_colors import PALETTES
 
 
 @lru_cache
 def banner_style(color: str) -> str:
     """Scale a repeating vector scene to the full height of its container."""
-    dark, light = _PALETTES[color]
+    dark, light = PALETTES[color]
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 160" width="800" height="160">
     <defs>
       <linearGradient id="felt" x2="0" y2="1">

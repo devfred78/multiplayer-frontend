@@ -14,12 +14,14 @@ from typing import Any
 from nicegui import run, ui
 
 from ..assets import AssetLibrary
+from ..avatar_presets import PIECES, preset_url
 from ..avatar_upload import (
     UploadedAvatar,
     is_uploaded_avatar,
     normalize_image,
     validate_avatar,
 )
+from ..banner_colors import PALETTES
 from ..constants import (
     BYTES_PER_MB,
     SITE_ICON_OUTPUT_SIZE,
@@ -442,18 +444,7 @@ def render_avatar(
 class AvatarPicker:
     """Button opening a highlighted area to choose an avatar.
 
-    The button displays the current choice with a small preview, and pressing
-    it reveals a larger preview, a zone to upload a personal image, and two
-    sub-zones with thumbnails for the background and the character of a
-    catalog avatar.
-
-    Attributes:
-        value (str | None): The encoded selected avatar, or the reference of
-            an uploaded image.
-        selected_background (str | None): The selected background identifier.
-        selected_character (str | None): The selected character identifier.
-        upload (UploadedAvatar | None): The image selected by the user, still
-            waiting to be stored when the window is saved.
+    Choose a themed game piece or crop a personal image.
     """
 
     def __init__(
@@ -485,7 +476,10 @@ class AvatarPicker:
         bg_init, char_init = assets.split_avatar(value)
         self.selected_background: str | None = bg_init or assets.default_background
         self.selected_character: str | None = char_init or assets.default_character
-        if is_uploaded_avatar(value):
+        self._color = state.config.site_banner
+        if value and preset_url(value):
+            self._color = value.split(":")[1]
+        if is_uploaded_avatar(value) or preset_url(value):
             self.value: str | None = value
         elif self.selected_background and self.selected_character:
             self.value = f"{self.selected_background}:{self.selected_character}"
@@ -530,6 +524,8 @@ class AvatarPicker:
         assets = self.__state.assets
         if self.upload is not None:
             return "", self.upload.data_url
+        if preset := preset_url(self.value):
+            return "", preset
         is_uploaded = is_uploaded_avatar(self.value)
         if is_uploaded:
             return "", assets.uploaded_avatar_url(self.value) or (
@@ -559,11 +555,9 @@ class AvatarPicker:
                 self.__large_char.set_visibility(bool(character))
 
     def _fill_panel(self) -> None:
-        """Draws the preview, the upload zone and the catalog sub-zones."""
+        """Draws the preview, presets and upload area."""
         self.__panel.clear()
         state = self.__state
-        assets = state.assets
-
         with self.__panel:
             # Preview area
             with ui.card().classes("w-full p-2 bg-gray-50 items-center justify-center"):
@@ -583,6 +577,31 @@ class AvatarPicker:
                     ).style("object-fit: cover;")
                     self.__large_char.set_visibility(bool(character))
 
+            with ui.column().classes("w-full gap-2"):
+                ui.label(state.translate("account.presets")).classes(
+                    "text-sm font-medium text-gray-700"
+                )
+                with ui.grid(columns=5).classes("w-full max-w-xs gap-2"):
+                    for color, (dark, light) in PALETTES.items():
+                        button = ui.button(
+                            icon="check" if color == self._color else None,
+                            on_click=lambda c=color: self._choose_color(c),
+                        ).mark(f"avatar-color-{color}").props("dense unelevated").style(
+                            f"background: linear-gradient(135deg,{light},{dark}) !important"
+                        )
+                        label = state.translate(f"settings.banner_{color}")
+                        button.props(f'aria-label="{label}"').tooltip(label)
+                    for piece in PIECES:
+                        key = f"preset:{self._color}:{piece}"
+                        with ui.button(on_click=lambda k=key: self._choose_preset(k)).props(
+                            "flat dense"
+                        ).mark(key).classes("mf-avatar-thumb").style("width:100%; height:auto; padding:0") as button:
+                            if self.upload is None and self.value == key:
+                                button.classes(add="mf-selected")
+                            label = state.translate(f"account.piece_{piece}")
+                            button.props(f'aria-label="{label}"').tooltip(label)
+                            ui.image(preset_url(key) or "").props("ratio=1").classes("w-full")
+
             # Zone to upload a personal image
             with ui.column().classes("w-full gap-1"):
                 ui.label(state.translate("account.custom_image")).classes(
@@ -601,40 +620,6 @@ class AvatarPicker:
                     max_files=1,
                     max_file_size=state.config.max_avatar_file_size,
                 ).props('accept=".jpg,.jpeg,.png,image/jpeg,image/png" flat dense')
-
-            # Background sub-zone
-            if assets.backgrounds:
-                with ui.column().classes("w-full gap-1"):
-                    ui.label(state.translate("account.background")).classes(
-                        "text-sm font-medium text-gray-700"
-                    )
-                    with ui.row().classes("gap-2 flex-wrap max-h-36 overflow-y-auto p-1"):
-                        for bg in assets.backgrounds:
-                            bg_url = assets.background_url(bg, size=64) or ""
-                            img = ui.image(bg_url).classes("mf-avatar-thumb")
-                            if bg == self.selected_background and self.upload is None:
-                                img.classes(add="mf-selected")
-                            img.on(
-                                "click",
-                                lambda _=None, chosen=bg: self._select_background(chosen),
-                            )
-
-            # Character sub-zone
-            if assets.characters:
-                with ui.column().classes("w-full gap-1"):
-                    ui.label(state.translate("account.character")).classes(
-                        "text-sm font-medium text-gray-700"
-                    )
-                    with ui.row().classes("gap-2 flex-wrap max-h-36 overflow-y-auto p-1"):
-                        for char in assets.characters:
-                            char_url = assets.character_url(char, size=64) or ""
-                            img = ui.image(char_url).classes("mf-avatar-thumb")
-                            if char == self.selected_character and self.upload is None:
-                                img.classes(add="mf-selected")
-                            img.on(
-                                "click",
-                                lambda _=None, chosen=char: self._select_character(chosen),
-                            )
 
     async def _on_upload(self, event: Any) -> None:
         """Accepts an image and opens the window used to crop it.
@@ -707,36 +692,22 @@ class AvatarPicker:
         """
         ui.notify(self.__state.translate("account.upload_rejected"), type="warning")
 
-    def _select_background(self, bg_key: str) -> None:
-        """Selects a background, giving up any uploaded image.
+    def _choose_color(self, color: str) -> None:
+        """Recolor an active preset without replacing a personal image."""
+        self._color = color
+        if self.upload is None and self.value and preset_url(self.value):
+            self._choose_preset(f"preset:{color}:{self.value.split(':')[-1]}")
+        else:
+            self._fill_panel()
 
-        Args:
-            bg_key (str): The identifier of the selected background.
-        """
-        self.selected_background = bg_key
+    def _choose_preset(self, key: str) -> None:
+        """Apply a complete vector portrait."""
         self.upload = None
-        self._update_selection()
-
-    def _select_character(self, char_key: str) -> None:
-        """Selects a character, giving up any uploaded image.
-
-        Args:
-            char_key (str): The identifier of the selected character.
-        """
-        self.selected_character = char_key
-        self.upload = None
-        self._update_selection()
-
-    def _update_selection(self) -> None:
-        """Updates the selection, preview elements and invokes on_change."""
-        if self.selected_background and self.selected_character:
-            self.value = f"{self.selected_background}:{self.selected_character}"
-        elif self.selected_character or self.selected_background:
-            self.value = self.selected_character or self.selected_background
+        self.value = key
         self._update_previews()
         self._fill_panel()
-        if self.__on_change is not None and self.value is not None:
-            self.__on_change(self.value)
+        if self.__on_change is not None:
+            self.__on_change(key)
 
 
 class ImagePicker:

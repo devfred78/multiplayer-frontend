@@ -10,7 +10,6 @@ from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ServerHandle,
-    click_image,
     eventually,
     failure,
     fill,
@@ -289,16 +288,13 @@ async def test_the_profile_window_selects_an_avatar(
     """The avatar chosen in the profile window is stored by the frontend."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
-    backgrounds = ui_state.assets.backgrounds
-    characters = ui_state.assets.characters
-    assert backgrounds and characters, "The project ships backgrounds and characters."
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("connection.edit_profile"))
     await press(ui_user, ui_state.translate("account.choose_avatar"))
-    await click_image(ui_user, ui_state.assets.character_url(characters[-1], size=64) or "")
+    expected_avatar = f"preset:{ui_state.config.site_banner}:rook"
+    ui_user.find(marker=expected_avatar).click()
     await press(ui_user, ui_state.translate("profile.save_changes"))
 
     await notified(ui_user, ui_state.translate("profile.saved"))
-    expected_avatar = f"{ui_state.assets.default_background}:{characters[-1]}"
     await eventually(lambda: ui_state.avatar == expected_avatar)

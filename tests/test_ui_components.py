@@ -324,13 +324,10 @@ async def test_the_message_window_is_closed_by_its_button(
 # ---------------------------------------------------------------------- #
 # Pickers
 # ---------------------------------------------------------------------- #
-async def test_the_avatar_picker_selects_background_and_character(
+async def test_the_avatar_picker_recolors_a_preset(
     ui_state: ApplicationState,
 ) -> None:
-    """Choosing background and character updates value, preview and triggers callback."""
-    bgs = ui_state.assets.backgrounds
-    chars = ui_state.assets.characters
-    assert len(bgs) >= 2 and len(chars) >= 2
+    """A selected piece follows the chosen palette."""
     chosen: list[str] = []
     pickers: list[AvatarPicker] = []
 
@@ -344,18 +341,14 @@ async def test_the_avatar_picker_selects_background_and_character(
         await user.open("/")
         await press(user, "Pick Avatar")
         await user.should_see(ui_state.translate("account.preview"))
-        await user.should_see(ui_state.translate("account.background"))
-        await user.should_see(ui_state.translate("account.character"))
-
-        # Select second background
-        await click_image(user, ui_state.assets.background_url(bgs[1], size=64) or "")
-        # Select second character
-        await click_image(user, ui_state.assets.character_url(chars[1], size=64) or "")
-
-        expected = f"{bgs[1]}:{chars[1]}"
-        await eventually(lambda: pickers[-1].value == expected)
-        assert pickers[-1].selected_background == bgs[1]
-        assert pickers[-1].selected_character == chars[1]
+        await user.should_see(ui_state.translate("account.presets"))
+        user.find(marker="avatar-color-green").click()
+        assert not chosen
+        user.find(marker="preset:green:die").click()
+        await eventually(lambda: chosen == ["preset:green:die"])
+        user.find(marker="avatar-color-red").click()
+        await eventually(lambda: pickers[-1].value == "preset:red:die")
+        assert chosen[-1] == "preset:red:die"
 
 
 async def test_render_avatar_draws_layered_images(ui_state: ApplicationState) -> None:
