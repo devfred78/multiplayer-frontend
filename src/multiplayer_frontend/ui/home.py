@@ -141,9 +141,7 @@ class HomeArea:
                 return
 
             if sections.title:
-                ui.label(state.server_display_name).classes(
-                    "text-2xl font-semibold"
-                )
+                ui.label(state.site_name).classes("text-2xl font-semibold")
                 ui.label(
                     state.translate(
                         "home.access_level",

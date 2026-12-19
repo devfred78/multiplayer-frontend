@@ -392,7 +392,7 @@ class ApplicationState:
 
     @property
     def site_name(self) -> str:
-        """The name shown in the browser navigation bar.
+        """The name shown on the home page and in the browser tab.
 
         The name configured in the frontend preferences takes precedence.
         When it is empty, the name of the connected multiplayer server is

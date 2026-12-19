@@ -39,6 +39,17 @@ from multiplayer_frontend.session import FrontendSession
 from multiplayer_frontend.state import ApplicationState
 
 
+async def test_home_title_uses_frontend_site_name(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The home page uses the configured site name instead of the server name."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.config.site_name = "My multiplayer club"
+    await ui_user.open("/")
+    await ui_user.should_see("My multiplayer club")
+    await ui_user.should_not_see(ui_state.server_display_name)
+
+
 def _game_state(state: ApplicationState, game_id: str) -> GameState | None:
     """Returns the state of a game, as last read from the server.
 

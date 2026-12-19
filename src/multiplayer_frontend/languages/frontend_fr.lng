@@ -422,7 +422,7 @@
   "settings.server_section": "Paramètres du serveur multiplayer",
   "settings.frontend_section": "Paramètres du frontend",
   "settings.site_name": "Nom du site (onglet du navigateur)",
-  "settings.site_name_hint": "Réglage local du frontend, enregistré dans le fichier des préférences : titre de l'onglet du navigateur. Laissez vide pour utiliser le nom du serveur multiplayer connecté, ou « frontend » lorsque le frontend n'est pas connecté.",
+  "settings.site_name_hint": "Réglage local du frontend, enregistré dans le fichier des préférences : titre de la page d'accueil et de l'onglet du navigateur. Laissez vide pour utiliser le nom du serveur multiplayer connecté, ou « frontend » lorsque le frontend n'est pas connecté.",
   "settings.site_icon_presets": "Icônes prédéfinies",
   "settings.site_icon_custom": "Icône personnelle",
   "settings.site_icon_hint": "Image ICO, BMP, JPEG ou PNG, {size} Mo maximum. L'image est ensuite recadrée en carré.",

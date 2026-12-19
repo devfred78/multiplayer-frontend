@@ -422,7 +422,7 @@
   "settings.server_section": "Multiplayer server settings",
   "settings.frontend_section": "Frontend settings",
   "settings.site_name": "Site name (browser tab)",
-  "settings.site_name_hint": "Frontend setting, stored locally: title of the browser tab. Leave empty to use the name of the connected multiplayer server, or \"frontend\" when the frontend is disconnected.",
+  "settings.site_name_hint": "Frontend setting, stored locally: title of the home page and browser tab. Leave empty to use the name of the connected multiplayer server, or \"frontend\" when the frontend is disconnected.",
   "settings.site_icon_presets": "Preset icons",
   "settings.site_icon_custom": "Personal icon",
   "settings.site_icon_hint": "ICO, BMP, JPEG or PNG image, {size} MB maximum. The image is then cropped to a square.",
