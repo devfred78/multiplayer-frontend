@@ -64,3 +64,6 @@ scripts/frontend.migrated-*.json
 private-doc/
 # Public documentation is intentionally tracked by Git.
 !public-doc/
+
+# --- LOCAL DEPLOYMENT (never commit) ---
+scripts/nas_config.json

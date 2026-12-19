@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy this file to scripts/nas_config.json and fill in the values. The nas_config.json file is ignored by git.",
+  "host": "192.168.1.xxx",
+  "ssh_port": 22,
+  "username": "admin",
+  "password": "YOUR_PASSWORD"
+}

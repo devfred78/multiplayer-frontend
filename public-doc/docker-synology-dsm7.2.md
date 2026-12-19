@@ -654,7 +654,7 @@ sudo docker inspect --format '{{.State.Health.Status}}' multiplayer-frontend
 
 ### 10.3 Updating the image
 
-1. Back up `/data` (§ 10.4).
+1. Back up `/data` (§ 10.5).
 2. Stop the project in Container Manager, or over SSH:
 
    ```sh
@@ -679,7 +679,93 @@ sudo docker inspect --format '{{.State.Health.Status}}' multiplayer-frontend
 In the graphical interface: **Image** → select the image → **Update**, then
 **Project** → **Recreate** or restart the project.
 
-### 10.4 Backup and restore
+### 10.4 Automated update with the local helper script (Windows)
+
+The repository provides a local Windows script that automates the SSH update
+workflow (pull image, stop container, remove container, recreate it with the
+same settings while keeping mounted NAS data folders).
+
+Files:
+
+- `scripts/update_nas_server.bat` — Windows launcher (runs the Python script
+  through `uv`).
+- `scripts/update_nas_server.py` — Python script that performs the SSH/Docker
+  operations.
+- `scripts/nas_config.example.json` — example private configuration file.
+- `scripts/nas_config.json` — your real private configuration file (local
+  only, ignored by git, **never commit/push it**).
+
+#### Configuration
+
+1. Copy the example file:
+
+   ```powershell
+   Copy-Item scripts\nas_config.example.json scripts\nas_config.json
+   ```
+
+2. Edit `scripts/nas_config.json` and fill in the real values:
+
+   ```json
+   {
+     "host": "192.168.1.10",
+     "ssh_port": 22,
+     "username": "admin",
+     "password": "YOUR_NAS_PASSWORD"
+   }
+   ```
+
+   Fields:
+   - `host`: Synology NAS URL/IP address (the script also accepts `url`).
+   - `ssh_port`: SSH port (usually `22`).
+   - `username`: Synology administrator account used for SSH/sudo.
+   - `password`: password for that account. If left empty or set to the
+     placeholder, the script prompts for it interactively.
+
+#### Prerequisites
+
+- Windows with [`uv`](https://docs.astral.sh/uv/) available on `PATH`.
+- SSH access to the Synology NAS (see § 3.1).
+- The NAS admin account must be able to run Docker commands with `sudo`.
+
+#### Usage
+
+From the repository root (or any directory):
+
+```bat
+scripts\update_nas_server.bat
+```
+
+Useful options (forwarded to the Python script):
+
+```bat
+scripts\update_nas_server.bat --yes
+scripts\update_nas_server.bat --config C:\path\to\nas_config.json
+scripts\update_nas_server.bat --config C:\path\to\nas_config.json --yes
+```
+
+- `--config <path>`: use a specific private config file. Default:
+  `scripts/nas_config.json` next to the Python script.
+- `--yes`: skip the confirmation prompt before applying the update.
+
+#### What the automated update does
+
+1. Loads the private local config (never committed).
+2. Connects to the NAS over SSH.
+3. Finds the most recently created Docker container (`docker ps -a --latest`).
+4. Reads its configuration (`docker inspect`) to preserve name, image, ports,
+   bind mounts/volumes, restart policy, environment variables and command.
+5. Shows the planned actions and asks for confirmation (unless `--yes` is used).
+6. Pulls the latest image.
+7. Stops the old container.
+8. Removes the old container (mounted NAS folders are **not** deleted).
+9. Recreates and starts a new container with the same settings.
+10. Displays the new container status.
+
+This is the command-line equivalent of the manual update above (or a Container
+Manager "Reset" action), while keeping the data stored in mounted NAS folders
+such as `/volume1/docker/multiplayer-frontend/data`.
+
+### 10.5 Backup and restore
 
 Backup (schedule it with the Control Panel **Task Scheduler**, or run it
 manually):
@@ -700,7 +786,7 @@ sudo chown -R 1000:1000 /volume1/docker/multiplayer-frontend/data
 sudo docker compose up -d
 ```
 
-### 10.5 Uninstalling
+### 10.6 Uninstalling
 
 ```sh
 cd /volume1/docker/multiplayer-frontend
