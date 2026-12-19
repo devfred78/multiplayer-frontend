@@ -343,4 +343,5 @@ async def test_profile_drafts_are_discarded_on_cancel(
     await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("common.cancel"))
     assert ui_state.avatar == original
-    assert ui_state.config.account_email(username) == "first@example.org"
+    assert ui_state.session.user is not None
+    assert ui_state.session.user.email == "first@example.org"

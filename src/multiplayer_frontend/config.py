@@ -258,7 +258,8 @@ class FrontendConfig:
             if file_path != self.settings_path:
                 loaded.update(self._read_store(file_path, keys))
         self.__data = self._merged(self._default_data(), loaded)
-        self._drop_obsolete_entries()
+        if self._drop_obsolete_entries():
+            self._write_store(self.data_path, {key: self.__data[key] for key in DATA_KEYS})
         self._ensure_profiles()
 
     @staticmethod
@@ -426,7 +427,7 @@ class FrontendConfig:
             counter += 1
         return candidate
 
-    def _drop_obsolete_entries(self) -> None:
+    def _drop_obsolete_entries(self) -> bool:
         """Removes the entries written by former versions of the frontend.
 
         The games joined by each account used to be stored, although the
@@ -435,15 +436,23 @@ class FrontendConfig:
         Former versions also created an empty section for every name whose
         customisations were merely read, such as the guest players listed as
         participants of a game: those sections are removed as well.
+
+        Returns:
+            bool: Whether a previously cached email needs removal from disk.
         """
         accounts = self.__data.get("accounts")
         if not isinstance(accounts, dict):
-            return
+            return False
+        removed_email = False
         for section in accounts.values():
             if isinstance(section, dict):
                 section.pop("participations", None)
+                if "email" in section:
+                    del section["email"]
+                    removed_email = True
         for name in [name for name, section in accounts.items() if not section]:
             del accounts[name]
+        return removed_email
 
     @classmethod
     def _merged(
@@ -1453,16 +1462,6 @@ class FrontendConfig:
         self._account(username)["language"] = code
         if select:
             self.__data["language"] = code
-        self._touch()
-
-    def account_email(self, username: str | None) -> str:
-        """Return the last address saved here, since login omits it."""
-        email = self._account_view(username).get("email")
-        return email if isinstance(email, str) else ""
-
-    def set_account_email(self, username: str | None, email: str) -> None:
-        """Remember an address after the server accepts it."""
-        self._account(username)["email"] = email
         self._touch()
 
     def account_avatar(self, username: str | None) -> str | None:

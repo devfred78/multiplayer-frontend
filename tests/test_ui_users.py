@@ -185,9 +185,10 @@ async def test_an_account_is_edited_from_the_list(
     assert accounts[username] is UserRole.SERVER_ADMIN
     assert ui_state.config.account_language(username) == "en"
     assert ui_state.config.account_avatar(username) == avatar
-    assert ui_state.config.account_email(username) == "player@example.org"
     ui_state.logout()
     ui_state.login(username, "second")
+    assert ui_state.session.user is not None
+    assert ui_state.session.user.email == "player@example.org"
     assert ui_state.access_level is AccessLevel.ADMIN
 
 

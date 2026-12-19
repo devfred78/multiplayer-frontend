@@ -419,6 +419,23 @@ def test_the_customisations_of_an_account_can_be_forgotten(
     assert "alice" not in stored
 
 
+def test_loading_a_profile_removes_cached_emails(
+    config_path: Path, data_config_path: Path
+) -> None:
+    """Remove the old address even if the user never edits the profile."""
+    config = FrontendConfig(config_path)
+    config.set_account_avatar("alice", "preset:blue:rook")
+    data = json.loads(data_config_path.read_text(encoding="utf-8"))
+    data["accounts"]["alice"]["email"] = "stale@example.org"
+    data["accounts"]["bob"] = {"email": "bob@example.org"}
+    data_config_path.write_text(json.dumps(data), encoding="utf-8")
+
+    FrontendConfig(config_path)
+
+    stored = json.loads(data_config_path.read_text(encoding="utf-8"))
+    assert stored["accounts"] == {"alice": {"avatar": "preset:blue:rook"}}
+
+
 def test_the_participations_of_former_versions_are_dropped(
     config_path: Path, data_config_path: Path
 ) -> None:

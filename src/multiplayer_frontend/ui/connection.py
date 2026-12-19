@@ -194,7 +194,8 @@ def open_profile_dialog(
     else:
         title = "users.edit_title" if account else "profile.title"
         avatar = state.config.account_avatar(username) or state.assets.default_avatar
-        initial_email = state.config.account_email(username)
+        user = state.session.user
+        initial_email = user.email if user and user.username == username else ""
     upload: UploadedAvatar | None = None
     password: str | None = None
     password_label = state.translate("account.set_password" if creating else "profile.change_password")

@@ -453,6 +453,26 @@ def test_an_account_can_be_created_and_used(
     assert connected_session.access_level is AccessLevel.PLAYER
 
 
+def test_email_is_private_to_the_authenticated_session(
+    connected_session: FrontendSession,
+) -> None:
+    """Login supplies the email and public account refreshes never expose it."""
+    session = connected_session
+    username = unique_name("player")
+    session.create_account(username, "secret", email="first@example.org")
+    assert session.login(username, "secret").email == "first@example.org"
+    assert all(not account.email for account in session.list_all_users())
+    assert session.user is not None and session.user.email == "first@example.org"
+    session.update_profile(email="second@example.org")
+    assert session.user.email == "second@example.org"
+    session.logout()
+    assert session.user is None
+    assert session.login(username, "secret").email == "second@example.org"
+    session.update_profile(email="")
+    session.logout()
+    assert session.login(username, "secret").email == ""
+
+
 def test_creating_an_account_twice_is_refused(
     connected_session: FrontendSession,
 ) -> None:

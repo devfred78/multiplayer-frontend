@@ -551,11 +551,13 @@ class UserAccount:
         role (UserRole): The role of the account.
         managed_groups (tuple[str, ...]): The identifiers of the groups
             administered by the account.
+        email (str): Private address from login, empty for public listings.
     """
 
     username: str
     role: UserRole = UserRole.PLAYER
     managed_groups: tuple[str, ...] = ()
+    email: str = field(default="", repr=False)
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> UserAccount:

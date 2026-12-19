@@ -16,6 +16,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from multiplayer.client import GameClient
@@ -94,6 +95,21 @@ _ALREADY_IN_ANOTHER_GAME = "another game"
 _RESET_IN_A_GAME = "takes part in a game"
 
 
+class _FrontendClient(GameClient):
+    """Bridge clients whose login helper drops the optional AUTH_RESPONSE email."""
+
+    login_email: str | None = None
+
+    def _exchange(
+        self, command: str, payload: dict[str, Any], timeout: float = 10.0
+    ) -> dict[str, Any]:
+        response = super()._exchange(command, payload, timeout)
+        if command == Command.USER_LOGIN.value and response.get("success") is True:
+            email = response.get("email")
+            self.login_email = email if isinstance(email, str) else None
+        return response
+
+
 class FrontendSession:
     """Holds the dialogue between the frontend and one multiplayer server.
 
@@ -121,14 +137,14 @@ class FrontendSession:
             disconnected, or when the server is too old to announce one.
     """
 
-    def __init__(self, client_factory: Callable[..., GameClient] = GameClient):
+    def __init__(self, client_factory: Callable[..., GameClient] = _FrontendClient):
         """Initializes an empty session.
 
         Args:
             client_factory (Callable[..., GameClient]): The callable building
                 the protocol client. It is called with the `host`, `port` and
                 `use_tls` keyword arguments. Defaults to
-                `multiplayer.client.GameClient`.
+                the email-aware multiplayer client.
         """
         self.__id: str = str(uuid.uuid4())
         self.__client_factory: Callable[..., GameClient] = client_factory
@@ -767,6 +783,10 @@ class FrontendSession:
         try:
             with self.__lock:
                 user = client.login(username, password)
+                email = getattr(user, "email", "") or ""
+                if isinstance(client, _FrontendClient):
+                    email = client.login_email or email
+                    client.login_email = None
         # Refused credentials are an expected answer of the server, reported to
         # the user: they are logged without their traceback.
         except PasswordError as exc:
@@ -790,6 +810,7 @@ class FrontendSession:
                 username=user.username,
                 role=role,
                 managed_groups=tuple(user.groups_id),
+                email=email,
             )
             self.__user = account
             # The server attaches the active players of the account to the
@@ -920,6 +941,8 @@ class FrontendSession:
                 }
             ),
         )
+        if email is not None and self.__user is not None and target == self.__user.username:
+            self.__user = replace(self.__user, email=email)
 
     def delete_account(self, username: str) -> None:
         """Deletes a user account from the multiplayer server.
@@ -1015,7 +1038,9 @@ class FrontendSession:
         ]
         for account in accounts:
             if account.username == self.username:
-                self.__user = account
+                # The public account list omits the private login email.
+                if self.__user is not None:
+                    self.__user = replace(account, email=self.__user.email)
                 self.__access_level = account.access_level
                 break
         return accounts

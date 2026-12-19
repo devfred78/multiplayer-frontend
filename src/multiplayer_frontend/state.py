@@ -990,8 +990,6 @@ class ApplicationState:
         created = self.session.create_account(
             username, password, email=email or None, role=role
         )
-        if email:
-            self.config.set_account_email(created, email)
         if language:
             self.config.set_account_language(created, language, select=False)
         self._apply_avatar(created, avatar, avatar_upload)
@@ -1030,8 +1028,6 @@ class ApplicationState:
         """
         if password or email is not None:
             self.session.update_profile(password=password or None, email=email)
-            if email is not None:
-                self.config.set_account_email(self.username, email)
         if language:
             self.set_language(language)
         self._apply_avatar(self.username, avatar, avatar_upload)
@@ -1079,8 +1075,6 @@ class ApplicationState:
             self.session.update_profile(
                 username=username, password=password or None, email=email, role=role
             )
-            if email is not None:
-                self.config.set_account_email(username, email)
         if language:
             if username == self.username:
                 self.set_language(language)
