@@ -350,6 +350,25 @@ async def test_the_frontend_setting_is_stored_by_its_own_button(
     assert ui_state.session.get_server_config().user_registration_enabled is True
 
 
+async def test_site_banner_selection(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Previewing a palette does not change the header until it is saved."""
+    _open_settings(ui_state, running_server)
+    await ui_user.open("/")
+    header = next(iter(ui_user.find("site-banner").elements))
+    picker = next(iter(ui_user.find("banner-picker").elements))
+    assert isinstance(picker, ui.select)
+    assert len(picker.options) == 5
+    original = header.style["background"]
+    picker.value = "green"
+    assert header.style["background"] == original
+    await press(ui_user, ui_state.translate("settings.save_frontend"))
+    await notified(ui_user, ui_state.translate("settings.frontend_saved"))
+    assert ui_state.config.site_banner == "green"
+    assert header.style["background"] != original
+
+
 async def test_the_site_name_is_stored_and_shown_in_the_browser(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:

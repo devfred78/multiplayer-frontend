@@ -20,6 +20,7 @@ from typing import Any
 
 from nicegui import ui
 
+from ..config import BANNER_COLORS
 from ..constants import (
     BYTES_PER_MB,
     AccessLevel,
@@ -28,6 +29,7 @@ from ..constants import (
 )
 from ..models import ServerConfig
 from ..state import ApplicationState
+from .banner import banner_style
 from .components import INFO_BADGE_MOUSE_ENTER, SiteIconPicker, guarded
 
 logger = logging.getLogger(__name__)
@@ -560,6 +562,14 @@ class SettingsArea:
             ui.label(state.translate("settings.site_name_hint")).classes(
                 "text-xs text-gray-500"
             )
+            banner = ui.select(
+                {key: state.translate(f"settings.banner_{key}") for key in BANNER_COLORS},
+                label=state.translate("settings.site_banner"),
+                value=state.config.site_banner,
+            ).classes("w-full").mark("banner-picker")
+            preview = ui.element("div").classes("w-full h-24 rounded-lg")
+            preview.style(banner_style(state.config.site_banner))
+            banner.on_value_change(lambda e: preview.style(banner_style(e.value)))
             icon_picker = SiteIconPicker(state, state.config.site_icon)
             max_avatar_size = ui.number(
                 label=state.translate("settings.avatar_max_size"),
@@ -590,6 +600,7 @@ class SettingsArea:
                 if (
                     size == state.config.max_avatar_file_size
                     and name == state.config.site_name
+                    and banner.value == state.config.site_banner
                     and icon == state.config.site_icon
                     and icon_upload is None
                 ):
@@ -603,6 +614,8 @@ class SettingsArea:
                         state.config.max_avatar_file_size = size
                     if name != state.config.site_name:
                         state.config.site_name = name
+                    if banner.value != state.config.site_banner:
+                        state.config.site_banner = banner.value
                     state.set_site_icon(icon, icon_upload)
 
                 succeeded, _ = await guarded(

@@ -2275,6 +2275,7 @@ class ApplicationState:
             self.translator.language,
             self.mode,
             self.config.site_name,
+            self.config.site_banner,
             self.config.site_icon,
             self.site_icon_url,
             self.server_display_name,

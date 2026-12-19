@@ -18,6 +18,7 @@ from nicegui import ui
 from ..constants import NOTIFICATION_PERIOD, REFRESH_PERIOD, MainAreaMode, TemplateKind
 from ..state import ApplicationState
 from ..viewmodel import show_admin_areas
+from .banner import banner_style
 from .components import STYLE_SHEET, guarded, operation_in_progress
 from .connection import ConnectionArea
 from .home import HomeArea
@@ -78,7 +79,12 @@ class PageView:
         _set_site_icon(state.site_icon_url)
 
         ui.add_css(".nicegui-content { padding: 0; gap: 0; }")
-        self.__connection = ConnectionArea(state, self.render)
+        with ui.element("header").classes("w-full").style(
+            "display: grid; grid-template-rows: 1fr 3fr; grid-template-columns: minmax(0, 1fr)"
+        ):
+            self.__connection = ConnectionArea(state, self.render)
+            self.__banner = ui.element("div").props("aria-hidden=true").mark("site-banner")
+            self.__banner.style(banner_style(state.config.site_banner))
         self.__drawer = ui.element("aside").classes("mf-admin-drawer")
         self.__drawer_open = False
         with self.__drawer:
@@ -154,6 +160,7 @@ class PageView:
         self._update_drawer()
         self.__server_info.render()
         self.__connection.render()
+        self.__banner.style(banner_style(self.state.config.site_banner))
         self.__menu.render()
         self.render_main()
         self.__signature = self.state.signature()

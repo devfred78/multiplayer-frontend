@@ -80,7 +80,10 @@ REPLACE_RETRY_DELAY = 0.01
 # Keys written in each file. `version` is duplicated on purpose: every file
 # is self-describing and a mismatch between the three versions is easy to see.
 # Preferences which each server profile customises independently.
-PROFILE_SETTINGS_KEYS = ("language", "site_name", "site_icon", "max_avatar_file_size")
+BANNER_COLORS = ("blue", "green", "purple", "red", "orange")
+PROFILE_SETTINGS_KEYS = (
+    "language", "site_name", "site_banner", "site_icon", "max_avatar_file_size"
+)
 SERVER_KEYS = ("version", "server", *PROFILE_SETTINGS_KEYS)
 SETTINGS_KEYS = (
     "version",
@@ -220,6 +223,7 @@ class FrontendConfig:
             "available_languages": list(DEFAULT_AVAILABLE_LANGUAGES),
             "language": DEFAULT_LANGUAGE,
             "site_name": "",
+            "site_banner": BANNER_COLORS[0],
             "site_icon": "",
             "max_avatar_file_size": DEFAULT_MAX_AVATAR_FILE_SIZE,
             "profiles": {},
@@ -662,6 +666,19 @@ class FrontendConfig:
         if not isinstance(name, str):
             raise TypeError(f"The site name must be a string, got {name!r}.")
         self.__data["site_name"] = name.strip()
+        self._touch()
+
+    @property
+    def site_banner(self) -> str:
+        """The current profile's board game banner palette."""
+        color = self.__data.get("site_banner")
+        return color if isinstance(color, str) and color in BANNER_COLORS else BANNER_COLORS[0]
+
+    @site_banner.setter
+    def site_banner(self, color: str) -> None:
+        if color not in BANNER_COLORS:
+            raise ValueError("Unknown banner palette")
+        self.__data["site_banner"] = color
         self._touch()
 
     @property
