@@ -130,6 +130,8 @@ STYLE_SHEET = """
     overflow: hidden;
     border-radius: .5rem;
 }
+.mf-editable-image.mf-game-image { width: 4rem; height: 4rem; }
+.mf-game-image:is(:hover, :focus-visible) + .mf-game-pause { visibility: hidden; }
 .mf-editable-image .q-btn__content { position: absolute; inset: 0; }
 .mf-editable-image .mf-edit-overlay {
     position: absolute;
@@ -454,12 +456,12 @@ def render_avatar(
 
 
 def editable_image(
-    source: str | None, label: str, marker: str, on_click: Callable[[], None]
+    source: str | None, label: str, marker: str, on_click: Callable[[], None], *, classes: str = ""
 ) -> ui.image:
     """Show an image button with a pencil on hover or keyboard focus."""
     with ui.button(on_click=on_click).props(
         f'flat aria-label="{label}"'
-    ).classes("mf-editable-image shrink-0").mark(marker):
+    ).classes(f"mf-editable-image shrink-0 {classes}").mark(marker):
         image = ui.image(source or "").classes("w-full h-full")
         with ui.element("span").classes("mf-edit-overlay"):
             ui.icon("edit", size="2rem")

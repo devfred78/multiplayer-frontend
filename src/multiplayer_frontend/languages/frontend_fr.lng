@@ -342,6 +342,7 @@
   "new_game.no_group": "Aucun groupe (partie orpheline)",
   "new_game.name": "Nom de la partie",
   "new_game.password": "Mot de passe",
+  "game.illustration_saved": "L'illustration de la partie a été mise à jour.",
   "new_game.illustration": "Illustration de la partie",
   "new_game.min_players": "Nombre minimum de joueurs",
   "new_game.max_players": "Nombre maximum de joueurs",

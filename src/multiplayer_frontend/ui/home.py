@@ -653,28 +653,62 @@ class HomeArea:
         """Choose an illustration only while authorized for this group."""
         state = self.__state
         group_id = group.group_id
-
-        def allowed() -> bool:
-            return state.group(group_id) is not None and can_administer_group(
+        self._open_image_picker(
+            group.name, "group.illustration", "group.illustration_saved",
+            state.config.group_illustration(group_id),
+            lambda: state.group(group_id) is not None and can_administer_group(
                 state.access_level, group_id, state.managed_groups
-            )
+            ),
+            lambda image: state.config.set_group_illustration(group_id, image),
+        )
 
+    def _can_edit_game_image(self, game_id: str) -> bool:
+        """Check the current game and its current group on each access."""
+        state = self.__state
+        game = state.game(game_id)
+        if game is None:
+            return False
+        if state.access_level >= AccessLevel.ADMIN or state.is_game_creator(game):
+            return True
+        group_id = game.group_id or state.group_of_game(game_id)
+        return group_id is not None and can_administer_group(
+            state.access_level, group_id, state.managed_groups
+        )
+
+    def _open_game_image(self, game: GameSummary) -> None:
+        """Save a game override without changing the group illustration."""
+        state = self.__state
+        self._open_image_picker(
+            game.name, "new_game.illustration", "game.illustration_saved",
+            state.illustration_of_game(game),
+            lambda: self._can_edit_game_image(game.game_id),
+            lambda image: state.config.set_game_illustration(game.game_id, image),
+        )
+
+    def _open_image_picker(
+        self,
+        name: str,
+        title_key: str,
+        saved_key: str,
+        current: str | None,
+        allowed: Callable[[], bool],
+        store: Callable[[str], None],
+    ) -> None:
+        """Recheck permissions before committing a selected illustration."""
         if not allowed():
             return
+        state = self.__state
         with ui.dialog() as dialog, ui.card().classes("w-[30rem]"):
             dialog.on("hide", dialog.delete)
-            ui.label(state.translate("group.illustration")).classes("text-lg font-medium")
-            ui.label(group.name).classes("text-sm text-gray-600")
-            picker = ImagePicker(
-                state, None, state.assets.illustrations,
-                state.config.group_illustration(group_id),
-            )
+            ui.label(state.translate(title_key)).classes("text-lg font-medium")
+            ui.label(name).classes("text-sm text-gray-600")
+            picker = ImagePicker(state, None, state.assets.illustrations, current)
 
             def save() -> None:
                 dialog.close()
                 if allowed() and picker.value and picker.value in state.assets.illustrations:
-                    state.config.set_group_illustration(group_id, picker.value)
-                    ui.notify(state.translate("group.illustration_saved"))
+                    store(picker.value)
+                    ui.notify(state.translate(saved_key))
                     self.__on_change()
 
             with ui.row().classes("w-full justify-end"):
@@ -1101,45 +1135,25 @@ class HomeArea:
                     state.illustration_of_game(game)
                 )
                 paused = game.state is GameState.PAUSING
-                if illustration:
-                    if paused:
-                        with ui.element("div").style(
-                            "position: relative; width: 4rem; height: 4rem; "
-                            "line-height: 0;"
-                        ):
-                            ui.image(illustration).style(
-                                "width: 4rem; height: 4rem; object-fit: contain; "
-                                "filter: brightness(45%);"
-                            )
-                            with ui.element("div").style(
-                                "position: absolute; inset: 0; display: flex; "
-                                "align-items: center; justify-content: center;"
-                            ):
-                                ui.icon("pause_circle").style(
-                                    "font-size: 2.2rem; color: rgba(255,255,255,0.75);"
-                                )
-                    else:
-                        ui.image(illustration).style(
-                            "width: 4rem; height: 4rem; object-fit: contain;"
+                with ui.element("div").classes("relative shrink-0").style("width:4rem;height:4rem"):
+                    image: ui.element
+                    if self._can_edit_game_image(game.game_id):
+                        image = editable_image(
+                            illustration,
+                            state.translate("new_game.illustration"),
+                            "edit-game-image",
+                            lambda: self._open_game_image(game),
+                            classes="mf-game-image",
                         )
-                else:
-                    if paused:
-                        with ui.element("div").style(
-                            "position: relative; width: 4rem; height: 4rem; "
-                            "display: flex; align-items: center; justify-content: center;"
-                        ):
-                            ui.icon("sports_esports").style(
-                                "font-size: 2.5rem; opacity: 0.45;"
-                            )
-                            with ui.element("div").style(
-                                "position: absolute; inset: 0; display: flex; "
-                                "align-items: center; justify-content: center;"
-                            ):
-                                ui.icon("pause_circle").style(
-                                    "font-size: 2.2rem; color: rgba(255,255,255,0.75);"
-                                )
+                    elif illustration:
+                        image = ui.image(illustration).classes("w-full h-full")
                     else:
-                        ui.icon("sports_esports").style("font-size: 2.5rem;")
+                        image = ui.icon("sports_esports", size="2.5rem").classes("w-full h-full")
+                    if paused:
+                        image.style("filter: brightness(45%)")
+                        ui.icon("pause_circle", size="2.2rem").classes(
+                            "absolute inset-0 m-auto text-white opacity-75 pointer-events-none mf-game-pause"
+                        )
                 with ui.column().classes("gap-1"):
                     with ui.row().classes("items-center gap-2"):
                         ui.label(game.name).classes("text-lg font-medium")

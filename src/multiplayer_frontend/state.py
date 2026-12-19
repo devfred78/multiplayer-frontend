@@ -157,6 +157,7 @@ class ApplicationState:
         self.open_groups: set[str] = set()
         self.orphan_games_expanded: bool = False
         self.open_games: set[str] = set()
+        self.__guest_games: set[str] = set()
         self.factory_templates: list[TemplateSummary] = []
         self.factory_revision: int = 0
         self.game_factory_templates: list[TemplateSummary] = []
@@ -890,6 +891,7 @@ class ApplicationState:
         self.players = []
         self.open_groups = set()
         self.open_games = set()
+        self.__guest_games.clear()
         self.factory_templates = []
         self.game_factory_templates = []
         self.__group_passwords = {}
@@ -1788,6 +1790,8 @@ class ApplicationState:
             game_factory_values=game_factory_values,
         )
         if game_id:
+            if self.username is None:
+                self.__guest_games.add(game_id)
             self.config.add_created_game(self.username, game_id)
             if illustration:
                 self.config.set_game_illustration(game_id, illustration)
@@ -2044,6 +2048,12 @@ class ApplicationState:
             tuple[str, ...]: The identifiers of the created games.
         """
         return self.config.created_games(self.username)
+
+    def is_game_creator(self, game: GameSummary) -> bool:
+        """Match a named creator or an anonymous game created in this session."""
+        if game.creator:
+            return self.username == game.creator
+        return self.username is None and game.game_id in self.__guest_games
 
     def illustration_of_game(self, game: GameSummary) -> str | None:
         """Returns the illustration to display for a game.

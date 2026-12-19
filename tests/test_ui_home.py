@@ -1366,3 +1366,66 @@ async def test_an_administrator_can_delete_a_pending_game(
 
     await notified(ui_user, ui_state.translate("game.deleted", name=name))
     assert name not in {game.name for game in ui_state.session.list_games()}
+
+@pytest.mark.parametrize("actor", ["admin", "manager", "creator", "other_manager", "player"])
+async def test_game_image_permissions(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle, actor: str
+) -> None:
+    """Only the creator and administrators responsible for this game may edit it."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    group_id = ui_state.create_group(unique_name("group"))
+    username = unique_name("player")
+    manager = actor in ("manager", "other_manager")
+    ui_state.create_account(
+        username, "secret", role=UserRole.GROUP_ADMIN if manager else UserRole.PLAYER
+    )
+    if manager:
+        managed = group_id if actor == "manager" else ui_state.create_group(unique_name("other"))
+        ui_state.assign_group_administrators(managed, [username])
+    if actor == "creator":
+        ui_state.logout()
+        ui_state.login(username, "secret")
+    game_id = ui_state.create_game(unique_name("game"), group_id=group_id)
+    if actor not in ("admin", "creator"):
+        ui_state.logout()
+        ui_state.login(username, "secret")
+    original, replacement = ui_state.assets.illustrations[:2]
+    ui_state.config.set_group_illustration(group_id, original)
+    ui_state.open_groups = {group_id}
+    ui_state.open_games = {game_id}
+    await ui_user.open("/")
+    await ui_user.should_see(ui_state.translate("game.state") + ": " + ui_state.translate("game.state_pending"))
+    if actor in ("player", "other_manager"):
+        await ui_user.should_not_see("edit-game-image")
+        return
+    ui_user.find("edit-game-image").click()
+    await click_image(ui_user, ui_state.assets.illustration_url(replacement) or "")
+    await press(ui_user, ui_state.translate("common.save"))
+    await notified(ui_user, ui_state.translate("game.illustration_saved"))
+    assert ui_state.config.game_illustration(game_id) == replacement
+    assert ui_state.config.group_illustration(group_id) == original
+
+
+async def test_guest_game_image_dismissal_and_permission_change(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A guest may edit their orphan game only during the creating session."""
+    ui_state.connect(running_server.host, running_server.port)
+    name = unique_name("game")
+    game_id = ui_state.create_game(name)
+    ui_state.orphan_games_expanded = True
+    await ui_user.open("/")
+    await click_on(ui_user, name)
+    await ui_user.should_see("edit-game-image")
+    ui_user.find("edit-game-image").click()
+    image = ui_state.assets.illustrations[0]
+    await click_image(ui_user, ui_state.assets.illustration_url(image) or "")
+    await press(ui_user, ui_state.translate("common.cancel"))
+    assert ui_state.config.game_illustration(game_id) is None
+    ui_user.find("edit-game-image").click()
+    await click_image(ui_user, ui_state.assets.illustration_url(image) or "")
+    ui_state.disconnect()
+    ui_state.connect(running_server.host, running_server.port)
+    await press(ui_user, ui_state.translate("common.save"))
+    assert ui_state.config.game_illustration(game_id) is None
