@@ -64,6 +64,7 @@
   "connection.username": "Nom d'utilisateur",
   "connection.password": "Mot de passe",
   "connection.login": "Se connecter",
+  "connection.confirm_logout": "Voulez-vous vous déconnecter ?",
   "connection.logout": "Se déconnecter",
   "connection.create_account": "Créer un compte",
   "connection.edit_profile": "Modifier le profil",

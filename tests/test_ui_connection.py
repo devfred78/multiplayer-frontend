@@ -34,6 +34,7 @@ async def test_a_visitor_is_shown_as_not_connected(
     await ui_user.should_see(ui_state.translate("connection.not_connected"))
     await ui_user.should_see(ui_state.translate("connection.login"))
     await ui_user.should_see(ui_state.translate("connection.create_account"))
+    await press(ui_user, ui_state.translate("connection.login"))
     await ui_user.should_see(
         ui_state.translate(
             "home.access_level", level=ui_state.translate("access_level.open")
@@ -48,6 +49,7 @@ async def test_a_user_logs_in_from_the_area(
     ui_state.connect(running_server.host, running_server.port)
     await ui_user.open("/")
 
+    await press(ui_user, ui_state.translate("connection.login"))
     await fill(ui_user, ui_state.translate("connection.username"), ADMIN_USERNAME)
     await fill(ui_user, ui_state.translate("connection.password"), ADMIN_PASSWORD)
     await press(ui_user, ui_state.translate("connection.login"))
@@ -68,6 +70,7 @@ async def test_logging_in_needs_both_credentials(
     ui_state.connect(running_server.host, running_server.port)
     await ui_user.open("/")
 
+    await press(ui_user, ui_state.translate("connection.login"))
     await fill(ui_user, ui_state.translate("connection.username"), ADMIN_USERNAME)
     await press(ui_user, ui_state.translate("connection.login"))
 
@@ -81,6 +84,7 @@ async def test_logging_in_needs_a_server(
     """Logging in while disconnected is reported to the user."""
     await ui_user.open("/")
 
+    await press(ui_user, ui_state.translate("connection.login"))
     await fill(ui_user, ui_state.translate("connection.username"), ADMIN_USERNAME)
     await fill(ui_user, ui_state.translate("connection.password"), ADMIN_PASSWORD)
     await press(ui_user, ui_state.translate("connection.login"))
@@ -95,6 +99,7 @@ async def test_a_wrong_password_is_reported(
     ui_state.connect(running_server.host, running_server.port)
     await ui_user.open("/")
 
+    await press(ui_user, ui_state.translate("connection.login"))
     await fill(ui_user, ui_state.translate("connection.username"), ADMIN_USERNAME)
     await fill(ui_user, ui_state.translate("connection.password"), "wrong-password")
     await press(ui_user, ui_state.translate("connection.login"))
@@ -113,6 +118,7 @@ async def test_a_user_logs_out_from_the_area(
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("connection.logout"))
+    await press(ui_user, ui_state.translate("common.confirm"))
 
     await notified(ui_user, ui_state.translate("connection.logged_out"))
     assert ui_state.username is None

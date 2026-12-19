@@ -64,6 +64,7 @@
   "connection.username": "User name",
   "connection.password": "Password",
   "connection.login": "Log in",
+  "connection.confirm_logout": "Do you want to log out?",
   "connection.logout": "Log out",
   "connection.create_account": "Create an account",
   "connection.edit_profile": "Edit profile",

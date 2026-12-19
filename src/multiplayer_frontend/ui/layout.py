@@ -77,6 +77,8 @@ class PageView:
         ui.page_title(state.site_name)
         _set_site_icon(state.site_icon_url)
 
+        ui.add_css(".nicegui-content { padding: 0; gap: 0; }")
+        self.__connection = ConnectionArea(state, self.render)
         with ui.column().classes("w-full p-4 gap-4"):
             with ui.row().classes("w-full items-start justify-between gap-4"):
                 self.__server_info: ServerInfoArea = ServerInfoArea(
@@ -85,7 +87,6 @@ class PageView:
                 self.__finished_games: FinishedGamesArea = FinishedGamesArea(
                     state, self.render
                 )
-                self.__connection: ConnectionArea = ConnectionArea(state, self.render)
             with ui.row().classes("w-full items-start gap-4 no-wrap"):
                 self.__menu: MenuArea = MenuArea(state, self.render)
                 self.__main: ui.element = ui.column().classes("grow gap-4")

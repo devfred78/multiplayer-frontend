@@ -291,6 +291,7 @@ async def test_a_slow_login_is_not_interrupted_by_the_periodic_refresh(
     monkeypatch.setattr(ui_state, "login", slow_login)
     monkeypatch.setattr(layout.PageView, "render", counted_render)
     await ui_user.open("/")
+    await press(ui_user, ui_state.translate("connection.login"))
     await fill(ui_user, ui_state.translate("connection.username"), ADMIN_USERNAME)
     await fill(ui_user, ui_state.translate("connection.password"), ADMIN_PASSWORD)
 

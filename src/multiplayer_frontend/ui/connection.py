@@ -1,9 +1,4 @@
-"""Connection area, at the top right of the window.
-
-The area is one line high and only shows whether a user is connected. Moving
-the mouse over it expands it downwards: an unauthenticated visitor gets the
-log in fields and the account creation button, while a connected user gets
-their profile and the log out button.
+"""Authentication bar and account dialogs.
 
 The account creation and profile windows are also built here, because both
 edit the same information: the credentials handled by the multiplayer server
@@ -25,7 +20,7 @@ from ..viewmodel import (
     can_create_account,
     role_label_key,
 )
-from .components import AvatarPicker, LanguageSelect, guarded, render_avatar
+from .components import AvatarPicker, LanguageSelect, confirm, guarded, render_avatar
 
 logger = logging.getLogger(__name__)
 
@@ -43,96 +38,48 @@ class ConnectionArea:
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
-        self.__container: ui.element = ui.element("div").classes(
-            "mf-hoverable mf-panel"
+        self.__container = ui.row().classes(
+            "w-full items-center gap-3 px-4 py-2 text-gray-900"
         )
         self.render()
 
     def render(self) -> None:
-        """Redraws the area from the current state."""
+        """Show the current identity and available actions."""
         state = self.__state
         self.__container.clear()
+        connected = state.username is not None
+        self.__container.style(
+            "background-color: #dcfce7" if connected else "background-color: #fee2e2"
+        )
         with self.__container:
-            if state.username is None:
-                self._render_summary_disconnected()
-                with ui.column().classes("mf-hover-panel gap-2"):
-                    self._render_login_panel()
-            else:
-                self._render_summary_connected()
-                with ui.column().classes("mf-hover-panel gap-2"):
-                    self._render_profile_panel()
-
-    # ------------------------------------------------------------------ #
-    # Summary line
-    # ------------------------------------------------------------------ #
-    def _render_summary_disconnected(self) -> None:
-        """Draws the single line shown while no user is connected."""
-        with ui.row().classes("items-center gap-2 no-wrap"):
-            ui.icon("person_off")
-            ui.label(self.__state.translate("connection.not_connected"))
-
-    def _render_summary_connected(self) -> None:
-        """Draws the single line shown while a user is connected."""
-        state = self.__state
-        with ui.row().classes("items-center gap-2 no-wrap"):
+            if not connected:
+                ui.icon("person_off")
+                ui.label(state.translate("connection.not_connected"))
+                ui.button(
+                    state.translate("connection.login"),
+                    on_click=self._open_login_dialog,
+                ).props("dense")
+                if can_create_account(state.server_config):
+                    ui.button(
+                        state.translate("connection.create_account"),
+                        on_click=self._open_account_dialog,
+                    ).props("outline dense")
+                return
             render_avatar(
                 state.assets,
                 state.avatar,
                 size=32,
                 is_admin=state.role == UserRole.SERVER_ADMIN,
             )
-            ui.label(state.username or "")
-
-    # ------------------------------------------------------------------ #
-    # Expanded panel
-    # ------------------------------------------------------------------ #
-    def _render_login_panel(self) -> None:
-        """Draws the log in fields and the account creation button."""
-        state = self.__state
-        self.__username = ui.input(label=state.translate("connection.username"))
-        self.__password = ui.input(
-            label=state.translate("connection.password"), password=True
-        )
-        self.__password.on("keydown.enter", self._login)
-        with ui.row().classes("gap-2"):
-            ui.button(
-                state.translate("connection.login"), on_click=self._login
-            ).props("color=primary dense")
-            if can_create_account(state.server_config):
-                ui.button(
-                    state.translate("connection.create_account"),
-                    on_click=self._open_account_dialog,
-                ).props("outline dense")
-        ui.label(
-            state.translate(
-                "home.access_level",
-                level=state.translate(access_level_label_key(state.access_level)),
-            )
-        ).classes("text-xs text-gray-500")
-
-    def _render_profile_panel(self) -> None:
-        """Draws the profile of the connected user and its buttons."""
-        state = self.__state
-        role = state.role
-        with ui.row().classes("items-center gap-2 no-wrap"):
-            render_avatar(
-                state.assets,
-                state.avatar,
-                size=64,
-                is_admin=role == UserRole.SERVER_ADMIN,
-            )
-            with ui.column().classes("gap-0"):
-                ui.label(state.username or "").classes("font-medium")
-                if role is not None:
-                    ui.label(
-                        f"{state.translate('connection.role')}: "
-                        f"{state.translate(role_label_key(role))}"
-                    ).classes("text-xs text-gray-600")
-                ui.label(
-                    f"{state.translate('connection.language')}: "
-                    f"{state.translator.language_name(state.translator.language)}"
-                ).classes("text-xs text-gray-600")
-        with ui.row().classes("gap-2"):
+            name = ui.label(state.username or "").classes("font-medium")
+            if state.role is not None:
+                name.tooltip(state.translate(role_label_key(state.role)))
+            language = state.translator.language
+            flag = state.translator.language_flag(language)
+            if flag:
+                ui.image(flag).classes("mf-flag").tooltip(
+                    state.translator.language_name(language)
+                )
             ui.button(
                 state.translate("connection.edit_profile"),
                 on_click=self._open_profile_dialog,
@@ -141,22 +88,48 @@ class ConnectionArea:
                 state.translate("connection.logout"), on_click=self._logout
             ).props("dense color=negative")
 
-    # ------------------------------------------------------------------ #
-    # Authentication
-    # ------------------------------------------------------------------ #
-    async def _login(self) -> None:
-        """Authenticates the user with the values of the two fields."""
+    def _open_login_dialog(self) -> None:
+        """Prompt for credentials."""
         state = self.__state
-        username = (self.__username.value or "").strip()
-        password = self.__password.value or ""
-        if not username or not password:
-            ui.notify(
-                state.translate("account.missing_credentials"), type="warning"
+        with ui.dialog() as dialog, ui.card():
+            ui.label(state.translate("connection.login")).classes("text-lg")
+            username = ui.input(label=state.translate("connection.username")).props(
+                "autofocus"
             )
-            return
+            password = ui.input(
+                label=state.translate("connection.password"), password=True
+            )
+            ui.label(
+                state.translate(
+                    "home.access_level",
+                    level=state.translate(access_level_label_key(state.access_level)),
+                )
+            ).classes("text-xs text-gray-500")
+
+            async def submit() -> None:
+                if await self._login(
+                    (username.value or "").strip(), password.value or ""
+                ):
+                    dialog.close()
+                    self.__on_change()
+
+            password.on("keydown.enter", submit)
+            with ui.row():
+                ui.button(
+                    state.translate("common.cancel"), on_click=dialog.close
+                ).props("flat")
+                ui.button(state.translate("connection.login"), on_click=submit)
+        dialog.open()
+
+    async def _login(self, username: str, password: str) -> bool:
+        """Authenticate the supplied credentials."""
+        state = self.__state
+        if not username or not password:
+            ui.notify(state.translate("account.missing_credentials"), type="warning")
+            return False
         if not state.is_connected:
             ui.notify(state.translate("error.not_connected"), type="negative")
-            return
+            return False
         succeeded, _ = await guarded(
             state,
             lambda: state.login(username, password),
@@ -167,11 +140,13 @@ class ConnectionArea:
                 state.translate("connection.logged_in", username=username),
                 type="positive",
             )
-        self.__on_change()
+        return succeeded
 
     async def _logout(self) -> None:
         """Ends the authenticated session."""
         state = self.__state
+        if not await confirm(state, state.translate("connection.confirm_logout")):
+            return
         succeeded, _ = await guarded(state, state.logout)
         if succeeded:
             ui.notify(state.translate("connection.logged_out"))
@@ -196,9 +171,7 @@ class ConnectionArea:
         # The dialog belongs to the page layout, not to the redrawn connection
         # area: a periodic redraw would otherwise delete its canary and close
         # the window while the user is editing it.
-        with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes(
-            "w-96"
-        ):
+        with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-96"):
             dialog.props("persistent")
             ui.label(state.translate("profile.title")).classes("text-lg font-medium")
             password = ui.input(
@@ -250,9 +223,9 @@ class ConnectionArea:
                 ui.button(
                     state.translate("common.cancel"), on_click=dialog.close
                 ).props("flat")
-                ui.button(
-                    state.translate("profile.save_changes"), on_click=save
-                ).props("color=primary")
+                ui.button(state.translate("profile.save_changes"), on_click=save).props(
+                    "color=primary"
+                )
         dialog.open()
 
 
@@ -279,12 +252,8 @@ def open_account_dialog(
     # periodic refresh cannot close it and discard the values being entered.
     with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-96"):
         dialog.props("persistent")
-        ui.label(state.translate("account.create_title")).classes(
-            "text-lg font-medium"
-        )
-        username = ui.input(label=state.translate("account.username")).classes(
-            "w-full"
-        )
+        ui.label(state.translate("account.create_title")).classes("text-lg font-medium")
+        username = ui.input(label=state.translate("account.username")).classes("w-full")
         password = ui.input(
             label=state.translate("account.password"), password=True
         ).classes("w-full")
