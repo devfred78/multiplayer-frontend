@@ -85,7 +85,26 @@ class PageView:
             self.__connection = ConnectionArea(state, self.render)
             self.__banner = ui.element("div").props("aria-hidden=true").mark("site-banner")
             self.__banner.style(banner_style(state.config.site_banner))
+        self.__backdrop = (
+            ui.element("div")
+            .classes("fixed inset-0 z-[999]")
+            .mark("admin-backdrop")
+            .on("click", self._close_drawer)
+        )
+        # Listen on document even when focus is outside the drawer. Quasar
+        # handles Escape first for dialogs and menus above the panel.
+        ui.add_body_html("""
+            <script>
+            document.addEventListener('keydown', event => {
+                if (event.key !== 'Escape' || event.repeat || event.defaultPrevented ||
+                    document.querySelector('.q-dialog, .q-menu')) return;
+                const drawer = document.querySelector('.mf-admin-drawer.mf-open');
+                if (drawer) drawer.dispatchEvent(new Event('dismiss'));
+            });
+            </script>
+        """)
         self.__drawer = ui.element("aside").classes("mf-admin-drawer")
+        self.__drawer.on("dismiss", self._close_drawer).mark("admin-drawer")
         self.__drawer_open = False
         with self.__drawer:
             self.__tab = (
@@ -127,6 +146,12 @@ class PageView:
         self.__drawer_open = not self.__drawer_open
         self._update_drawer()
 
+    def _close_drawer(self) -> None:
+        """Dismiss the panel without changing the selected page."""
+        if self.__drawer_open:
+            self.__drawer_open = False
+            self._update_drawer()
+
     def _select_mode(self) -> None:
         """Reveal the selected page after navigation."""
         self.__drawer_open = False
@@ -146,6 +171,7 @@ class PageView:
         self.__tab.props(
             f'aria-label="{label}" title="{label}" aria-expanded={str(self.__drawer_open).lower()}'
         )
+        self.__backdrop.set_visibility(self.__drawer_open)
         if self.__drawer_open:
             self.__drawer.classes(add="mf-open")
             self.__drawer_content.props(remove="inert")

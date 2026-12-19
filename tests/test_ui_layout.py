@@ -90,6 +90,14 @@ async def test_the_menu_switches_between_the_modes_of_the_main_area(
     tab.click()
     assert button.props["aria-expanded"] == "false"
     tab.click()
+    ui_user.find("admin-backdrop").click()
+    assert button.props["aria-expanded"] == "false"
+    await ui_user.should_not_see("admin-backdrop")
+    tab.click()
+    ui_user.find("admin-drawer").trigger("dismiss")
+    assert button.props["aria-expanded"] == "false"
+    assert ui_state.mode is MainAreaMode.HOME
+    tab.click()
     await press(ui_user, ui_state.translate("menu.server_settings"))
 
     await ui_user.should_see(ui_state.translate("settings.title"))
