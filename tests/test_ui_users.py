@@ -157,6 +157,17 @@ async def test_a_refused_creation_is_reported_by_the_area(
 # the "player-..." account of a test comes after "admin", so its buttons are
 # the ones clicked.
 # ---------------------------------------------------------------------- #
+def _assert_email_tooltip(user: User, address: str) -> None:
+    """The address belongs to the envelope tooltip only."""
+    with user:
+        assert all(label.text != address for label in user.find(kind=ui.label).elements)
+        assert any(
+            icon.props.get("name") == "mail_outline"
+            and any(isinstance(child, ui.tooltip) and child.text == address for child in icon)
+            for icon in user.find(kind=ui.icon).elements
+        )
+
+
 async def test_an_account_is_edited_from_the_list(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
@@ -165,7 +176,7 @@ async def test_an_account_is_edited_from_the_list(
     username = unique_name("player")
     ui_state.create_account(username, "first", email="initial@example.org")
     await ui_user.open("/")
-    await ui_user.should_see("initial@example.org")
+    _assert_email_tooltip(ui_user, "initial@example.org")
 
     await press(ui_user, ui_state.translate("users.edit"))
     await ui_user.should_see(ui_state.translate("users.edit_title"))
@@ -184,7 +195,7 @@ async def test_an_account_is_edited_from_the_list(
     await press(ui_user, ui_state.translate("profile.save_changes"))
 
     await notified(ui_user, ui_state.translate("users.updated", username=username))
-    await ui_user.should_see("player@example.org")
+    _assert_email_tooltip(ui_user, "player@example.org")
     await ui_user.should_not_see("initial@example.org")
     accounts = {account.username: account.role for account in ui_state.users}
     assert accounts[username] is UserRole.SERVER_ADMIN

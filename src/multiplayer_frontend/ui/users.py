@@ -95,10 +95,13 @@ class UsersArea:
                 size=32,
                 is_admin=account.role == UserRole.SERVER_ADMIN,
             )
-            with ui.column().classes("flex-1 min-w-0 gap-0"):
+            with ui.row().classes("flex-1 min-w-0 items-center no-wrap gap-1"):
                 ui.label(account.username).classes("break-all")
                 if account.email:
-                    ui.label(account.email).classes("text-sm text-gray-600 break-all")
+                    with ui.icon("mail_outline", size="18px").classes(
+                        "shrink-0 text-gray-600 cursor-help"
+                    ):
+                        ui.tooltip(account.email)
             ui.label(state.translate(role_label_key(account.role))).classes(
                 "text-sm text-gray-600"
             )
