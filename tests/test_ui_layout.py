@@ -6,6 +6,7 @@ the frontend talks to a real `multiplayer.server.GameServer`.
 
 import asyncio
 import contextlib
+import threading
 import time
 
 import pytest
@@ -237,7 +238,8 @@ async def test_cancelling_the_disconnection_keeps_the_connection(
 
 
 async def test_the_server_area_asks_the_server_to_restart(
-    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle,
+    restart_completed: threading.Event,
 ) -> None:
     """Confirming the restart sends the request to the server."""
     ui_state.connect(running_server.host, running_server.port)
@@ -249,6 +251,7 @@ async def test_the_server_area_asks_the_server_to_restart(
     await press(ui_user, ui_state.translate("common.confirm"))
 
     await notified(ui_user, ui_state.translate("server_info.restart_requested"))
+    await eventually(restart_completed.is_set)
 
 
 # ---------------------------------------------------------------------- #

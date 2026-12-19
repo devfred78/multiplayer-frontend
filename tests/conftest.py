@@ -176,6 +176,23 @@ def no_server_name_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def restart_completed(
+    running_server: ServerHandle, monkeypatch: pytest.MonkeyPatch
+) -> threading.Event:
+    """Observe the deferred restart so teardown cannot close the loop mid-start."""
+    completed = threading.Event()
+    restart = running_server.server.restart
+
+    async def observe_restart() -> None:
+        """Signal completion only after the real server has started again."""
+        await restart()
+        completed.set()
+
+    monkeypatch.setattr(running_server.server, "restart", observe_restart)
+    return completed
+
+
+@pytest.fixture
 def running_server(tmp_path: Path) -> Iterator[ServerHandle]:
     """Provides a multiplayer server without any server password.
 
@@ -320,13 +337,14 @@ def admin_session(connected_session: FrontendSession) -> FrontendSession:
 
 @pytest.fixture
 def state_factory(
-    config_path: Path, translator: Translator
+    config_path: Path, translator: Translator, request: pytest.FixtureRequest
 ) -> Callable[[FrontendSession | None], ApplicationState]:
     """Provides a builder of application states using temporary files.
 
     Args:
         config_path (Path): The path of the configuration file.
         translator (Translator): The translator to use.
+        request: Registers cleanup for sessions created by this factory.
 
     Returns:
         Callable[[FrontendSession | None], ApplicationState]: A callable
@@ -343,6 +361,9 @@ def state_factory(
         Returns:
             ApplicationState: The built state.
         """
+        if session is None:
+            session = FrontendSession()
+            request.addfinalizer(session.disconnect)
         return ApplicationState(
             config=FrontendConfig(config_path),
             translator=translator,

@@ -471,7 +471,8 @@ async def test_a_personal_icon_is_cropped_and_stored(
     assert ui_state.config.site_icon == personal
     path = ui_state.site_icon_store.path(personal)
     assert path is not None
-    assert Image.open(path).size == (64, 64)
+    with Image.open(path) as image:
+        assert image.size == (64, 64)
 
 
 async def test_the_deletion_authority_is_revealed_by_the_checkbox(

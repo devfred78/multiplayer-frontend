@@ -6,6 +6,7 @@ both the exchanges with the server and what the interface would display.
 
 import contextlib
 import json
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -1408,10 +1409,11 @@ def test_saving_the_settings_is_refused_below_the_administration_level(
 
 
 def test_the_server_can_be_asked_to_restart(
-    admin_state: ApplicationState,
+    admin_state: ApplicationState, restart_completed: threading.Event,
 ) -> None:
     """The restart request is accepted by the server."""
     admin_state.restart_server()
+    assert restart_completed.wait(timeout=10), "The server did not finish restarting"
 
 
 def test_the_server_can_be_asked_to_save_persistence(

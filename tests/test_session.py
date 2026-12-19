@@ -8,6 +8,7 @@ produce on demand, are reproduced by a scripted client.
 """
 
 import logging
+import threading
 from typing import Any
 
 import pytest
@@ -1277,10 +1278,12 @@ def test_updating_the_configuration_is_refused_below_the_administration_level(
 
 
 def test_the_server_can_be_asked_to_restart(
-    admin_session: FrontendSession, running_server: ServerHandle
+    admin_session: FrontendSession,
+    restart_completed: threading.Event,
 ) -> None:
-    """The restart request is accepted by the server."""
+    """The server completes the requested restart."""
     admin_session.control_server(ServerAction.RESTART, delay=0.0)
+    assert restart_completed.wait(timeout=10), "The server did not finish restarting"
 
     with pytest.raises(ValueError):
         admin_session.control_server(ServerAction.RESTART, delay=-1)

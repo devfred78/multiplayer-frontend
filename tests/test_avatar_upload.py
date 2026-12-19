@@ -41,6 +41,7 @@ from multiplayer_frontend.constants import (
 )
 from multiplayer_frontend.exceptions import AvatarUploadError
 from multiplayer_frontend.i18n import Translator
+from multiplayer_frontend.session import FrontendSession
 from multiplayer_frontend.state import ApplicationState
 from multiplayer_frontend.ui.image_crop import (
     CropArea,
@@ -260,12 +261,14 @@ def test_deleting_an_account_removes_its_uploaded_avatar(
     config_path: Path,
     translator: Translator,
     running_server: ServerHandle,
+    session: FrontendSession,
 ) -> None:
     """The image of a deleted account does not stay on the disk."""
     state = ApplicationState(
         config=FrontendConfig(config_path),
         translator=translator,
         assets=AssetLibrary(tmp_path),
+        session=session,
     )
     state.connect(running_server.host, running_server.port)
     state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
@@ -289,12 +292,14 @@ def test_an_inherited_uploaded_avatar_belongs_to_the_new_account(
     config_path: Path,
     translator: Translator,
     running_server: ServerHandle,
+    session: FrontendSession,
 ) -> None:
     """A guest's image is not shared with the account they create."""
     state = ApplicationState(
         config=FrontendConfig(config_path),
         translator=translator,
         assets=AssetLibrary(tmp_path),
+        session=session,
     )
     state.update_profile(avatar_upload=upload("PNG"))
     guest_reference = state.config.account_avatar(None)
