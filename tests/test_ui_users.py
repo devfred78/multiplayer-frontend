@@ -165,6 +165,7 @@ async def test_an_account_is_edited_from_the_list(
     username = unique_name("player")
     ui_state.create_account(username, "first", email="initial@example.org")
     await ui_user.open("/")
+    await ui_user.should_see("initial@example.org")
 
     await press(ui_user, ui_state.translate("users.edit"))
     await ui_user.should_see(ui_state.translate("users.edit_title"))
@@ -183,6 +184,8 @@ async def test_an_account_is_edited_from_the_list(
     await press(ui_user, ui_state.translate("profile.save_changes"))
 
     await notified(ui_user, ui_state.translate("users.updated", username=username))
+    await ui_user.should_see("player@example.org")
+    await ui_user.should_not_see("initial@example.org")
     accounts = {account.username: account.role for account in ui_state.users}
     assert accounts[username] is UserRole.SERVER_ADMIN
     assert ui_state.config.account_language(username) == "en"

@@ -95,7 +95,10 @@ class UsersArea:
                 size=32,
                 is_admin=account.role == UserRole.SERVER_ADMIN,
             )
-            ui.label(account.username).classes("grow")
+            with ui.column().classes("flex-1 min-w-0 gap-0"):
+                ui.label(account.username).classes("break-all")
+                if account.email:
+                    ui.label(account.email).classes("text-sm text-gray-600 break-all")
             ui.label(state.translate(role_label_key(account.role))).classes(
                 "text-sm text-gray-600"
             )
