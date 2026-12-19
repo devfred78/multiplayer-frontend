@@ -429,7 +429,7 @@ class HomeArea:
         """
         state = self.__state
         games = visible_games(
-            state.games_of_group(group.group_id), state.show_finished_games
+            state.games_of_group(group.group_id), state.shows_finished_games_in(group.group_id)
         )
         active = self.__group_game_filters.get(group.group_id, set())
         if not active:
@@ -557,7 +557,7 @@ class HomeArea:
 
             # Third row: games table with filters.
             games = visible_games(
-                state.games_of_group(group.group_id), state.show_finished_games
+                state.games_of_group(group.group_id), state.shows_finished_games_in(group.group_id)
             )
             filtered = self._filtered_group_games(group)
             with ui.column().classes("w-full gap-2"):
@@ -591,6 +591,7 @@ class HomeArea:
                         on_change=lambda e: toggle_filter("observer", bool(e.value)),
                     )
 
+                self._finished_games_switch(group.group_id)
                 if not filtered:
                     ui.label(
                         state.translate("group.no_game")
@@ -893,6 +894,7 @@ class HomeArea:
                 ).props("flat dense round").mark("home.orphan_games_toggle")
             if not expanded:
                 return
+            self._finished_games_switch(None)
             if warn_if_approximate and not state.orphan_games_exact:
                 ui.label(state.translate("home.orphan_games_approximate")).classes(
                     "text-xs text-gray-500"
@@ -903,6 +905,22 @@ class HomeArea:
                 )
                 return
             self._render_games_table(games)
+
+    def _finished_games_switch(self, group_id: str | None) -> None:
+        """Render a switch scoped to this list, even when it is empty."""
+        state = self.__state
+        if not state.finished_games_switch_visible:
+            return
+
+        def change(show: bool) -> None:
+            state.set_show_finished_games(show, group_id)
+            self.__on_change()
+
+        ui.switch(
+            state.translate("home.show_finished_games"),
+            value=state.shows_finished_games_in(group_id),
+            on_change=lambda event: change(bool(event.value)),
+        )
 
     def _toggle_orphan_games(self, *_: Any) -> None:
         """Shows or hides the orphan games list."""

@@ -1463,28 +1463,32 @@ class FrontendConfig:
         self._account(username)["avatar"] = avatar
         self._touch()
 
-    def account_show_finished_games(self, username: str | None) -> bool:
-        """Whether an account chose to display the finished games.
+    def account_show_finished_games(
+        self, username: str | None, group_id: str | None = None
+    ) -> bool:
+        """Read one group's preference, using the legacy setting for orphan games."""
+        account = self._account_view(username)
+        if group_id is None:
+            return account.get("show_finished_games") is True
+        groups = account.get("finished_game_groups")
+        return isinstance(groups, dict) and groups.get(group_id) is True
 
-        Args:
-            username (str | None): The account name, or `None` for an
-                unauthenticated user.
-
-        Returns:
-            bool: `True` when the account enabled the display of finished
-            games, `False` by default.
-        """
-        return self._account_view(username).get("show_finished_games") is True
-
-    def set_account_show_finished_games(self, username: str | None, show: bool) -> None:
-        """Stores the choice of an account about displaying finished games.
-
-        Args:
-            username (str | None): The account name, or `None` for an
-                unauthenticated user.
-            show (bool): Whether finished games must be displayed.
-        """
-        self._account(username)["show_finished_games"] = show
+    def set_account_show_finished_games(
+        self, username: str | None, show: bool, group_id: str | None = None
+    ) -> None:
+        """Save the preference for one group or the orphan games section."""
+        account = self._account(username)
+        if group_id is None:
+            account["show_finished_games"] = show
+        else:
+            groups = account.get("finished_game_groups")
+            if not isinstance(groups, dict):
+                groups = {}
+                account["finished_game_groups"] = groups
+            if show:
+                groups[group_id] = True
+            else:
+                groups.pop(group_id, None)
         self._touch()
 
     def created_games(self, username: str | None) -> tuple[str, ...]:

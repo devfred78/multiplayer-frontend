@@ -266,31 +266,19 @@ class ApplicationState:
 
     @property
     def show_finished_games(self) -> bool:
-        """Whether the finished games must be displayed.
+        """Whether to show finished games in the orphan section."""
+        return self.shows_finished_games_in(None)
 
-        Authenticated users choose it with the switch at the top of the
-        window. A `BASE` profile never displays finished games, even when the
-        preference was enabled for an account before logging out.
-
-        Returns:
-            bool: `True` when finished games must be shown.
-        """
-        return self.finished_games_switch_visible and (
-            self.config.account_show_finished_games(self.username)
+    def shows_finished_games_in(self, group_id: str | None) -> bool:
+        """Return the authenticated account's choice for this section."""
+        return self.finished_games_switch_visible and self.config.account_show_finished_games(
+            self.username, group_id
         )
 
-    def set_show_finished_games(self, show: bool) -> None:
-        """Stores the choice made with the switch showing finished games.
-
-        The choice is kept for the current account. It is ignored when no
-        switch is offered, so that a `BASE` profile cannot enable it.
-
-        Args:
-            show (bool): Whether finished games must be displayed.
-        """
-        if not self.finished_games_switch_visible:
-            return
-        self.config.set_account_show_finished_games(self.username, show)
+    def set_show_finished_games(self, show: bool, group_id: str | None = None) -> None:
+        """Change only the selected section, defaulting to orphan games."""
+        if self.finished_games_switch_visible:
+            self.config.set_account_show_finished_games(self.username, show, group_id)
 
     @property
     def supports_player_factory(self) -> bool:
@@ -2296,6 +2284,7 @@ class ApplicationState:
                     group.group_id,
                     group.name,
                     group.games_count,
+                    self.shows_finished_games_in(group.group_id),
                     group.requires_password,
                     group.has_game_factory,
                     group.game_factory_template_id,

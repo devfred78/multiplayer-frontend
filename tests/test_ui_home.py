@@ -1224,9 +1224,28 @@ async def test_an_authenticated_profile_hides_finished_games_by_default(
     name = _create_finished_game(ui_state, running_server)
     await ui_user.open("/")
 
+    await ui_user.should_not_see(ui_state.translate("home.show_finished_games"))
+    ui_user.find("home.orphan_games_toggle").click()
     await ui_user.should_see(ui_state.translate("home.show_finished_games"))
     await ui_user.should_not_see(name)
     assert ui_state.show_finished_games is False
+
+
+async def test_group_finished_games_are_independent(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A group switch leaves other groups and orphan games unchanged."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    name = unique_name("group")
+    first = ui_state.create_group(name)
+    second = ui_state.create_group(unique_name("other"))
+    await ui_user.open("/")
+    await click_on(ui_user, name)
+    await toggle_switch(ui_user, ui_state.translate("home.show_finished_games"))
+    assert ui_state.shows_finished_games_in(first)
+    assert not ui_state.shows_finished_games_in(second)
+    assert not ui_state.show_finished_games
 
 
 async def test_the_switch_shows_and_hides_finished_games(

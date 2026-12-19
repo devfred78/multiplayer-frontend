@@ -20,7 +20,6 @@ from ..state import ApplicationState
 from ..viewmodel import show_admin_areas
 from .components import STYLE_SHEET, guarded, operation_in_progress
 from .connection import ConnectionArea
-from .finished_games import FinishedGamesArea
 from .home import HomeArea
 from .menu import MenuArea
 from .server_info import ServerInfoArea
@@ -95,7 +94,6 @@ class PageView:
                 self.__menu = MenuArea(state, self._select_mode)
         self._update_drawer()
         with ui.column().classes("w-full p-4 gap-4"):
-            self.__finished_games = FinishedGamesArea(state, self.render)
             self.__main: ui.element = ui.column().classes("w-full gap-4")
 
         self.__home: HomeArea | None = None
@@ -155,7 +153,6 @@ class PageView:
         _set_site_icon(self.state.site_icon_url)
         self._update_drawer()
         self.__server_info.render()
-        self.__finished_games.render()
         self.__connection.render()
         self.__menu.render()
         self.render_main()
