@@ -1130,6 +1130,8 @@ class ApplicationState:
 
         self._refresh_server_state()
         self._refresh_accounts()
+        if self.access_level < AccessLevel.ADMIN:
+            self.mode = MainAreaMode.HOME
         self._refresh_groups()
         self._refresh_games()
         self._refresh_participants()

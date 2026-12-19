@@ -1,13 +1,4 @@
-"""Server information area, at the top left of the window.
-
-The area is a collapsible rectangle showing the characteristics of the
-multiplayer server the frontend is connected to. It is hidden while the
-frontend is not connected to any server.
-
-The address of the server, the `Disconnect`, `Restart`, and `Change server`
-buttons (asking for a confirmation before acting), and the `Save` button are
-only shown to a server administrator.
-"""
+"""Server information and controls for server administrators."""
 
 import logging
 from collections.abc import Callable
@@ -15,9 +6,8 @@ from typing import Any
 
 from nicegui import ui
 
-from ..constants import AccessLevel
 from ..state import ApplicationState
-from ..viewmodel import show_server_info_area
+from ..viewmodel import show_admin_areas
 from .components import confirm, guarded
 
 logger = logging.getLogger(__name__)
@@ -36,56 +26,52 @@ class ServerInfoArea:
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
-        self.__container: ui.element = ui.element("div").classes("mf-panel")
+        self.__container: ui.element = ui.element("div").classes("w-full shrink-0")
         self.render()
 
     def render(self) -> None:
         """Redraws the area from the current state."""
         state = self.__state
         self.__container.clear()
-        visible = show_server_info_area(state.is_connected)
+        visible = show_admin_areas(state.is_connected, state.access_level)
         self.__container.set_visibility(visible)
         if not visible:
             return
 
-        is_admin = state.access_level >= AccessLevel.ADMIN
         with self.__container, ui.expansion(
             state.translate("server_info.title"), icon="dns", value=True
-        ).classes("w-80"), ui.column().classes("gap-1"):
+        ).classes("w-full"), ui.column().classes("gap-1"):
             ui.label(
                 f"{state.translate('server_info.name')}: "
                 f"{state.server_display_name}"
             )
-            if is_admin:
-                ui.label(
-                    f"{state.translate('server_info.address')}: "
-                    f"{state.session.host}:{state.session.port}"
-                )
+            ui.label(
+                f"{state.translate('server_info.address')}: "
+                f"{state.session.host}:{state.session.port}"
+            )
             if state.connected_users is not None:
                 ui.label(
                     f"{state.translate('server_info.connected_users')}: "
                     f"{state.connected_users}"
                 )
-            if is_admin:
+            ui.button(
+                state.translate("server_info.change_server"),
+                icon="swap_horiz",
+                on_click=self._change_server,
+            ).props("dense outline color=primary")
+            with ui.row().classes("gap-2"):
                 ui.button(
-                    state.translate("server_info.change_server"),
-                    icon="swap_horiz",
-                    on_click=self._change_server,
+                    state.translate("server_info.save"),
+                    on_click=self._save,
                 ).props("dense outline color=primary")
-                with ui.row().classes("gap-2"):
-                    ui.button(
-                        state.translate("server_info.save"),
-                        on_click=self._save,
-                    ).props("dense outline color=primary")
-                    ui.button(
-                        state.translate("server_info.disconnect"),
-                        on_click=self._disconnect,
-                    ).props("dense outline color=negative")
-                    ui.button(
-                        state.translate("server_info.restart"),
-                        on_click=self._restart,
-                    ).props("dense outline color=warning")
-
+                ui.button(
+                    state.translate("server_info.disconnect"),
+                    on_click=self._disconnect,
+                ).props("dense outline color=negative")
+                ui.button(
+                    state.translate("server_info.restart"),
+                    on_click=self._restart,
+                ).props("dense outline color=warning")
     async def _save(self) -> None:
         """Asks the server to immediately save its persistent data."""
         state = self.__state

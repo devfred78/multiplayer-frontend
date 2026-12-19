@@ -229,16 +229,9 @@ def menu_entries(
     return (MainAreaMode.HOME,)
 
 
-def show_server_info_area(is_connected: bool) -> bool:
-    """Whether the server information area is displayed.
-
-    Args:
-        is_connected (bool): Whether the frontend is connected to a server.
-
-    Returns:
-        bool: `True` when the area must be displayed.
-    """
-    return is_connected
+def show_admin_areas(is_connected: bool, level: AccessLevel) -> bool:
+    """Show the server information and menu only to server administrators."""
+    return is_connected and level == AccessLevel.ADMIN
 
 
 def show_finished_games_switch(is_connected: bool, level: AccessLevel) -> bool:

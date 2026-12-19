@@ -1009,10 +1009,16 @@ class FrontendSession:
         payload = self._request(Command.USER_LIST_ALL)
         users = payload.get("users")
         if not isinstance(users, list):
-            return []
-        return [
+            accounts = []
+        accounts = [
             UserAccount.from_payload(item) for item in users if isinstance(item, dict)
         ]
+        for account in accounts:
+            if account.username == self.username:
+                self.__user = account
+                self.__access_level = account.access_level
+                break
+        return accounts
 
     def list_all_players(self) -> list[PlayerRecord]:
         """Lists every player known by the multiplayer server.

@@ -149,6 +149,37 @@ STYLE_SHEET = """
 }
 .mf-avatar-thumb.mf-selected { border-color: #1d4ed8; box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.4); }
 .mf-flag { width: 1.6rem; height: 1rem; object-fit: cover; border-radius: 2px; }
+.mf-admin-drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(23rem, calc(100vw - 44px));
+    z-index: 1000;
+    transform: translateX(-100%);
+    transition: transform 180ms ease-out;
+}
+.mf-admin-drawer.mf-open { transform: translateX(0); box-shadow: 4px 0 16px #0002; }
+.mf-admin-content {
+    height: 100%;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    background: white;
+    padding: 1rem;
+}
+.mf-admin-drawer .mf-admin-tab {
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 44px;
+    padding: 0;
+    border-radius: 0 8px 8px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .mf-admin-drawer { transition: none; }
+}
 .mf-panel { border: 1px solid #d4d4d4; border-radius: 0.5rem; padding: 0.75rem; }
 .mf-info { display: inline-flex; align-items: center; color: #6b7280; cursor: help; }
 .mf-info > .q-icon { font-size: 1.1rem; }

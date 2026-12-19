@@ -1,6 +1,6 @@
 """Menu area, on the left side of the window.
 
-The area is a fixed-size sidebar offering the modes of the main area. The
+The area is a drawer section offering the modes of the main area. The
 choices depend on the role of the connected user: the "User management",
 "Player creation template", "Game creation template" and "Server settings"
 modes are reserved to a server administrator, the two template modes to a
@@ -15,7 +15,7 @@ from nicegui import ui
 
 from ..constants import MainAreaMode
 from ..state import ApplicationState
-from ..viewmodel import menu_entries
+from ..viewmodel import menu_entries, show_admin_areas
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ class MenuArea:
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
         self.__container: ui.element = ui.column().classes(
-            "w-56 shrink-0 gap-1 mf-panel"
+            "w-full shrink-0 gap-1"
         )
         self.render()
 
@@ -60,6 +60,10 @@ class MenuArea:
         """Redraws the area from the current state."""
         state = self.__state
         self.__container.clear()
+        visible = show_admin_areas(state.is_connected, state.access_level)
+        self.__container.set_visibility(visible)
+        if not visible:
+            return
         with self.__container:
             ui.label(state.translate("menu.title")).classes(
                 "text-lg font-medium text-gray-700"

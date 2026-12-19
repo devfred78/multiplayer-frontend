@@ -24,6 +24,7 @@ from conftest import (
 from nicegui.testing.user import User
 
 from multiplayer_frontend.constants import MainAreaMode, ParticipationRole
+from multiplayer_frontend.models import UserAccount
 from multiplayer_frontend.session import FrontendSession
 from multiplayer_frontend.state import ApplicationState
 from multiplayer_frontend.ui import layout
@@ -59,15 +60,16 @@ def _address_line(state: ApplicationState) -> str:
 # ---------------------------------------------------------------------- #
 # Menu area
 # ---------------------------------------------------------------------- #
-async def test_the_menu_only_offers_the_home_below_the_administration_level(
+async def test_the_menu_is_hidden_below_the_administration_level(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
     """A basic connection may not open the server settings."""
     ui_state.connect(running_server.host, running_server.port)
     await ui_user.open("/")
 
-    await ui_user.should_see(ui_state.translate("menu.title"))
-    assert shows_button(ui_user, ui_state.translate("menu.home"))
+    await ui_user.should_not_see("admin-tab")
+    await ui_user.should_not_see(ui_state.translate("menu.title"))
+    assert not shows_button(ui_user, ui_state.translate("menu.home"))
     assert not shows_button(ui_user, ui_state.translate("menu.user_management"))
     assert not shows_button(ui_user, ui_state.translate("menu.server_settings"))
 
@@ -80,12 +82,58 @@ async def test_the_menu_switches_between_the_modes_of_the_main_area(
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     await ui_user.open("/")
 
+    tab = ui_user.find("admin-tab")
+    button = next(iter(tab.elements))
+    assert button.props["aria-expanded"] == "false"
+    tab.click()
+    assert button.props["aria-expanded"] == "true"
+    tab.click()
+    assert button.props["aria-expanded"] == "false"
+    tab.click()
     await press(ui_user, ui_state.translate("menu.server_settings"))
 
     await ui_user.should_see(ui_state.translate("settings.title"))
     assert ui_state.mode is MainAreaMode.SERVER_SETTINGS
+    assert button.props["aria-expanded"] == "false"
+    tab.click()
     await press(ui_user, ui_state.translate("menu.home"))
     await ui_user.should_see(ui_state.translate("home.server_groups"))
+    assert ui_state.mode is MainAreaMode.HOME
+
+
+async def test_logout_returns_admin_to_home(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Leaving the admin account closes the settings view."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    ui_state.mode = MainAreaMode.SERVER_SETTINGS
+    await ui_user.open("/")
+    await press(ui_user, ui_state.translate("connection.logout"))
+    await press(ui_user, ui_state.translate("common.confirm"))
+    await ui_user.should_see(ui_state.translate("home.server_groups"))
+    assert ui_state.mode is MainAreaMode.HOME
+    await ui_user.should_not_see("admin-tab")
+
+
+async def test_demotion_returns_admin_to_home(
+    ui_user: User,
+    ui_state: ApplicationState,
+    running_server: ServerHandle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An updated account role closes administration without logging out."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    ui_state.mode = MainAreaMode.USER_MANAGEMENT
+    await ui_user.open("/")
+    monkeypatch.setattr(
+        UserAccount,
+        "from_payload",
+        staticmethod(lambda item: UserAccount(item["username"])),
+    )
+    ui_state.refresh()
+    assert ui_state.username == ADMIN_USERNAME
     assert ui_state.mode is MainAreaMode.HOME
 
 
@@ -102,14 +150,14 @@ async def test_the_server_area_is_hidden_while_disconnected(
     assert not shows_button(ui_user, ui_state.translate("server_info.restart"))
 
 
-async def test_the_server_area_hides_the_address_from_a_visitor(
+async def test_the_server_area_is_hidden_from_a_visitor(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """A basic connection sees the name of the server, not its address."""
+    """Visitors cannot see the server panel."""
     ui_state.connect(running_server.host, running_server.port)
     await ui_user.open("/")
 
-    await ui_user.should_see(_name_line(ui_state))
+    await ui_user.should_not_see(_name_line(ui_state))
     await ui_user.should_not_see(_address_line(ui_state))
     assert not shows_button(ui_user, ui_state.translate("server_info.disconnect"))
 

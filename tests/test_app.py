@@ -140,7 +140,7 @@ async def test_the_page_shows_the_window_of_the_shared_state(
     async with user_simulation(root=application.index) as user:
         client = await user.open("/")
         await user.should_see(shared.translate("connect.title"))
-        await user.should_see(shared.translate("menu.title"))
+        await user.should_not_see(shared.translate("menu.title"))
         assert client.title == "frontend"
 
 

@@ -1,4 +1,4 @@
-"""Assembly of the four areas of the window.
+"""Assembly of the areas of the window.
 
 `PageView` draws the window once per browser session and redraws the areas
 made obsolete by a user action or by a notification sent by the multiplayer
@@ -17,6 +17,7 @@ from nicegui import ui
 
 from ..constants import NOTIFICATION_PERIOD, REFRESH_PERIOD, MainAreaMode, TemplateKind
 from ..state import ApplicationState
+from ..viewmodel import show_admin_areas
 from .components import STYLE_SHEET, guarded, operation_in_progress
 from .connection import ConnectionArea
 from .finished_games import FinishedGamesArea
@@ -79,17 +80,23 @@ class PageView:
 
         ui.add_css(".nicegui-content { padding: 0; gap: 0; }")
         self.__connection = ConnectionArea(state, self.render)
+        self.__drawer = ui.element("aside").classes("mf-admin-drawer")
+        self.__drawer_open = False
+        with self.__drawer:
+            self.__tab = (
+                ui.button(icon="settings", on_click=self._toggle_drawer)
+                .props("unelevated")
+                .classes("mf-admin-tab")
+                .mark("admin-tab")
+            )
+            with ui.column().classes("mf-admin-content") as self.__drawer_content:
+                self.__server_info = ServerInfoArea(state, self.render)
+                ui.separator()
+                self.__menu = MenuArea(state, self._select_mode)
+        self._update_drawer()
         with ui.column().classes("w-full p-4 gap-4"):
-            with ui.row().classes("w-full items-start justify-between gap-4"):
-                self.__server_info: ServerInfoArea = ServerInfoArea(
-                    state, self.render
-                )
-                self.__finished_games: FinishedGamesArea = FinishedGamesArea(
-                    state, self.render
-                )
-            with ui.row().classes("w-full items-start gap-4 no-wrap"):
-                self.__menu: MenuArea = MenuArea(state, self.render)
-                self.__main: ui.element = ui.column().classes("grow gap-4")
+            self.__finished_games = FinishedGamesArea(state, self.render)
+            self.__main: ui.element = ui.column().classes("w-full gap-4")
 
         self.__home: HomeArea | None = None
         self.__users: UsersArea | None = None
@@ -103,9 +110,7 @@ class PageView:
         # The frontend has a single connection, shared by every page: the
         # state needs to know how many pages a change of server concerns.
         state.page_opened(self.__client_id)
-        ui.context.client.on_disconnect(
-            lambda: state.page_closed(self.__client_id)
-        )
+        ui.context.client.on_disconnect(lambda: state.page_closed(self.__client_id))
         ui.timer(NOTIFICATION_PERIOD, self._read_notifications)
         ui.timer(REFRESH_PERIOD, self._periodic_refresh)
         ui.timer(NOTIFICATION_PERIOD, self._announce_profile_change, once=True)
@@ -113,10 +118,42 @@ class PageView:
     # ------------------------------------------------------------------ #
     # Drawing
     # ------------------------------------------------------------------ #
+    def _toggle_drawer(self) -> None:
+        """Toggle the side panel without rebuilding the main view."""
+        self.__drawer_open = not self.__drawer_open
+        self._update_drawer()
+
+    def _select_mode(self) -> None:
+        """Reveal the selected page after navigation."""
+        self.__drawer_open = False
+        self.render()
+
+    def _update_drawer(self) -> None:
+        """Keep the tab and panel in sync with the current permissions."""
+        visible = show_admin_areas(self.state.is_connected, self.state.access_level)
+        self.__drawer.set_visibility(visible)
+        if not visible:
+            self.__drawer_open = False
+        label = (
+            self.state.translate("menu.title")
+            + " / "
+            + self.state.translate("server_info.title")
+        )
+        self.__tab.props(
+            f'aria-label="{label}" title="{label}" aria-expanded={str(self.__drawer_open).lower()}'
+        )
+        if self.__drawer_open:
+            self.__drawer.classes(add="mf-open")
+            self.__drawer_content.props(remove="inert")
+        else:
+            self.__drawer.classes(remove="mf-open")
+            self.__drawer_content.props("inert")
+
     def render(self) -> None:
         """Redraws every area of the window and its browser title and icon."""
         ui.page_title(self.state.site_name)
         _set_site_icon(self.state.site_icon_url)
+        self._update_drawer()
         self.__server_info.render()
         self.__finished_games.render()
         self.__connection.render()
@@ -144,7 +181,9 @@ class PageView:
                     self.state, self.render, kind=TemplateKind.GAME
                 )
             else:
-                self.__home = HomeArea(self.state, self.render, self.__group_game_filters)
+                self.__home = HomeArea(
+                    self.state, self.render, self.__group_game_filters
+                )
 
     # ------------------------------------------------------------------ #
     # Automatic updates
@@ -160,9 +199,7 @@ class PageView:
         if not messages:
             return
 
-        shutdown = any(
-            message.get("type") == "SERVER_SHUTDOWN" for message in messages
-        )
+        shutdown = any(message.get("type") == "SERVER_SHUTDOWN" for message in messages)
         if shutdown:
             ui.notify(state.translate("connect.server_shutdown"), type="warning")
         # The values taken in a game, or by the games of a group, only concern
@@ -247,7 +284,7 @@ class PageView:
                 f"(() => {{ const flag = sessionStorage.getItem('{PROFILE_CHANGED_FLAG}');"
                 f" sessionStorage.removeItem('{PROFILE_CHANGED_FLAG}'); return flag; }})()"
             )
-        except (TimeoutError, RuntimeError):
+        except TimeoutError, RuntimeError:
             return
         if flagged:
             ui.notify(

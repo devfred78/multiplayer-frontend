@@ -41,8 +41,8 @@ from multiplayer_frontend.viewmodel import (
     participation_marker_key,
     participation_role_label_key,
     role_label_key,
+    show_admin_areas,
     show_finished_games_switch,
-    show_server_info_area,
     visible_games,
     visible_groups,
 )
@@ -202,8 +202,9 @@ def test_a_capacity_is_formatted() -> None:
 # ---------------------------------------------------------------------- #
 def test_the_server_information_area_needs_a_connection() -> None:
     """The server information area is hidden while not connected."""
-    assert show_server_info_area(False) is False
-    assert show_server_info_area(True) is True
+    assert show_admin_areas(False, AccessLevel.ADMIN) is False
+    for level in AccessLevel:
+        assert show_admin_areas(True, level) is (level == AccessLevel.ADMIN)
 
 
 @pytest.mark.parametrize(
