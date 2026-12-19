@@ -380,7 +380,7 @@
 
   "new_group.title": "Créer un nouveau groupe",
   "new_group.name": "Nom du groupe",
-  "new_group.password": "Mot de passe",
+  "new_group.set_password": "Définir un mot de passe (facultatif)",
   "new_group.illustration": "Illustration du groupe",
   "new_group.administrators": "Administrateurs du groupe",
   "new_group.created": "Le groupe « {name} » a été créé.",

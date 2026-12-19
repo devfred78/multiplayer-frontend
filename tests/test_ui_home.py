@@ -489,6 +489,51 @@ async def test_a_group_is_created_from_the_new_group_area(
     await ui_user.should_see(name)
 
 
+async def test_new_group_password_requires_confirmation(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """A cancelled password edit preserves the confirmed group password."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+    name = unique_name("group")
+    await press(ui_user, ui_state.translate("home.new_group"))
+    await fill(ui_user, ui_state.translate("new_group.name"), name)
+    await press(ui_user, ui_state.translate("new_group.set_password"))
+    await fill(ui_user, ui_state.translate("account.password"), "secret")
+    await fill(ui_user, ui_state.translate("account.password_confirmation"), "other")
+    await press(ui_user, ui_state.translate("common.confirm"))
+    await notified(ui_user, ui_state.translate("account.password_mismatch"))
+    await fill(ui_user, ui_state.translate("account.password_confirmation"), "secret")
+    await press(ui_user, ui_state.translate("common.confirm"))
+    await press(ui_user, ui_state.translate("new_group.set_password"))
+    await press(ui_user, ui_state.translate("common.cancel"))
+    assert await value_of(ui_user, ui_state.translate("new_group.name")) == name
+    await press(ui_user, ui_state.translate("common.create"))
+    await notified(ui_user, ui_state.translate("new_group.created", name=name))
+    with ui_user:
+        assert not any(d.value for d in ui_user.find(kind=ui.dialog).elements)
+    group = next(item for item in ui_state.groups if item.name == name)
+    assert group.requires_password
+
+
+async def test_dismissing_new_group_discards_draft(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Opening a new dialog after dismissal starts with an empty name."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    await ui_user.open("/")
+    await press(ui_user, ui_state.translate("home.new_group"))
+    await fill(ui_user, ui_state.translate("new_group.name"), "discard")
+    with ui_user:
+        dialog = next(d for d in ui_user.find(kind=ui.dialog).elements if d.value)
+        assert not dialog.props.get("persistent")
+        dialog.set_value(False)
+    await press(ui_user, ui_state.translate("home.new_group"))
+    assert not await value_of(ui_user, ui_state.translate("new_group.name"))
+
+
 async def test_a_new_group_needs_a_name(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:

@@ -26,6 +26,7 @@ from ..viewmodel import (
 from .components import (
     AvatarPicker,
     LanguageSelect,
+    PasswordPicker,
     confirm,
     editable_image,
     guarded,
@@ -197,7 +198,6 @@ def open_profile_dialog(
         user = account or state.session.user
         initial_email = user.email if user else ""
     upload: UploadedAvatar | None = None
-    password: str | None = None
     password_label = state.translate("account.set_password" if creating else "profile.change_password")
 
     def choose_avatar() -> None:
@@ -217,35 +217,6 @@ def open_profile_dialog(
                 ui.button(state.translate("common.cancel"), on_click=picker.close).props("flat")
                 ui.button(state.translate("common.confirm"), on_click=apply_avatar)
         picker.open()
-
-    def change_password() -> None:
-        """Keep a confirmed password pending until the whole profile is saved."""
-        with ui.dialog() as editor, ui.card().classes("w-96"):
-            editor.on("hide", editor.delete)
-            ui.label(password_label).classes("text-lg font-medium")
-            new_password = ui.input(
-                label=state.translate("account.password" if creating else "profile.new_password"), password=True
-            ).classes("w-full").props("autocomplete=new-password")
-            confirmation = ui.input(
-                label=state.translate("account.password_confirmation" if creating else "profile.password_confirmation"), password=True
-            ).classes("w-full").props("autocomplete=new-password")
-
-            def apply_password() -> None:
-                nonlocal password
-                if new_password.value != confirmation.value:
-                    ui.notify(state.translate("account.password_mismatch"), type="warning")
-                    return
-                if creating and not new_password.value:
-                    ui.notify(state.translate("account.missing_credentials"), type="warning")
-                    return
-                password = new_password.value or None
-                password_button.props("icon=check" if password else "icon=lock")
-                editor.close()
-
-            with ui.row().classes("w-full justify-end"):
-                ui.button(state.translate("common.cancel"), on_click=editor.close).props("flat")
-                ui.button(state.translate("common.confirm"), on_click=apply_password)
-        editor.open()
 
     # Keep the form alive across periodic redraws of the connection area.
     with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-[34rem]"):
@@ -294,16 +265,16 @@ def open_profile_dialog(
                     state, state.config.account_language(username) if account else None
                 )
 
-        password_button = ui.button(
-            password_label, icon="lock", on_click=change_password
-        ).props("outline")
+        password = PasswordPicker(
+            state, password_label, required=creating, editing_profile=not creating
+        )
 
         async def save() -> None:
             """Commit the entire draft only on explicit save."""
             address = (email.value or "").strip()
             if name_field is not None:
                 name = (name_field.value or "").strip()
-                if not name or not password:
+                if not name or not password.value:
                     ui.notify(state.translate("account.missing_credentials"), type="warning")
                     return
                 update = partial(
@@ -324,7 +295,7 @@ def open_profile_dialog(
             succeeded, created = await guarded(
                 state,
                 lambda: update(
-                    password=password,
+                    password=password.value,
                     email=address if address != initial_email else None,
                     language=language.value,
                     avatar=avatar,

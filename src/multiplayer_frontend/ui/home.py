@@ -54,6 +54,7 @@ from ..viewmodel import (
 from .components import (
     GAME_COLOR_CLASSES,
     ImagePicker,
+    PasswordPicker,
     ask_password,
     capacity_label,
     confirm,
@@ -124,7 +125,6 @@ class HomeArea:
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
-        self.__show_new_group: bool = False
         self.__group_game_filters: dict[str, set[str]] = (
             group_game_filters if group_game_filters is not None else {}
         )
@@ -165,16 +165,13 @@ class HomeArea:
                     ui.button(
                         state.translate("home.new_group"),
                         icon="create_new_folder",
-                        on_click=self._toggle_new_group,
+                        on_click=self._open_new_group_dialog,
                     ).props("outline")
                 ui.button(
                     state.translate("common.refresh"),
                     icon="refresh",
                     on_click=self._refresh,
                 ).props("flat")
-
-            if self.__show_new_group:
-                self._render_new_group_form()
 
             if sections.groups:
                 self._render_groups("home.server_groups", state.groups)
@@ -777,7 +774,8 @@ class HomeArea:
 
         label = state.translate(title)
         with ui.column().classes("gap-1"):
-            ui.label(label).classes("text-sm text-gray-600")
+            if group is not None:
+                ui.label(label).classes("text-sm text-gray-600")
             preview = editable_image(
                 source(), label,
                 "new-game-image" if group is not None else "new-group-image",
@@ -1904,63 +1902,47 @@ class HomeArea:
                 ui.timer(0, lambda: load_form(group.value or ""), once=True)
         dialog.open()
 
-    def _toggle_new_group(self) -> None:
-        """Shows or hides the area used to create a group.
-
-        Only this area is redrawn: redrawing the whole window would rebuild
-        it from scratch and forget that the creation area is shown.
-        """
-        self.__show_new_group = not self.__show_new_group
-        self.render()
-
-    def _render_new_group_form(self) -> None:
-        """Draws the area holding the options of a new group."""
+    def _open_new_group_dialog(self) -> None:
+        """Keep group creation independent of home page refreshes."""
         state = self.__state
-        with ui.column().classes("mf-panel w-full gap-2"):
+        with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-[38rem]"):
+            dialog.on("hide", dialog.delete)
             ui.label(state.translate("new_group.title")).classes("text-lg font-medium")
-            with ui.row().classes("gap-3 flex-wrap items-end"):
-                name = ui.input(label=state.translate("new_group.name")).classes(
-                    "w-64"
-                )
-                password = ui.input(
-                    label=(
-                        f"{state.translate('new_group.password')} "
-                        f"({state.translate('common.optional')})"
-                    ),
-                    password=True,
-                ).classes("w-48")
-                administrators = ui.select(
-                    options=state.user_names(),
-                    multiple=True,
-                    label=state.translate("new_group.administrators"),
-                    value=[state.username] if state.username else [],
-                ).classes("w-64").props("use-chips")
-            ui.label(state.translate("new_group.administrators_hint")).classes(
-                "text-xs text-gray-500"
-            )
-            game_template: ui.select | None = None
-            if state.supports_game_factory and state.game_factory_templates:
-                game_template = ui.select(
-                    options=self._game_template_options(),
-                    value="",
-                    label=state.translate("new_group.game_template"),
-                ).classes("w-64")
-                ui.label(state.translate("new_group.game_template_hint")).classes(
-                    "text-xs text-gray-500"
-                )
-            selected_image = self._creation_image(name)
+            with ui.row().classes("w-full items-start no-wrap gap-4"):
+                illustration = ui.column().classes("shrink-0")
+                with ui.column().classes("flex-1 min-w-0 gap-2"):
+                    name = ui.input(label=state.translate("new_group.name")).props(
+                        "dense input-class='text-xl font-bold'"
+                    ).classes("w-full")
+                    administrators = ui.select(
+                        options=state.user_names(),
+                        multiple=True,
+                        label=state.translate("new_group.administrators"),
+                        value=[state.username] if state.username else [],
+                    ).classes("w-full").props("dense use-chips")
+                    administrators.tooltip(state.translate("new_group.administrators_hint"))
+                    game_template = ui.select(
+                        options=self._game_template_options(),
+                        value="",
+                        label=state.translate("new_group.game_template"),
+                    ).classes("w-full").props("dense")
+                    game_template.tooltip(state.translate("new_group.game_template_hint"))
+                    if not state.supports_game_factory or not state.game_factory_templates:
+                        game_template.disable()
+                with illustration:
+                    selected_image = self._creation_image(name)
+
+            password = PasswordPicker(state, state.translate("new_group.set_password"))
 
             async def create() -> None:
-                """Creates the group with the values of the area."""
+                """Create the group and assign its administrators."""
                 title = (name.value or "").strip()
                 if not title:
                     ui.notify(
                         state.translate("new_group.name_required"), type="warning"
                     )
                     return
-                template_id = (
-                    game_template.value or None if game_template is not None else None
-                )
+                template_id = game_template.value or None
                 succeeded, group_id = await guarded(
                     state,
                     lambda: state.create_group(
@@ -1972,10 +1954,6 @@ class HomeArea:
                     failure_key="new_group.failed",
                 )
                 if succeeded:
-                    ui.notify(
-                        state.translate("new_group.created", name=title),
-                        type="positive",
-                    )
                     chosen = list(administrators.value or [])
                     if group_id and chosen:
                         await guarded(
@@ -1984,12 +1962,17 @@ class HomeArea:
                                 group_id, chosen
                             ),
                         )
-                    self.__show_new_group = False
-                self.__on_change()
+                    dialog.close()
+                    ui.notify(
+                        state.translate("new_group.created", name=title),
+                        type="positive",
+                    )
+                    self.__on_change()
 
-            ui.button(
-                state.translate("common.create"), on_click=create
-            ).props("color=primary")
+            with ui.row().classes("w-full justify-end"):
+                ui.button(state.translate("common.cancel"), on_click=dialog.close).props("flat")
+                ui.button(state.translate("common.create"), on_click=create).props("color=primary")
+        dialog.open()
 
     def _game_template_options(self) -> dict[str, str]:
         """Returns the choices of a drop-down list of game creation templates.

@@ -469,6 +469,54 @@ def editable_image(
     return image
 
 
+class PasswordPicker:
+    """Hold a confirmed password only until the parent form is submitted."""
+
+    def __init__(
+        self, state: ApplicationState, label: str, *,
+        required: bool = False, editing_profile: bool = False,
+    ) -> None:
+        self.value: str | None = None
+        self.state = state
+        self.label = label
+        self.required = required
+        self.editing_profile = editing_profile
+        self.button = ui.button(label, icon="lock", on_click=self._open).props("outline")
+
+    def _open(self) -> None:
+        """Dismissal leaves the previous confirmed value unchanged."""
+        state = self.state
+        with ui.dialog() as editor, ui.card().classes("w-96"):
+            editor.on("hide", editor.delete)
+            ui.label(self.label).classes("text-lg font-medium")
+            new_password = ui.input(
+                label=state.translate("profile.new_password" if self.editing_profile else "account.password"),
+                password=True,
+            ).classes("w-full").props("autocomplete=new-password")
+            confirmation = ui.input(
+                label=state.translate(
+                    "profile.password_confirmation" if self.editing_profile else "account.password_confirmation"
+                ),
+                password=True,
+            ).classes("w-full").props("autocomplete=new-password")
+
+            def apply_password() -> None:
+                if new_password.value != confirmation.value:
+                    ui.notify(state.translate("account.password_mismatch"), type="warning")
+                    return
+                if self.required and not new_password.value:
+                    ui.notify(state.translate("account.missing_credentials"), type="warning")
+                    return
+                self.value = new_password.value or None
+                self.button.props("icon=check" if self.value else "icon=lock")
+                editor.close()
+
+            with ui.row().classes("w-full justify-end"):
+                ui.button(state.translate("common.cancel"), on_click=editor.close).props("flat")
+                ui.button(state.translate("common.confirm"), on_click=apply_password)
+        editor.open()
+
+
 class ImagePicker:
     """Shared picker for avatars, groups and games.
 
