@@ -1032,17 +1032,19 @@ class FrontendSession:
         payload = self._request(Command.USER_LIST_ALL)
         users = payload.get("users")
         if not isinstance(users, list):
-            accounts = []
-        accounts = [
-            UserAccount.from_payload(item) for item in users if isinstance(item, dict)
-        ]
-        for account in accounts:
-            if account.username == self.username:
-                # The public account list omits the private login email.
-                if self.__user is not None:
-                    self.__user = replace(account, email=self.__user.email)
+            return []
+        accounts = []
+        for item in users:
+            if not isinstance(item, dict):
+                continue
+            account = UserAccount.from_payload(item)
+            if self.__user is not None and account.username == self.__user.username:
+                # Public listings omit email. An explicit empty address clears it.
+                self.__user = (
+                    account if "email" in item else replace(account, email=self.__user.email)
+                )
                 self.__access_level = account.access_level
-                break
+            accounts.append(account)
         return accounts
 
     def list_all_players(self) -> list[PlayerRecord]:

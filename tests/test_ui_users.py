@@ -15,6 +15,7 @@ from conftest import (
     press,
     shows_button,
     unique_name,
+    value_of,
 )
 from nicegui import ui
 from nicegui.testing.user import User
@@ -162,12 +163,13 @@ async def test_an_account_is_edited_from_the_list(
     """Password, role, language and avatar are changed from the window."""
     _open_user_management(ui_state, running_server)
     username = unique_name("player")
-    ui_state.create_account(username, "first")
+    ui_state.create_account(username, "first", email="initial@example.org")
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("users.edit"))
     await ui_user.should_see(ui_state.translate("users.edit_title"))
     await ui_user.should_see(username)
+    assert await value_of(ui_user, ui_state.translate("profile.email")) == "initial@example.org"
     await fill(ui_user, ui_state.translate("profile.email"), "player@example.org")
     ui_user.find("profile-avatar").click()
     avatar = f"preset:{ui_state.config.site_banner}:rook"
@@ -185,6 +187,9 @@ async def test_an_account_is_edited_from_the_list(
     assert accounts[username] is UserRole.SERVER_ADMIN
     assert ui_state.config.account_language(username) == "en"
     assert ui_state.config.account_avatar(username) == avatar
+    await press(ui_user, ui_state.translate("users.edit"))
+    assert await value_of(ui_user, ui_state.translate("profile.email")) == "player@example.org"
+    await press(ui_user, ui_state.translate("common.cancel"))
     ui_state.logout()
     ui_state.login(username, "second")
     assert ui_state.session.user is not None

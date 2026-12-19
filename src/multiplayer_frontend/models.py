@@ -551,7 +551,7 @@ class UserAccount:
         role (UserRole): The role of the account.
         managed_groups (tuple[str, ...]): The identifiers of the groups
             administered by the account.
-        email (str): Private address from login, empty for public listings.
+        email (str): Address returned at login or in the server administrator listing.
     """
 
     username: str
@@ -573,6 +573,7 @@ class UserAccount:
         groups = payload.get("managed_groups")
         return cls(
             username=_as_str(payload.get("username")),
+            email=_as_str(payload.get("email")),
             role=UserRole.from_name(_as_str(payload.get("role"))),
             managed_groups=tuple(
                 item for item in groups if isinstance(item, str)
