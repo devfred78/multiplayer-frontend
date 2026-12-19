@@ -172,7 +172,6 @@ class ConnectionArea:
         # area: a periodic redraw would otherwise delete its canary and close
         # the window while the user is editing it.
         with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-96"):
-            dialog.props("persistent")
             ui.label(state.translate("profile.title")).classes("text-lg font-medium")
             password = ui.input(
                 label=state.translate("profile.new_password"), password=True
@@ -251,7 +250,6 @@ def open_account_dialog(
     # Keep the window out of the redrawn areas, so a notification or the
     # periodic refresh cannot close it and discard the values being entered.
     with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-96"):
-        dialog.props("persistent")
         ui.label(state.translate("account.create_title")).classes("text-lg font-medium")
         username = ui.input(label=state.translate("account.username")).classes("w-full")
         password = ui.input(

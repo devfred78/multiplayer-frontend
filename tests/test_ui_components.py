@@ -257,6 +257,16 @@ async def test_the_password_window_returns_the_typed_password(
         """
         await press(user, ui_state.translate("common.cancel"))
 
+    async def dismiss(user: User) -> None:
+        """Simulate the model update sent by Quasar on Escape or backdrop click."""
+        await fill(user, ui_state.translate("connection.password"), "discard me")
+        with user:
+            dialog = next(d for d in user.find(kind=ui.dialog).elements if d.value)
+            assert not dialog.props.get("persistent")
+            assert not dialog.props.get("no-esc-dismiss")
+            assert not dialog.props.get("no-backdrop-dismiss")
+            dialog.set_value(False)
+
     def ask() -> Any:
         """Opens the password window.
 
@@ -267,6 +277,7 @@ async def test_the_password_window_returns_the_typed_password(
 
     assert await _answer_of(ui_state, ask, type_and_validate) == "secret"
     assert await _answer_of(ui_state, ask, cancel) is None
+    assert await _answer_of(ui_state, ask, dismiss) is None
 
 
 async def test_the_password_window_is_validated_with_the_enter_key(

@@ -582,7 +582,6 @@ class AvatarPicker:
         except AvatarUploadError as exc:
             ui.notify(self.__state.translate(exc.reason_key), type="negative")
             return
-        self.upload = None
         self.__staged_path = staged_path
         try:
             CropDialog(
@@ -613,7 +612,6 @@ class AvatarPicker:
 
     def _cancel_crop(self) -> None:
         """Gives up the upload and restores the previous avatar choice."""
-        self.upload = None
         self.__staged_path = None
         self._fill_panel()
         self._update_previews()
@@ -847,7 +845,6 @@ class SiteIconPicker:
         except AvatarUploadError as exc:
             ui.notify(self.__state.translate(exc.reason_key), type="negative")
             return
-        self.upload = None
         self.__staged_path = staged_path
         try:
             CropDialog(
@@ -879,7 +876,6 @@ class SiteIconPicker:
 
     def _cancel_crop(self) -> None:
         """Gives up the upload and restores the previous icon."""
-        self.upload = None
         self.__staged_path = None
         self._refresh()
 

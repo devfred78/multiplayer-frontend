@@ -253,7 +253,7 @@ class CropDialog:
         with ui.context.client.layout, ui.dialog() as self.__dialog, ui.card().classes(
             "w-[36rem] max-w-full"
         ):
-            self.__dialog.props("persistent")
+            self.__dialog.on_value_change(lambda event: self._cancel() if not event.value else None)
             ui.label(state.translate("crop.title")).classes("text-lg font-medium")
             ui.label(state.translate("crop.hint")).classes("text-xs text-gray-500")
             ui.label(state.translate("crop.original")).classes(
@@ -394,6 +394,8 @@ class CropDialog:
 
     def _validate(self) -> None:
         """Accepts the crop and sends the resulting image to the caller."""
+        if self.__staged_path is None:
+            return
         try:
             self.__on_accept(self._cropped())
         finally:
@@ -401,6 +403,8 @@ class CropDialog:
 
     def _cancel(self) -> None:
         """Gives up the operation."""
+        if self.__staged_path is None:
+            return
         try:
             self.__on_cancel()
         finally:

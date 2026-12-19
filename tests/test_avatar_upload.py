@@ -313,10 +313,11 @@ def test_an_inherited_uploaded_avatar_belongs_to_the_new_account(
     assert state.avatar_store.path(guest_reference) is not None
 
 
+@pytest.mark.parametrize("dismiss", [False, True])
 async def test_cancelling_the_crop_deletes_the_original_image(
-    ui_user: User, ui_state: ApplicationState, tmp_path: Path
+    ui_user: User, ui_state: ApplicationState, tmp_path: Path, dismiss: bool
 ) -> None:
-    """Closing the crop window with Cancel removes the staged original."""
+    """Cancel and native dismissal (Escape or backdrop) discard the original once."""
     ui_state.avatar_store = UserAvatarStore(tmp_path)
     original = upload("PNG")
     staged = ui_state.avatar_store.stage(original)
@@ -331,7 +332,15 @@ async def test_cancelling_the_crop_deletes_the_original_image(
             lambda: accepted.append(None),
         )
     await ui_user.should_see(ui_state.translate("crop.title"))
-    await press(ui_user, ui_state.translate("crop.cancel"))
+    if dismiss:
+        with ui_user:
+            dialog = next(d for d in ui_user.find(kind=ui.dialog).elements if d.value)
+            assert not dialog.props.get("persistent")
+            assert not dialog.props.get("no-backdrop-dismiss")
+            assert not dialog.props.get("no-esc-dismiss")
+            dialog.set_value(False)
+    else:
+        await press(ui_user, ui_state.translate("crop.cancel"))
 
     assert accepted == [None]
     assert not staged.exists()

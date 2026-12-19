@@ -134,7 +134,6 @@ class UsersArea:
         with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes(
             "w-96"
         ):
-            dialog.props("persistent")
             ui.label(state.translate("users.edit_title")).classes("text-lg font-medium")
             ui.input(
                 label=state.translate("account.username"), value=account.username
