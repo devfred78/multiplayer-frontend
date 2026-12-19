@@ -8,6 +8,7 @@
   "common.cancel": "Annuler",
   "common.close": "Fermer",
   "common.confirm": "Confirmer",
+  "common.set_optional_password": "Définir un mot de passe (facultatif)",
   "common.create": "Créer",
   "common.delete": "Supprimer",
   "common.no": "Non",
@@ -362,7 +363,6 @@
   "new_game.group": "Groupe",
   "new_game.no_group": "Aucun groupe (partie orpheline)",
   "new_game.name": "Nom de la partie",
-  "new_game.password": "Mot de passe",
   "game.illustration_saved": "L'illustration de la partie a été mise à jour.",
   "new_game.illustration": "Illustration de la partie",
   "new_game.min_players": "Nombre minimum de joueurs",
@@ -380,7 +380,6 @@
 
   "new_group.title": "Créer un nouveau groupe",
   "new_group.name": "Nom du groupe",
-  "new_group.set_password": "Définir un mot de passe (facultatif)",
   "new_group.illustration": "Illustration du groupe",
   "new_group.administrators": "Administrateurs du groupe",
   "new_group.created": "Le groupe « {name} » a été créé.",

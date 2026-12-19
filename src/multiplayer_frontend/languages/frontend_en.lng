@@ -8,6 +8,7 @@
   "common.cancel": "Cancel",
   "common.close": "Close",
   "common.confirm": "Confirm",
+  "common.set_optional_password": "Set a password (optional)",
   "common.create": "Create",
   "common.delete": "Delete",
   "common.no": "No",
@@ -362,7 +363,6 @@
   "new_game.group": "Group",
   "new_game.no_group": "No group (orphan game)",
   "new_game.name": "Game name",
-  "new_game.password": "Password",
   "game.illustration_saved": "The game illustration has been updated.",
   "new_game.illustration": "Game illustration",
   "new_game.min_players": "Minimum number of players",
@@ -380,7 +380,6 @@
 
   "new_group.title": "Create a new group",
   "new_group.name": "Group name",
-  "new_group.set_password": "Set a password (optional)",
   "new_group.illustration": "Group illustration",
   "new_group.administrators": "Group administrators",
   "new_group.created": "The group '{name}' has been created.",

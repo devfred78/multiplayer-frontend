@@ -617,6 +617,35 @@ async def test_a_game_is_created_from_the_form_of_its_group(
     assert [(game.name, game.max_players) for game in games] == [("Final round", 3)]
 
 
+async def test_switching_game_forms_preserves_standard_settings(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """The selected group controls which fields are active in the dialog."""
+    _admin(ui_state, running_server)
+    plain = ui_state.create_group(unique_name("plain"))
+    template_id = ui_state.save_factory_template(
+        None, unique_name("game-template"), [TITLE, SEATS], TemplateKind.GAME
+    )
+    custom = ui_state.create_group(unique_name("custom"), game_factory_template_id=template_id)
+    await ui_user.open("/")
+    await press(ui_user, ui_state.translate("home.new_game"))
+    group = ui_state.translate("new_game.group")
+    name = ui_state.translate("new_game.name")
+    maximum = ui_state.translate("new_game.max_players")
+    await fill(ui_user, group, plain)
+    await fill(ui_user, name, "Round one")
+    await fill(ui_user, maximum, 6)
+    await fill(ui_user, group, custom)
+    await eventually(lambda: "Seats" in _visible_labels(ui_user))
+    assert name not in _visible_labels(ui_user)
+    assert maximum not in _visible_labels(ui_user)
+    await fill(ui_user, group, plain)
+    await eventually(lambda: maximum in _visible_labels(ui_user))
+    assert "Seats" not in _visible_labels(ui_user)
+    assert await value_of(ui_user, name) == "Round one"
+    assert await value_of(ui_user, maximum) == 6
+
+
 async def test_a_taken_value_is_refused_by_the_game_form(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:

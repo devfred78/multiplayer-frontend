@@ -165,7 +165,7 @@ class GameFactoryFields:
         option = entry.option
         proposed = entry.proposed_value
         taken: ui.label | None = None
-        with ui.column().classes("w-64 gap-0"):
+        with ui.column().classes("w-full min-w-0 gap-0"):
             if option.kind is OptionKind.CHECK:
                 element: Any = ui.checkbox(option.name, value=bool(proposed))
             elif option.kind is OptionKind.RANGE:
@@ -208,6 +208,8 @@ class GameFactoryFields:
                     )
                     and option.target is OptionTarget.ATTRIBUTE,
                 ).classes("w-full")
+            if option.attribute == GameAttribute.NAME.value and isinstance(element, ui.input):
+                element.props("input-class='text-xl font-bold'")
             if option.description:
                 ui.label(option.description).classes("text-xs text-gray-500")
             if option.unicity:

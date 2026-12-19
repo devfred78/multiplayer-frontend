@@ -374,17 +374,23 @@ async def test_a_game_is_created_from_the_new_game_area(
     ui_user.find("new-game-image").click()
     ui_user.find(other).click()
     await press(ui_user, ui_state.translate("common.cancel"))
+    await press(ui_user, ui_state.translate("common.set_optional_password"))
+    await fill(ui_user, ui_state.translate("account.password"), "secret")
+    await fill(ui_user, ui_state.translate("account.password_confirmation"), "secret")
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("common.create"))
 
     await notified(ui_user, ui_state.translate("new_game.created", name=name))
     await eventually(lambda: any(game.name == name for game in ui_state.games))
     created = next(game for game in ui_state.games if game.name == name)
+    assert created.requires_password
     assert created.min_players == 2
     assert created.max_players == 2
     assert created.game_id in ui_state.created_game_ids()
     assert ui_state.config.game_illustration(created.game_id) == image
     await ui_user.should_see(name)
-    await ui_user.should_not_see(ui_state.translate("new_game.title"))
+    with ui_user:
+        assert not any(d.value for d in ui_user.find(kind=ui.dialog).elements)
 
 
 async def test_a_new_game_needs_a_name(
@@ -499,14 +505,14 @@ async def test_new_group_password_requires_confirmation(
     name = unique_name("group")
     await press(ui_user, ui_state.translate("home.new_group"))
     await fill(ui_user, ui_state.translate("new_group.name"), name)
-    await press(ui_user, ui_state.translate("new_group.set_password"))
+    await press(ui_user, ui_state.translate("common.set_optional_password"))
     await fill(ui_user, ui_state.translate("account.password"), "secret")
     await fill(ui_user, ui_state.translate("account.password_confirmation"), "other")
     await press(ui_user, ui_state.translate("common.confirm"))
     await notified(ui_user, ui_state.translate("account.password_mismatch"))
     await fill(ui_user, ui_state.translate("account.password_confirmation"), "secret")
     await press(ui_user, ui_state.translate("common.confirm"))
-    await press(ui_user, ui_state.translate("new_group.set_password"))
+    await press(ui_user, ui_state.translate("common.set_optional_password"))
     await press(ui_user, ui_state.translate("common.cancel"))
     assert await value_of(ui_user, ui_state.translate("new_group.name")) == name
     await press(ui_user, ui_state.translate("common.create"))

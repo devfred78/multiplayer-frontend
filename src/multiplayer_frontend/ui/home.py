@@ -739,7 +739,7 @@ class HomeArea:
         dialog.open()
 
     def _creation_image(
-        self, name: ui.input, group: ui.select | None = None
+        self, name: Callable[[], str], group: ui.select | None = None
     ) -> Callable[[], str | UploadedAvatar | None]:
         """Preview the inherited image but submit only an explicit choice."""
         state = self.__state
@@ -768,19 +768,16 @@ class HomeArea:
 
         def open_picker() -> None:
             self._open_image_picker(
-                kind, name.value or "", title, None, current(),
+                kind, name(), title, None, current(),
                 lambda: not preview.is_deleted, draft=choose,
             )
 
         label = state.translate(title)
-        with ui.column().classes("gap-1"):
-            if group is not None:
-                ui.label(label).classes("text-sm text-gray-600")
-            preview = editable_image(
-                source(), label,
-                "new-game-image" if group is not None else "new-group-image",
-                open_picker,
-            )
+        preview = editable_image(
+            source(), label,
+            "new-game-image" if group is not None else "new-group-image",
+            open_picker,
+        )
         if group is not None:
             group.on_value_change(refresh)
         return lambda: selected
@@ -1649,70 +1646,61 @@ class HomeArea:
         # counter telling apart the successive readings of the forms.
         current: dict[str, Any] = {"fields": None, "loading": 0}
 
-        with ui.dialog() as dialog, ui.card().classes("w-[42rem] max-w-full gap-2"):
+        with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-[46rem]"):
+            dialog.on("hide", dialog.delete)
             ui.label(state.translate("new_game.title")).classes("text-lg font-medium")
-            group = ui.select(
-                options=options,
-                value=fixed_group_id or next(iter(options), ""),
-                label=state.translate("new_game.group"),
-                on_change=lambda event: load_form(event.value or ""),
-            ).classes("w-64")
-            if fixed_group_id:
-                group.disable()
-            standard = ui.column().classes("w-full gap-2")
-            factory_area = ui.column().classes("w-full gap-2")
-            factory_area.set_visibility(False)
-            with standard, ui.row().classes("gap-3 flex-wrap items-end"):
-                name = ui.input(label=state.translate("new_game.name")).classes("w-64")
-                password = ui.input(
-                    label=(
-                        f"{state.translate('new_game.password')} "
-                        f"({state.translate('common.optional')})"
-                    ),
-                    password=True,
-                ).classes("w-48")
-                min_players = ui.number(
-                    label=state.translate("new_game.min_players"),
-                    value=0,
-                    min=0,
-                    format="%d",
-                ).classes("w-40")
-                max_players = ui.number(
-                    label=state.translate("new_game.max_players"),
-                    value=4,
-                    min=0,
-                    format="%d",
-                ).classes("w-40")
-                max_observers = ui.number(
-                    label=state.translate("new_game.max_observers"),
-                    value=10,
-                    min=0,
-                    format="%d",
-                ).classes("w-40")
-                turn_based = ui.checkbox(state.translate("new_game.turn_based"))
             template: ui.select | None = None
-            if state.supports_player_factory and state.factory_templates:
-                template_options: dict[str, str] = {
-                    "": state.translate("new_game.no_player_template")
-                }
-                template_options.update(
-                    {
-                        item.template_id: item.name
-                        for item in sorted(
-                            state.factory_templates, key=lambda item: item.name.lower()
-                        )
-                    }
-                )
-                with standard:
-                    template = ui.select(
-                        options=template_options,
-                        value="",
-                        label=state.translate("new_game.player_template"),
-                    ).classes("w-64")
-                    ui.label(state.translate("new_game.player_template_hint")).classes(
-                        "text-xs text-gray-500"
-                    )
-            selected_image = self._creation_image(name, group)
+            with ui.row().classes("w-full items-start no-wrap gap-4"):
+                illustration = ui.column().classes("shrink-0")
+                with ui.column().classes("flex-1 min-w-0 gap-2"):
+                    name = ui.input(label=state.translate("new_game.name")).props(
+                        "dense input-class='text-xl font-bold'"
+                    ).classes("w-full")
+                    group = ui.select(
+                        options=options,
+                        value=fixed_group_id or next(iter(options), ""),
+                        label=state.translate("new_game.group"),
+                        on_change=lambda event: load_form(event.value or ""),
+                    ).classes("w-full").props("dense")
+                    if fixed_group_id:
+                        group.disable()
+                    if state.supports_player_factory and state.factory_templates:
+                        template_options = {"": state.translate("new_game.no_player_template")}
+                        template_options.update({
+                            item.template_id: item.name
+                            for item in sorted(state.factory_templates, key=lambda item: item.name.lower())
+                        })
+                        template = ui.select(
+                            options=template_options,
+                            value="",
+                            label=state.translate("new_game.player_template"),
+                        ).classes("w-full").props("dense")
+                        template.tooltip(state.translate("new_game.player_template_hint"))
+                    factory_area = ui.column().classes("w-full gap-2")
+                    factory_area.set_visibility(False)
+
+                def draft_name() -> str:
+                    fields = current["fields"]
+                    if fields is not None:
+                        return fields.game_name() or ""
+                    return (name.value or "") if name.visible else ""
+
+                with illustration:
+                    selected_image = self._creation_image(draft_name, group)
+
+            with ui.column().classes("w-full gap-3") as standard:
+                with ui.element("div").classes("grid grid-cols-1 sm:grid-cols-3 w-full gap-3"):
+                    min_players = ui.number(
+                        label=state.translate("new_game.min_players"), value=0, min=0, format="%d",
+                    ).classes("w-full min-w-0").props("dense")
+                    max_players = ui.number(
+                        label=state.translate("new_game.max_players"), value=4, min=0, format="%d",
+                    ).classes("w-full min-w-0").props("dense")
+                    max_observers = ui.number(
+                        label=state.translate("new_game.max_observers"), value=10, min=0, format="%d",
+                    ).classes("w-full min-w-0").props("dense")
+                turn_based = ui.checkbox(state.translate("new_game.turn_based"))
+                password = PasswordPicker(state, state.translate("common.set_optional_password"))
 
             def uses_game_form(group_id: str) -> bool:
                 """Tells whether the games of a group are created from a form.
@@ -1760,12 +1748,14 @@ class HomeArea:
                 reading = current["loading"]
                 current["fields"] = None
                 factory_area.clear()
-                if not uses_game_form(group_id):
-                    factory_area.set_visibility(False)
-                    standard.set_visibility(True)
+                custom = uses_game_form(group_id)
+                name.set_visibility(not custom)
+                if template is not None:
+                    template.set_visibility(not custom)
+                standard.set_visibility(not custom)
+                factory_area.set_visibility(custom)
+                if not custom:
                     return
-                standard.set_visibility(False)
-                factory_area.set_visibility(True)
                 group_password: str | None = None
                 if state.group_requires_password(group_id):
                     chosen = state.group(group_id)
@@ -1789,7 +1779,7 @@ class HomeArea:
                     lambda: state.group_game_factory(group_id, group_password),
                     failure_key="game_form.read_failed",
                 )
-                if reading != current["loading"]:
+                if dialog.is_deleted or reading != current["loading"]:
                     # Another group was chosen meanwhile.
                     return
                 if not succeeded:
@@ -1895,9 +1885,9 @@ class HomeArea:
                     dialog.close()
                 self.__on_change()
 
-            ui.button(
-                state.translate("common.create"), on_click=create
-            ).props("color=primary")
+            with ui.row().classes("w-full justify-end"):
+                ui.button(state.translate("common.cancel"), on_click=dialog.close).props("flat")
+                ui.button(state.translate("common.create"), on_click=create).props("color=primary")
             if uses_game_form(group.value or ""):
                 ui.timer(0, lambda: load_form(group.value or ""), once=True)
         dialog.open()
@@ -1930,9 +1920,9 @@ class HomeArea:
                     if not state.supports_game_factory or not state.game_factory_templates:
                         game_template.disable()
                 with illustration:
-                    selected_image = self._creation_image(name)
+                    selected_image = self._creation_image(lambda: name.value or "")
 
-            password = PasswordPicker(state, state.translate("new_group.set_password"))
+            password = PasswordPicker(state, state.translate("common.set_optional_password"))
 
             async def create() -> None:
                 """Create the group and assign its administrators."""
