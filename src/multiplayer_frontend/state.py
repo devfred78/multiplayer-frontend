@@ -58,7 +58,7 @@ from .models import (
 )
 from .session import FrontendSession
 from .site_icon import SiteIconStore, preset_reference
-from .viewmodel import show_finished_games_switch, visible_groups
+from .viewmodel import show_finished_games_switch
 
 logger = logging.getLogger(__name__)
 
@@ -1260,10 +1260,7 @@ class ApplicationState:
         except ServerCommunicationError as exc:
             logger.warning("The groups could not be listed: %s", exc)
             return
-        bans = {
-            group.group_id: self.config.banned_users(group.group_id) for group in groups
-        }
-        self.groups = visible_groups(groups, self.username, bans)
+        self.groups = groups
 
     def _refresh_games(self) -> None:
         """Reloads the games published by the server, group by group.
@@ -1486,7 +1483,9 @@ class ApplicationState:
         """
         return [user.username for user in self.users]
 
-    def assign_group_administrators(self, group_id: str, usernames: list[str]) -> None:
+    def assign_group_administrators(
+        self, group_id: str, usernames: list[str], *, removed: tuple[str, ...] = ()
+    ) -> None:
         """Assigns the administrators of a group.
 
         The protocol assigns the administered groups account by account, and
@@ -1499,12 +1498,13 @@ class ApplicationState:
             group_id (str): The identifier of the group.
             usernames (list[str]): The names of the accounts administering
                 the group.
+            removed: Accounts to detach from this group only.
 
         Raises:
             ServerCommunicationError: If the server refuses an update, which
                 happens below the `ADMIN` access level.
         """
-        if not group_id or not usernames:
+        if not group_id or not (usernames or removed):
             return
         accounts = {account.username: account for account in self.users}
         for username in usernames:
@@ -1519,6 +1519,11 @@ class ApplicationState:
                 else UserRole.GROUP_ADMIN
             )
             self.session.set_group_administration(username, groups, role)
+        for username in removed:
+            account = accounts.get(username)
+            if account and group_id in account.managed_groups:
+                remaining = tuple(g for g in account.managed_groups if g != group_id)
+                self.session.set_group_administration(username, remaining)
         self.refresh()
 
     # ------------------------------------------------------------------ #

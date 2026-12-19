@@ -738,12 +738,13 @@ class HomeArea:
                 ui.button(state.translate(action), on_click=save)
         dialog.open()
 
-    def _creation_image(
-        self, name: Callable[[], str], group: ui.select | None = None
+    def _draft_image(
+        self, name: Callable[[], str], group: ui.select | None = None,
+        *, initial: str | None = None, marker: str | None = None,
     ) -> Callable[[], str | UploadedAvatar | None]:
         """Preview the inherited image but submit only an explicit choice."""
         state = self.__state
-        selected: str | UploadedAvatar | None = None
+        selected: str | UploadedAvatar | None = initial
         kind = "game" if group is not None else "group"
         title = "new_game.illustration" if group is not None else "new_group.illustration"
 
@@ -775,7 +776,7 @@ class HomeArea:
         label = state.translate(title)
         preview = editable_image(
             source(), label,
-            "new-game-image" if group is not None else "new-group-image",
+            marker or ("new-game-image" if group is not None else "new-group-image"),
             open_picker,
         )
         if group is not None:
@@ -789,116 +790,113 @@ class HomeArea:
             group (GroupSummary): The group to manage.
         """
         state = self.__state
-        candidates = state.user_names()
+        group_id = group.group_id
 
-        with ui.dialog() as dialog, ui.card().classes("w-[30rem]"):
-            ui.label(
-                state.translate("group.manage_title", name=group.name)
-            ).classes("text-lg font-medium")
-
-            ui.input(
-                label=state.translate("group.name"), value=group.name
-            ).classes("w-full").props("disable").tooltip(
-                state.translate("group.rename_unavailable")
+        def allowed() -> bool:
+            return state.group(group_id) is not None and can_administer_group(
+                state.access_level, group_id, state.managed_groups
             )
 
-            password = ui.input(
-                label=state.translate("group.password"), password=True
-            ).classes("w-full")
-            ui.label(state.translate("group.password_hint")).classes(
-                "text-xs text-gray-500"
+        if not allowed():
+            return
+        initial_admins = [user.username for user in self._group_administrators(group)]
+        initial_image = state.config.group_illustration(group_id)
+        with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-[38rem]"):
+            dialog.on("hide", dialog.delete)
+            ui.label(state.translate("group.manage_title", name=group.name)).classes(
+                "text-lg font-medium"
             )
-
-            game_template: ui.select | None = None
-            initial_template = ""
-            if state.supports_game_factory:
-                template_options = self._game_template_options()
-                if group.game_factory_template_id in template_options:
-                    initial_template = group.game_factory_template_id or ""
-                elif group.has_game_factory:
-                    # The template of the group was deleted, or the server
-                    # does not tell which one it is: the group keeps its copy.
-                    initial_template = KEEP_CURRENT_TEMPLATE
-                    template_options = {
-                        KEEP_CURRENT_TEMPLATE: state.translate(
-                            "group.game_template_current"
-                        ),
-                        **template_options,
-                    }
-                ui.separator()
-                game_template = ui.select(
-                    options=template_options,
-                    value=initial_template,
-                    label=state.translate("group.game_template_field"),
-                ).classes("w-full")
-                if group.games_count > 0:
-                    game_template.disable()
-                    ui.label(state.translate("group.game_template_locked")).classes(
-                        "text-xs text-orange-700"
-                    )
-                else:
-                    ui.label(state.translate("group.game_template_hint")).classes(
-                        "text-xs text-gray-500"
-                    )
-
-            ui.separator()
-            ui.label(state.translate("group.ban_user")).classes(
-                "text-sm text-gray-600"
-            )
-            ui.label(state.translate("group.ban_local_only")).classes(
-                "text-xs text-gray-500"
-            )
-            ban_target = ui.select(
-                options=candidates,
-                label=state.translate("group.ban_user"),
-                with_input=True,
-            ).classes("w-full")
-            banned = state.config.banned_users(group.group_id)
-            if banned:
-                unban_target = ui.select(
-                    options=list(banned),
-                    label=state.translate("group.unban_user"),
-                ).classes("w-full")
-            else:
-                unban_target = None
-                ui.label(state.translate("group.no_banned_user")).classes(
-                    "text-xs text-gray-500"
+            with ui.row().classes("w-full items-start no-wrap gap-4"):
+                selected_image = self._draft_image(
+                    lambda: group.name, initial=initial_image, marker="manage-group-image"
                 )
+                with ui.column().classes("flex-1 min-w-0 gap-2"):
+                    ui.label(group.name).classes("text-xl font-bold break-all").tooltip(
+                        state.translate("group.rename_unavailable")
+                    )
+                    administrators = ui.select(
+                        options=state.user_names(),
+                        multiple=True,
+                        value=initial_admins.copy(),
+                        label=state.translate("new_group.administrators"),
+                    ).classes("w-full").props("dense use-chips")
+                    if state.access_level < AccessLevel.ADMIN:
+                        administrators.disable()
+                    game_template: ui.select | None = None
+                    initial_template = ""
+                    if state.supports_game_factory:
+                        template_options = self._game_template_options()
+                        if group.game_factory_template_id in template_options:
+                            initial_template = group.game_factory_template_id or ""
+                        elif group.has_game_factory:
+                            # The template of the group was deleted, or the server
+                            # does not tell which one it is: the group keeps its copy.
+                            initial_template = KEEP_CURRENT_TEMPLATE
+                            template_options = {
+                                KEEP_CURRENT_TEMPLATE: state.translate(
+                                    "group.game_template_current"
+                                ),
+                                **template_options,
+                            }
+                        game_template = ui.select(
+                            options=template_options,
+                            value=initial_template,
+                            label=state.translate("group.game_template_field"),
+                        ).classes("w-full").props("dense")
+                        if group.games_count > 0:
+                            game_template.disable()
+                            ui.label(state.translate("group.game_template_locked")).classes(
+                                "text-xs text-orange-700"
+                            )
+                        else:
+                            ui.label(state.translate("group.game_template_hint")).classes(
+                                "text-xs text-gray-500"
+                            )
 
             async def apply() -> None:
-                """Applies the changes made in the window."""
-                if password.value:
-                    succeeded_password, _ = await guarded(
-                        state,
-                        lambda: state.set_group_password(
-                            group.group_id, password.value
-                        ),
-                    )
-                    if succeeded_password:
-                        ui.notify(
-                            state.translate("group.password_updated"), type="positive"
-                        )
+                """Save the group draft while preserving other group assignments."""
+                if not allowed():
+                    dialog.close()
+                    return
                 if (
-                    game_template is not None
-                    and game_template.enabled
+                    game_template is not None and game_template.enabled
                     and game_template.value != initial_template
                     and game_template.value != KEEP_CURRENT_TEMPLATE
+                    and not await self._change_game_template(group, game_template.value or None)
                 ):
-                    await self._change_game_template(
-                        group, game_template.value or None
+                    return
+                if password.value:
+                    succeeded, _ = await guarded(
+                        state, lambda: state.set_group_password(group_id, password.value)
                     )
-                if ban_target.value:
-                    state.config.ban_user(group.group_id, ban_target.value)
-                    ui.notify(
-                        state.translate("group.banned", username=ban_target.value)
+                    if not succeeded:
+                        return
+                    ui.notify(state.translate("group.password_updated"), type="positive")
+                chosen = set(administrators.value or [])
+                previous = set(initial_admins)
+                if state.access_level >= AccessLevel.ADMIN and chosen != previous:
+                    succeeded, _ = await guarded(
+                        state,
+                        lambda: state.assign_group_administrators(
+                            group_id, sorted(chosen - previous),
+                            removed=tuple(sorted(previous - chosen)),
+                        ),
                     )
-                if unban_target is not None and unban_target.value:
-                    state.config.unban_user(group.group_id, unban_target.value)
-                    ui.notify(
-                        state.translate("group.unbanned", username=unban_target.value)
-                    )
+                    if not succeeded:
+                        return
+                image = selected_image()
+                if image and image != initial_image and allowed():
+                    try:
+                        with state.assets.prepare_illustration(
+                            image, state.config.max_avatar_file_size
+                        ) as reference:
+                            if reference:
+                                state.config.set_group_illustration(group_id, reference)
+                    except AvatarUploadError as exc:
+                        ui.notify(state.translate(exc.reason_key), type="negative")
+                        return
+                    ui.notify(state.translate("group.illustration_saved"))
                 dialog.close()
-                await guarded(state, state.refresh)
                 self.__on_change()
 
             async def remove_password() -> None:
@@ -930,28 +928,29 @@ class HomeArea:
                     dialog.close()
                     self.__on_change()
 
-            with ui.row().classes("justify-between w-full items-center"):
+            with ui.row().classes("items-center gap-2"):
+                password = PasswordPicker(
+                    state,
+                    state.translate(
+                        "profile.change_password" if group.requires_password else "common.set_optional_password"
+                    ),
+                )
+                if group.requires_password:
+                    ui.button(
+                        state.translate("group.remove_password"), on_click=remove_password
+                    ).props("flat dense")
+            with ui.row().classes("w-full items-center justify-end gap-2"):
                 if state.access_level >= AccessLevel.ADMIN:
-                    ui.button(
-                        state.translate("group.delete"), on_click=delete
-                    ).props("outline color=negative dense")
-                with ui.row().classes("gap-2"):
-                    if group.requires_password:
-                        ui.button(
-                            state.translate("group.remove_password"),
-                            on_click=remove_password,
-                        ).props("flat dense")
-                    ui.button(
-                        state.translate("common.cancel"), on_click=dialog.close
-                    ).props("flat")
-                    ui.button(
-                        state.translate("common.save"), on_click=apply
-                    ).props("color=primary")
+                    ui.button(state.translate("group.delete"), on_click=delete).props(
+                        "outline color=negative dense"
+                    ).classes("mr-auto")
+                ui.button(state.translate("common.cancel"), on_click=dialog.close).props("flat")
+                ui.button(state.translate("common.save"), on_click=apply).props("color=primary")
         dialog.open()
 
     async def _change_game_template(
         self, group: GroupSummary, template_id: str | None
-    ) -> None:
+    ) -> bool:
         """Replaces or removes the game creation template of a group.
 
         Args:
@@ -966,7 +965,7 @@ class HomeArea:
                 state, state.translate("group.password_prompt", name=group.name)
             )
             if group_password is None:
-                return
+                return False
         succeeded, _ = await guarded(
             state,
             lambda: state.set_group_game_factory(
@@ -983,6 +982,7 @@ class HomeArea:
                 ),
                 type="positive",
             )
+        return succeeded
 
     # ------------------------------------------------------------------ #
     # Games
@@ -1686,7 +1686,7 @@ class HomeArea:
                     return (name.value or "") if name.visible else ""
 
                 with illustration:
-                    selected_image = self._creation_image(draft_name, group)
+                    selected_image = self._draft_image(draft_name, group)
 
             with ui.column().classes("w-full gap-3") as standard:
                 with ui.element("div").classes("grid grid-cols-1 sm:grid-cols-3 w-full gap-3"):
@@ -1920,7 +1920,7 @@ class HomeArea:
                     if not state.supports_game_factory or not state.game_factory_templates:
                         game_template.disable()
                 with illustration:
-                    selected_image = self._creation_image(lambda: name.value or "")
+                    selected_image = self._draft_image(lambda: name.value or "")
 
             password = PasswordPicker(state, state.translate("common.set_optional_password"))
 

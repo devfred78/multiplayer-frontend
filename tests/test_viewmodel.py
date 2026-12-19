@@ -44,7 +44,6 @@ from multiplayer_frontend.viewmodel import (
     show_admin_areas,
     show_finished_games_switch,
     visible_games,
-    visible_groups,
 )
 
 
@@ -385,16 +384,6 @@ def test_a_protected_group_is_opened_once_its_password_was_accepted() -> None:
     behaviour = group_click_behaviour(group(protected=True), authorized=True)
 
     assert behaviour is GroupClickBehaviour.OPEN_GAMES
-
-
-def test_a_banned_user_does_not_see_the_group() -> None:
-    """A group hides itself from the users banned from it."""
-    groups = [group("group-1"), group("group-2")]
-    bans = {"group-1": ("bob",)}
-
-    assert visible_groups(groups, "bob", bans) == [group("group-2")]
-    assert visible_groups(groups, "alice", bans) == groups
-    assert visible_groups(groups, None, bans) == groups
 
 
 # ---------------------------------------------------------------------- #

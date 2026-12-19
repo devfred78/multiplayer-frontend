@@ -820,18 +820,6 @@ def test_opening_a_protected_group_needs_its_password(
         visitor.disconnect()
 
 
-def test_a_group_a_user_is_banned_from_is_hidden(
-    admin_state: ApplicationState,
-) -> None:
-    """A group hides itself from a user banned from it by the frontend."""
-    group_id = admin_state.create_group(unique_name("group"))
-    admin_state.config.ban_user(group_id, ADMIN_USERNAME)
-
-    admin_state.refresh()
-
-    assert admin_state.groups == []
-
-
 def test_the_administrators_of_a_group_are_assigned(
     admin_state: ApplicationState,
 ) -> None:
@@ -846,6 +834,24 @@ def test_the_administrators_of_a_group_are_assigned(
     accounts = {account.username: account for account in admin_state.users}
     assert accounts[username].role is UserRole.GROUP_ADMIN
     assert accounts[username].managed_groups == (group_id,)
+
+
+def test_removing_a_group_administrator_preserves_other_groups(
+    admin_state: ApplicationState,
+) -> None:
+    """Only the selected assignment is revoked."""
+    username = unique_name("manager")
+    admin_state.create_account(username, "secret")
+    first = admin_state.create_group(unique_name("first"))
+    second = admin_state.create_group(unique_name("second"))
+    admin_state.assign_group_administrators(first, [username])
+    admin_state.assign_group_administrators(second, [username])
+
+    admin_state.assign_group_administrators(first, [], removed=(username,))
+
+    account = next(user for user in admin_state.users if user.username == username)
+    assert account.managed_groups == (second,)
+    assert account.role is UserRole.GROUP_ADMIN
 
 
 def test_assigning_no_administrator_does_nothing(

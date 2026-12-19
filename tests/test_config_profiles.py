@@ -61,7 +61,6 @@ def test_the_data_of_each_profile_are_isolated(config: FrontendConfig) -> None:
     config.set_account_language("alice", "fr")
     config.add_created_game("alice", "game-1")
     config.set_group_illustration("group-1", "group.webp")
-    config.ban_user("group-1", "mallory")
 
     second = config.create_profile("second.example", 2000, name="Second").id
     config.activate_profile(second)
@@ -71,7 +70,6 @@ def test_the_data_of_each_profile_are_isolated(config: FrontendConfig) -> None:
     assert config.account_language("alice") is None
     assert config.created_games("alice") == ()
     assert config.group_illustration("group-1") is None
-    assert config.banned_users("group-1") == ()
     config.set_account_language("alice", "en")
 
     config.activate_profile(first)
@@ -81,7 +79,6 @@ def test_the_data_of_each_profile_are_isolated(config: FrontendConfig) -> None:
     assert config.account_language("alice") == "fr"
     assert config.created_games("alice") == ("game-1",)
     assert config.group_illustration("group-1") == "group.webp"
-    assert config.banned_users("group-1") == ("mallory",)
 
 
 def test_the_preferences_are_independent_in_each_profile(

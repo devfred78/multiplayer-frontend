@@ -327,6 +327,18 @@ async def test_a_group_administrator_can_edit_their_group(
     await ui_user.should_see(
         ui_state.translate("group.manage_title", name=group_name)
     )
+    with ui_user:
+        administrators = next(
+            field for field in ui_user.find(kind=ui.select).elements
+            if field.props.get("label") == ui_state.translate("new_group.administrators")
+        )
+        assert not administrators.enabled
+        assert administrators.value == [username]
+    ui_user.find("manage-group-image").click()
+    ui_user.find("group:blue:tree").click()
+    await press(ui_user, ui_state.translate("common.confirm"))
+    await press(ui_user, ui_state.translate("common.cancel"))
+    assert ui_state.config.group_illustration(group_id) is None
 
 
 async def test_the_refresh_button_reloads_the_server_data(
@@ -778,10 +790,10 @@ async def test_an_administrator_opens_the_group_and_can_edit_it(
     await ui_user.should_see(ui_state.translate("group.edit"))
 
 
-async def test_the_management_window_protects_a_group_and_bans_a_user(
+async def test_the_management_window_protects_a_group_and_assigns_an_admin(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """The management window sets a password and records a ban."""
+    """The management window saves a confirmed password, an image and an administrator."""
     username = unique_name("player")
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
@@ -795,41 +807,41 @@ async def test_the_management_window_protects_a_group_and_bans_a_user(
     await ui_user.should_see(
         ui_state.translate("group.manage_title", name=group_name)
     )
-    await fill(ui_user, ui_state.translate("group.password"), "secret")
-    await fill(ui_user, ui_state.translate("group.ban_user"), username)
+    await fill(ui_user, ui_state.translate("new_group.administrators"), [username])
+    ui_user.find("manage-group-image").click()
+    ui_user.find("group:blue:guild").click()
+    await press(ui_user, ui_state.translate("common.confirm"))
+    assert ui_state.config.group_illustration(group_id) is None
+    await press(ui_user, ui_state.translate("common.set_optional_password"))
+    await fill(ui_user, ui_state.translate("account.password"), "secret")
+    await fill(ui_user, ui_state.translate("account.password_confirmation"), "secret")
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("common.save"))
 
     await notified(ui_user, ui_state.translate("group.password_updated"))
-    await notified(ui_user, ui_state.translate("group.banned", username=username))
-    assert username in ui_state.config.banned_users(group_id)
+    await notified(ui_user, ui_state.translate("group.illustration_saved"))
+    assert ui_state.config.group_illustration(group_id) == "group:blue:guild"
+    assert any(u.username == username and group_id in u.managed_groups for u in ui_state.users)
     await eventually(
         lambda: (group := ui_state.group(group_id)) is not None
         and group.requires_password
     )
 
 
-async def test_the_management_window_lifts_a_ban_and_removes_a_password(
+async def test_the_management_window_removes_a_password(
     ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
 ) -> None:
-    """A banned user can be allowed again and a password removed."""
-    username = unique_name("player")
+    """Password protection can be removed."""
     ui_state.connect(running_server.host, running_server.port)
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     group_name = unique_name("group")
     group_id = ui_state.create_group(group_name, password="secret")
-    ui_state.config.ban_user(group_id, username)
     await ui_user.open("/")
 
     await click_on(ui_user, group_name)
     await wait_for_button(ui_user, ui_state.translate("common.ok"))
     await fill(ui_user, ui_state.translate("connection.password"), "secret")
     await press(ui_user, ui_state.translate("common.ok"))
-    await press(ui_user, ui_state.translate("group.edit"))
-    await fill(ui_user, ui_state.translate("group.unban_user"), username)
-    await press(ui_user, ui_state.translate("common.save"))
-    await notified(ui_user, ui_state.translate("group.unbanned", username=username))
-    assert username not in ui_state.config.banned_users(group_id)
-
     await press(ui_user, ui_state.translate("group.edit"))
     await press(ui_user, ui_state.translate("group.remove_password"))
     await notified(ui_user, ui_state.translate("group.password_updated"))

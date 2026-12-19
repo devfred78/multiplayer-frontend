@@ -520,34 +520,25 @@ def test_the_illustration_of_a_game_is_stored(config: FrontendConfig) -> None:
     assert config.game_illustration("game-2") is None
 
 
-def test_the_bans_of_a_group_are_stored(config: FrontendConfig) -> None:
-    """The users banned from a group are stored, without duplicates."""
-    config.ban_user("group-1", "bob")
-    config.ban_user("group-1", "bob")
-    config.ban_user("group-1", "carol")
-
-    assert config.banned_users("group-1") == ("bob", "carol")
-
-
-def test_a_ban_can_be_removed(config: FrontendConfig) -> None:
-    """A ban can be lifted, and lifting an absent one does nothing."""
-    config.ban_user("group-1", "bob")
-
-    config.unban_user("group-1", "bob")
-    config.unban_user("group-1", "dave")
-
-    assert config.banned_users("group-1") == ()
+def test_obsolete_group_bans_are_dropped(config_path: Path, data_config_path: Path) -> None:
+    """Loading a profile removes obsolete bans but keeps the illustration."""
+    config = FrontendConfig(config_path)
+    config.set_group_illustration("group-1", "group:blue:tree")
+    data = json.loads(data_config_path.read_text(encoding="utf-8"))
+    data["groups"]["group-1"]["banned_users"] = ["bob"]
+    data_config_path.write_text(json.dumps(data), encoding="utf-8")
+    FrontendConfig(config_path)
+    stored = json.loads(data_config_path.read_text(encoding="utf-8"))
+    assert stored["groups"]["group-1"] == {"illustration": "group:blue:tree"}
 
 
 def test_deleting_a_group_forgets_its_metadata(config: FrontendConfig) -> None:
-    """Deleting a group removes its illustration and its bans."""
+    """Deleting a group removes its illustration."""
     config.set_group_illustration("group-1", "Chess.png")
-    config.ban_user("group-1", "bob")
 
     config.forget_group("group-1")
 
     assert config.group_illustration("group-1") is None
-    assert config.banned_users("group-1") == ()
 
 
 def test_the_exposed_data_is_a_copy(config: FrontendConfig) -> None:
@@ -568,7 +559,6 @@ def test_the_configuration_survives_a_reload(config_path: Path) -> None:
     first.set_account_avatar("alice", "wq.png")
     first.add_created_game("alice", "game-1")
     first.set_group_illustration("group-1", "Chess.png")
-    first.ban_user("group-1", "bob")
 
     second = FrontendConfig(config_path)
 
@@ -577,7 +567,6 @@ def test_the_configuration_survives_a_reload(config_path: Path) -> None:
     assert second.account_avatar("alice") == "wq.png"
     assert second.created_games("alice") == ("game-1",)
     assert second.group_illustration("group-1") == "Chess.png"
-    assert second.banned_users("group-1") == ("bob",)
 
 
 def test_a_directory_that_does_not_exist_yet_is_created(tmp_path: Path) -> None:

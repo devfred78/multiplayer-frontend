@@ -10,7 +10,7 @@ multiplayer server does not manage. The information is split by nature:
   available languages) and the index of the server profiles;
 * the data file holds the accounts, the groups and the games, including the
   interface customisations of each account, the identifier used to store its
-  uploaded avatar, and the illustrations and bans the protocol does not
+  uploaded avatar, and the illustrations the protocol does not
   expose.
 
 The server file and the data file belong to a server profile: the frontend
@@ -438,21 +438,27 @@ class FrontendConfig:
         participants of a game: those sections are removed as well.
 
         Returns:
-            bool: Whether a previously cached email needs removal from disk.
+            bool: Whether obsolete private data needs removal from disk.
         """
+        changed = False
+        groups = self.__data.get("groups")
+        if isinstance(groups, dict):
+            for section in groups.values():
+                if isinstance(section, dict) and "banned_users" in section:
+                    del section["banned_users"]
+                    changed = True
         accounts = self.__data.get("accounts")
         if not isinstance(accounts, dict):
-            return False
-        removed_email = False
+            return changed
         for section in accounts.values():
             if isinstance(section, dict):
                 section.pop("participations", None)
                 if "email" in section:
                     del section["email"]
-                    removed_email = True
+                    changed = True
         for name in [name for name, section in accounts.items() if not section]:
             del accounts[name]
-        return removed_email
+        return changed
 
     @classmethod
     def _merged(
@@ -1607,51 +1613,6 @@ class FrontendConfig:
         """
         self._group(group_id)["illustration"] = illustration
         self._touch()
-
-    def banned_users(self, group_id: str) -> tuple[str, ...]:
-        """Returns the users banned from a group.
-
-        The protocol offers no group ban mechanism, so this list is enforced
-        by the frontend only.
-
-        Args:
-            group_id (str): The identifier of the group.
-
-        Returns:
-            tuple[str, ...]: The names of the banned users.
-        """
-        banned = self._group(group_id).get("banned_users")
-        if not isinstance(banned, list):
-            return ()
-        return tuple(item for item in banned if isinstance(item, str))
-
-    def ban_user(self, group_id: str, username: str) -> None:
-        """Adds a user to the ban list of a group.
-
-        Args:
-            group_id (str): The identifier of the group.
-            username (str): The name of the user to ban.
-        """
-        section = self._group(group_id)
-        banned = section.get("banned_users")
-        if not isinstance(banned, list):
-            banned = []
-            section["banned_users"] = banned
-        if username not in banned:
-            banned.append(username)
-            self._touch()
-
-    def unban_user(self, group_id: str, username: str) -> None:
-        """Removes a user from the ban list of a group.
-
-        Args:
-            group_id (str): The identifier of the group.
-            username (str): The name of the user to unban.
-        """
-        banned = self._group(group_id).get("banned_users")
-        if isinstance(banned, list) and username in banned:
-            banned.remove(username)
-            self._touch()
 
     def forget_group(self, group_id: str) -> None:
         """Removes every local metadata attached to a group.

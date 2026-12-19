@@ -590,33 +590,6 @@ def visible_games(games: list[GameSummary], show_finished: bool) -> list[GameSum
     return [game for game in games if not game.is_finished]
 
 
-def visible_groups(
-    groups: list[GroupSummary], username: str | None, bans: dict[str, tuple[str, ...]]
-) -> list[GroupSummary]:
-    """Filters out the groups the authenticated user is banned from.
-
-    The multiplayer protocol offers no group ban request, so the bans are
-    stored by the frontend and applied here.
-
-    Args:
-        groups (list[GroupSummary]): The groups published by the server.
-        username (str | None): The name of the authenticated user, or `None`
-            when no user is authenticated.
-        bans (dict[str, tuple[str, ...]]): The names of the banned users,
-            indexed by group identifier.
-
-    Returns:
-        list[GroupSummary]: The groups the user may see.
-    """
-    if username is None:
-        return list(groups)
-    return [
-        group
-        for group in groups
-        if username not in bans.get(group.group_id, ())
-    ]
-
-
 # ---------------------------------------------------------------------- #
 # Player creation templates
 # ---------------------------------------------------------------------- #
