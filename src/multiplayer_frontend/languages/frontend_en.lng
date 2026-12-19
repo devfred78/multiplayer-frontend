@@ -123,8 +123,6 @@
   "users.no_account": "No account is registered on this server.",
   "users.edit": "Edit",
   "users.edit_title": "Edit the account",
-  "users.rename_unsupported": "The server does not allow an account to be renamed.",
-  "users.password_hint": "Leave empty to keep the current password.",
   "users.own_role": "You cannot change your own role.",
   "users.updated": "The account '{username}' has been updated.",
   "users.update_failed": "Account update failed: {reason}",
@@ -133,6 +131,7 @@
   "users.delete_failed": "Account deletion failed: {reason}",
 
   "profile.title": "Edit profile",
+  "profile.change_password": "Change password",
   "profile.new_password": "New password",
   "profile.password_confirmation": "Password confirmation",
   "profile.email": "Email",

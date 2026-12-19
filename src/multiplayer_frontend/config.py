@@ -1455,6 +1455,16 @@ class FrontendConfig:
             self.__data["language"] = code
         self._touch()
 
+    def account_email(self, username: str | None) -> str:
+        """Return the last address saved here, since login omits it."""
+        email = self._account_view(username).get("email")
+        return email if isinstance(email, str) else ""
+
+    def set_account_email(self, username: str | None, email: str) -> None:
+        """Remember an address after the server accepts it."""
+        self._account(username)["email"] = email
+        self._touch()
+
     def account_avatar(self, username: str | None) -> str | None:
         """Returns the avatar chosen by an account.
 

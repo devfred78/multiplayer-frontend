@@ -165,17 +165,25 @@ async def test_an_account_is_edited_from_the_list(
 
     await press(ui_user, ui_state.translate("users.edit"))
     await ui_user.should_see(ui_state.translate("users.edit_title"))
-    await ui_user.should_see(ui_state.translate("users.rename_unsupported"))
+    await ui_user.should_see(username)
+    await fill(ui_user, ui_state.translate("profile.email"), "player@example.org")
+    ui_user.find("profile-avatar").click()
+    avatar = f"preset:{ui_state.config.site_banner}:rook"
+    ui_user.find(avatar).click()
+    await press(ui_user, ui_state.translate("common.confirm"))
+    await press(ui_user, ui_state.translate("profile.change_password"))
     await fill(ui_user, ui_state.translate("profile.new_password"), "second")
     await fill(ui_user, ui_state.translate("profile.password_confirmation"), "second")
+    await press(ui_user, ui_state.translate("common.confirm"))
     await fill(ui_user, ui_state.translate("account.role"), UserRole.SERVER_ADMIN.value)
-    await press(ui_user, ui_state.translate("common.save"))
+    await press(ui_user, ui_state.translate("profile.save_changes"))
 
     await notified(ui_user, ui_state.translate("users.updated", username=username))
     accounts = {account.username: account.role for account in ui_state.users}
     assert accounts[username] is UserRole.SERVER_ADMIN
     assert ui_state.config.account_language(username) == "en"
-    assert ui_state.config.account_avatar(username) is not None
+    assert ui_state.config.account_avatar(username) == avatar
+    assert ui_state.config.account_email(username) == "player@example.org"
     ui_state.logout()
     ui_state.login(username, "second")
     assert ui_state.access_level is AccessLevel.ADMIN
@@ -191,9 +199,10 @@ async def test_the_edit_window_checks_the_confirmation(
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("users.edit"))
+    await press(ui_user, ui_state.translate("profile.change_password"))
     await fill(ui_user, ui_state.translate("profile.new_password"), "second")
     await fill(ui_user, ui_state.translate("profile.password_confirmation"), "other")
-    await press(ui_user, ui_state.translate("common.save"))
+    await press(ui_user, ui_state.translate("common.confirm"))
 
     await notified(ui_user, ui_state.translate("account.password_mismatch"))
     ui_state.logout()

@@ -8,11 +8,14 @@ window is also opened by the "User management" mode of the main area.
 
 import logging
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from nicegui import ui
 
+from ..avatar_upload import UploadedAvatar
 from ..constants import UserRole
+from ..models import UserAccount
 from ..state import ApplicationState
 from ..viewmodel import (
     CREATABLE_ROLES,
@@ -164,68 +167,148 @@ class ConnectionArea:
     # ------------------------------------------------------------------ #
     def _open_profile_dialog(self) -> None:
         """Opens the window used to edit the profile of the user."""
-        state = self.__state
-        # The dialog belongs to the page layout, not to the redrawn connection
-        # area: a periodic redraw would otherwise delete its canary and close
-        # the window while the user is editing it.
-        # The dialog belongs to the page layout, not to the redrawn connection
-        # area: a periodic redraw would otherwise delete its canary and close
-        # the window while the user is editing it.
-        with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-96"):
-            ui.label(state.translate("profile.title")).classes("text-lg font-medium")
-            password = ui.input(
+        open_profile_dialog(self.__state, self.__on_change)
+
+
+def open_profile_dialog(
+    state: ApplicationState,
+    on_change: Callable[[], Any],
+    *,
+    account: UserAccount | None = None,
+) -> None:
+    """Edit the current profile or a specified account in user management."""
+    username = account.username if account else state.username
+    avatar = state.config.account_avatar(username) or state.assets.default_avatar
+    upload: UploadedAvatar | None = None
+    password: str | None = None
+    initial_email = state.config.account_email(username)
+
+    def choose_avatar() -> None:
+        """Edit a copy so dismissing the picker leaves the draft intact."""
+        with ui.dialog() as picker, ui.card().classes("w-96"):
+            picker.on("hide", picker.delete)
+            ui.label(state.translate("account.choose_avatar")).classes("text-lg font-medium")
+            selection = AvatarPicker(state, None, value=avatar, upload=upload)
+
+            def apply_avatar() -> None:
+                nonlocal avatar, upload
+                avatar, upload = selection.value, selection.upload
+                portrait.set_source(upload.data_url if upload else state.assets.avatar_url(avatar) or "")
+                picker.close()
+
+            with ui.row().classes("w-full justify-end"):
+                ui.button(state.translate("common.cancel"), on_click=picker.close).props("flat")
+                ui.button(state.translate("common.confirm"), on_click=apply_avatar)
+        picker.open()
+
+    def change_password() -> None:
+        """Keep a confirmed password pending until the whole profile is saved."""
+        with ui.dialog() as editor, ui.card().classes("w-96"):
+            editor.on("hide", editor.delete)
+            ui.label(state.translate("profile.change_password")).classes("text-lg font-medium")
+            new_password = ui.input(
                 label=state.translate("profile.new_password"), password=True
-            ).classes("w-full")
+            ).classes("w-full").props("autocomplete=new-password")
             confirmation = ui.input(
                 label=state.translate("profile.password_confirmation"), password=True
-            ).classes("w-full")
-            email = ui.input(
-                label=(
-                    f"{state.translate('profile.email')} "
-                    f"({state.translate('common.optional')})"
-                )
-            ).classes("w-full")
-            ui.label(state.translate("account.language")).classes(
-                "text-sm text-gray-600"
-            )
-            language = LanguageSelect(state)
-            avatar = AvatarPicker(
-                state,
-                state.translate("account.choose_avatar"),
-                value=state.avatar,
-            )
+            ).classes("w-full").props("autocomplete=new-password")
 
-            async def save() -> None:
-                """Saves the changes made in the window."""
-                if (password.value or "") != (confirmation.value or ""):
-                    ui.notify(
-                        state.translate("account.password_mismatch"), type="warning"
-                    )
+            def apply_password() -> None:
+                nonlocal password
+                if new_password.value != confirmation.value:
+                    ui.notify(state.translate("account.password_mismatch"), type="warning")
                     return
-                succeeded, _ = await guarded(
-                    state,
-                    lambda: state.update_profile(
-                        password=password.value or None,
-                        email=(email.value or "").strip() or None,
-                        language=language.value,
-                        avatar=avatar.value,
-                        avatar_upload=avatar.upload,
-                    ),
-                    failure_key="profile.update_failed",
-                )
-                if succeeded:
-                    ui.notify(state.translate("profile.saved"), type="positive")
-                    dialog.close()
-                    self.__on_change()
+                password = new_password.value or None
+                password_button.props("icon=check" if password else "icon=lock")
+                editor.close()
 
-            with ui.row().classes("justify-end w-full"):
-                ui.button(
-                    state.translate("common.cancel"), on_click=dialog.close
-                ).props("flat")
-                ui.button(state.translate("profile.save_changes"), on_click=save).props(
-                    "color=primary"
+            with ui.row().classes("w-full justify-end"):
+                ui.button(state.translate("common.cancel"), on_click=editor.close).props("flat")
+                ui.button(state.translate("common.confirm"), on_click=apply_password)
+        editor.open()
+
+    # Keep the form alive across periodic redraws of the connection area.
+    with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-[34rem]"):
+        dialog.on("hide", dialog.delete)
+        ui.label(state.translate("users.edit_title" if account else "profile.title")).classes("text-lg font-medium")
+        with ui.row().classes("w-full items-start no-wrap gap-4"):
+            label = state.translate("account.choose_avatar")
+            with ui.button(on_click=choose_avatar).props(
+                f'flat aria-label="{label}"'
+            ).classes("mf-profile-avatar shrink-0").mark("profile-avatar"):
+                portrait = ui.image(state.assets.avatar_url(avatar) or "").classes("w-full h-full")
+                with ui.element("span").classes("mf-edit-overlay"):
+                    ui.icon("edit", size="2rem")
+            with ui.column().classes("flex-1 min-w-0 gap-1"):
+                ui.label(username or "").classes("text-xl font-bold break-all")
+                role = None
+                if account is None:
+                    ui.label(state.translate(access_level_label_key(state.access_level))).classes(
+                        "text-sm text-gray-600"
+                    )
+                else:
+                    roles = CREATABLE_ROLES
+                    if account.role not in roles:
+                        roles = (*roles, account.role)
+                    role = ui.select(
+                        options={item.value: state.translate(role_label_key(item)) for item in roles},
+                        value=account.role.value,
+                        label=state.translate("account.role"),
+                    ).props("dense").classes("w-full")
+                    if username == state.username:
+                        role.disable()
+                        ui.label(state.translate("users.own_role")).classes("text-xs text-gray-500")
+                email = ui.input(
+                    label=state.translate("profile.email"), value=initial_email
+                ).props("dense type=email").classes("w-full")
+                ui.label(state.translate("account.language")).classes("text-sm text-gray-600")
+                language = LanguageSelect(
+                    state, state.config.account_language(username) if account else None
                 )
-        dialog.open()
+
+        password_button = ui.button(
+            state.translate("profile.change_password"), icon="lock", on_click=change_password
+        ).props("outline")
+
+        async def save() -> None:
+            """Commit the entire draft only on explicit save."""
+            address = (email.value or "").strip()
+            if account is not None and role is not None:
+                chosen = UserRole(role.value)
+                update = partial(
+                    state.update_account, account.username,
+                    role=chosen if chosen != account.role else None,
+                )
+            else:
+                update = state.update_profile
+            succeeded, _ = await guarded(
+                state,
+                lambda: update(
+                    password=password,
+                    email=address if address != initial_email else None,
+                    language=language.value,
+                    avatar=avatar,
+                    avatar_upload=upload,
+                ),
+                failure_key="users.update_failed" if account else "profile.update_failed",
+            )
+            if succeeded:
+                message = (
+                    state.translate("users.updated", username=account.username)
+                    if account else state.translate("profile.saved")
+                )
+                ui.notify(message, type="positive")
+                dialog.close()
+                on_change()
+
+        with ui.row().classes("justify-end w-full"):
+            ui.button(
+                state.translate("common.cancel"), on_click=dialog.close
+            ).props("flat")
+            ui.button(state.translate("profile.save_changes"), on_click=save).props(
+                "color=primary"
+            )
+    dialog.open()
 
 
 def open_account_dialog(

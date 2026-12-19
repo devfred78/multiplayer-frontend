@@ -988,6 +988,8 @@ class ApplicationState:
         created = self.session.create_account(
             username, password, email=email or None, role=role
         )
+        if email:
+            self.config.set_account_email(created, email)
         if language:
             self.config.set_account_language(created, language, select=False)
         self._apply_avatar(created, avatar, avatar_upload)
@@ -1024,8 +1026,10 @@ class ApplicationState:
             AvatarUploadError: If the uploaded image is invalid or cannot be
                 written.
         """
-        if password or email:
-            self.session.update_profile(password=password or None, email=email or None)
+        if password or email is not None:
+            self.session.update_profile(password=password or None, email=email)
+            if email is not None:
+                self.config.set_account_email(self.username, email)
         if language:
             self.set_language(language)
         self._apply_avatar(self.username, avatar, avatar_upload)
@@ -1035,6 +1039,7 @@ class ApplicationState:
         username: str,
         *,
         password: str | None = None,
+        email: str | None = None,
         role: UserRole | None = None,
         language: str | None = None,
         avatar: str | None = None,
@@ -1042,7 +1047,7 @@ class ApplicationState:
     ) -> None:
         """Updates any account, on behalf of a server administrator.
 
-        The password and the role are sent to the multiplayer server; the
+        The password, email and role are sent to the multiplayer server; the
         language and the avatar are stored by the frontend. The protocol
         offers no way to rename an account.
 
@@ -1050,6 +1055,7 @@ class ApplicationState:
             username (str): The account to update.
             password (str | None): The new password. Defaults to `None`,
                 which keeps the current one.
+            email (str | None): New address, or None to keep the current one.
             role (UserRole | None): The new role. Defaults to `None`, which
                 keeps the current one.
             language (str | None): The new language. Defaults to `None`.
@@ -1067,10 +1073,12 @@ class ApplicationState:
         """
         if role is not None and username == self.username and role != self.role:
             raise ValueError("A server administrator cannot change their own role.")
-        if password or role is not None:
+        if password or email is not None or role is not None:
             self.session.update_profile(
-                username=username, password=password or None, role=role
+                username=username, password=password or None, email=email, role=role
             )
+            if email is not None:
+                self.config.set_account_email(username, email)
         if language:
             if username == self.username:
                 self.set_language(language)

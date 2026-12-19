@@ -222,10 +222,12 @@ async def test_the_profile_window_changes_the_password(
 
     await press(ui_user, ui_state.translate("connection.edit_profile"))
     await ui_user.should_see(ui_state.translate("profile.title"))
+    await press(ui_user, ui_state.translate("profile.change_password"))
     await fill(ui_user, ui_state.translate("profile.new_password"), "second-password")
     await fill(
         ui_user, ui_state.translate("profile.password_confirmation"), "second-password"
     )
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("profile.save_changes"))
 
     await notified(ui_user, ui_state.translate("profile.saved"))
@@ -260,8 +262,10 @@ async def test_the_profile_window_survives_a_redraw(
         gc.collect()
         assert not dialog.is_deleted
 
+    await press(ui_user, ui_state.translate("profile.change_password"))
     await fill(ui_user, ui_state.translate("profile.new_password"), "secret")
     await fill(ui_user, ui_state.translate("profile.password_confirmation"), "secret")
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("profile.save_changes"))
     await notified(ui_user, ui_state.translate("profile.saved"))
 
@@ -275,9 +279,10 @@ async def test_the_profile_window_checks_the_confirmation(
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("connection.edit_profile"))
+    await press(ui_user, ui_state.translate("profile.change_password"))
     await fill(ui_user, ui_state.translate("profile.new_password"), "secret")
     await fill(ui_user, ui_state.translate("profile.password_confirmation"), "other")
-    await press(ui_user, ui_state.translate("profile.save_changes"))
+    await press(ui_user, ui_state.translate("common.confirm"))
 
     await notified(ui_user, ui_state.translate("account.password_mismatch"))
 
@@ -291,10 +296,38 @@ async def test_the_profile_window_selects_an_avatar(
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("connection.edit_profile"))
-    await press(ui_user, ui_state.translate("account.choose_avatar"))
+    ui_user.find("profile-avatar").click()
     expected_avatar = f"preset:{ui_state.config.site_banner}:rook"
     ui_user.find(marker=expected_avatar).click()
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("profile.save_changes"))
 
     await notified(ui_user, ui_state.translate("profile.saved"))
     await eventually(lambda: ui_state.avatar == expected_avatar)
+
+
+async def test_profile_drafts_are_discarded_on_cancel(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """Confirming an avatar does not commit it or the email before Save."""
+    username = unique_name("player")
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.create_account(username, "first-password", email="first@example.org")
+    ui_state.login(username, "first-password")
+    original = ui_state.avatar
+    await ui_user.open("/")
+    await press(ui_user, ui_state.translate("connection.edit_profile"))
+    await ui_user.should_see(username)
+    with ui_user:
+        field = next(
+            item for item in ElementFilter(kind=ui.input, only_visible=True)
+            if item.props.get("label") == ui_state.translate("profile.email")
+        )
+        assert field.value == "first@example.org"
+        field.set_value("new@example.org")
+    ui_user.find("profile-avatar").click()
+    ui_user.find(f"preset:{ui_state.config.site_banner}:rook").click()
+    await press(ui_user, ui_state.translate("common.confirm"))
+    await press(ui_user, ui_state.translate("common.cancel"))
+    assert ui_state.avatar == original
+    assert ui_state.config.account_email(username) == "first@example.org"

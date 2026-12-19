@@ -567,7 +567,7 @@ async def test_the_profile_window_saves_an_uploaded_image(
     await ui_user.open("/")
 
     await press(ui_user, ui_state.translate("connection.edit_profile"))
-    await press(ui_user, ui_state.translate("account.choose_avatar"))
+    ui_user.find("profile-avatar").click()
     with ui_user:
         uploader = [
             element
@@ -587,6 +587,7 @@ async def test_the_profile_window_saves_an_uploaded_image(
     await press(ui_user, ui_state.translate("crop.validate"))
     await notified(ui_user, ui_state.translate("account.upload_ready"))
     assert not ui_state.avatar_store.staging_dir.exists()
+    await press(ui_user, ui_state.translate("common.confirm"))
     await press(ui_user, ui_state.translate("profile.save_changes"))
     await notified(ui_user, ui_state.translate("profile.saved"))
 

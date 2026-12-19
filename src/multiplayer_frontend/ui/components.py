@@ -123,6 +123,25 @@ STYLE_SHEET = """
 .mf-game-orange { background: #c2570c; }
 .mf-game-red { background: #b91c1c; }
 .mf-game-created { box-shadow: 0 0 0 4px #d4af37; }
+.mf-profile-avatar {
+    width: min(11rem, 32vw);
+    aspect-ratio: 1;
+    padding: 0;
+    overflow: hidden;
+    border-radius: .5rem;
+}
+.mf-profile-avatar .q-btn__content { position: absolute; inset: 0; }
+.mf-profile-avatar .mf-edit-overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(0 0 0 / 50%);
+    color: white;
+    opacity: 0;
+    transition: opacity 150ms;
+}
+.mf-profile-avatar:is(:hover, :focus-visible) .mf-edit-overlay { opacity: 1; }
 .mf-picker-panel {
     border: 2px solid #1d4ed8;
     border-radius: 0.375rem;
@@ -443,9 +462,10 @@ class AvatarPicker:
     def __init__(
         self,
         state: ApplicationState,
-        label: str,
+        label: str | None,
         value: str | None = None,
         *,
+        upload: UploadedAvatar | None = None,
         on_change: Callable[[str], None] | None = None,
     ):
         """Builds the avatar picker.
@@ -453,14 +473,15 @@ class AvatarPicker:
         Args:
             state (ApplicationState): The state providing the images and the
                 localised texts.
-            label (str): The text of the button opening the picker.
+            label (str | None): Button text, or None for an always visible panel.
+            upload: Previously cropped image to preview.
             value (str | None): The avatar selected initially. Defaults to `None`.
             on_change (Callable[[str], None] | None): A callable invoked with
                 the encoded key of the newly selected avatar. Defaults to `None`.
         """
         self.__state: ApplicationState = state
         self.__on_change: Callable[[str], None] | None = on_change
-        self.upload: UploadedAvatar | None = None
+        self.upload = upload
         self.__staged_path: Path | None = None
         self.__large_preview: ui.image
         self.value = value or state.assets.default_avatar
@@ -469,17 +490,19 @@ class AvatarPicker:
             self._color = value.split(":")[1]
 
         with ui.column().classes("gap-1 w-full"):
-            with ui.row().classes("items-center gap-2"):
-                ui.button(label, on_click=self._toggle).props("outline dense")
-                self.__button_preview = ui.element("div").classes(
-                    "relative overflow-hidden inline-block shrink-0 rounded border border-gray-300"
-                ).style("width: 36px; height: 36px; min-width: 36px; min-height: 36px;")
-                with self.__button_preview:
-                    self.__small_preview = ui.image("").classes(
-                        "absolute inset-0 w-full h-full"
-                    ).style("object-fit: cover;")
+            self.__small_preview: ui.image | None = None
+            if label is not None:
+                with ui.row().classes("items-center gap-2"):
+                    ui.button(label, on_click=self._toggle).props("outline dense")
+                    self.__button_preview = ui.element("div").classes(
+                        "relative overflow-hidden inline-block shrink-0 rounded border border-gray-300"
+                    ).style("width: 36px; height: 36px; min-width: 36px; min-height: 36px;")
+                    with self.__button_preview:
+                        self.__small_preview = ui.image("").classes(
+                            "absolute inset-0 w-full h-full"
+                        ).style("object-fit: cover;")
             self.__panel = ui.column().classes("mf-picker-panel gap-3 w-full")
-            self.__panel.set_visibility(False)
+            self.__panel.set_visibility(label is None)
         self._fill_panel()
         self._update_previews()
 
@@ -491,6 +514,8 @@ class AvatarPicker:
         """Show the same image in both previews."""
         source = self.upload.data_url if self.upload else self.__state.assets.avatar_url(self.value)
         for preview in (self.__small_preview, self.__large_preview):
+            if preview is None:
+                continue
             preview.set_source(source or "")
             preview.set_visibility(bool(source))
 

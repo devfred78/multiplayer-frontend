@@ -123,8 +123,6 @@
   "users.no_account": "Aucun compte n'est enregistré sur ce serveur.",
   "users.edit": "Modifier",
   "users.edit_title": "Modifier le compte",
-  "users.rename_unsupported": "Le serveur ne permet pas de renommer un compte.",
-  "users.password_hint": "Laisser vide pour conserver le mot de passe actuel.",
   "users.own_role": "Vous ne pouvez pas modifier votre propre rôle.",
   "users.updated": "Le compte « {username} » a été modifié.",
   "users.update_failed": "Échec de la modification du compte : {reason}",
@@ -133,6 +131,7 @@
   "users.delete_failed": "Échec de la suppression du compte : {reason}",
 
   "profile.title": "Modifier le profil",
+  "profile.change_password": "Modifier le mot de passe",
   "profile.new_password": "Nouveau mot de passe",
   "profile.password_confirmation": "Confirmation du mot de passe",
   "profile.email": "Adresse e-mail",
