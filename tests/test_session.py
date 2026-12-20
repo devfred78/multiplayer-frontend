@@ -65,6 +65,20 @@ def test_connecting_reads_the_instance_id_of_the_server(
     assert session.server_instance_id is None
 
 
+def test_connecting_reads_the_library_version_of_the_server(
+    running_server: ServerHandle, session: FrontendSession
+) -> None:
+    """The multiplayer library version of the server is known once connected."""
+    assert session.server_library_version is None
+
+    session.connect(running_server.host, running_server.port)
+
+    assert isinstance(session.server_library_version, str)
+    assert session.server_library_version
+    session.disconnect()
+    assert session.server_library_version is None
+
+
 def test_the_instance_id_is_known_before_the_server_password_is_given(
     password_server: ServerHandle, session: FrontendSession
 ) -> None:
@@ -72,12 +86,15 @@ def test_the_instance_id_is_known_before_the_server_password_is_given(
     with pytest.raises(ServerCommunicationError):
         session.connect(password_server.host, password_server.port)
     assert session.server_instance_id is None
+    assert session.server_library_version is None
 
     session.connect(
         password_server.host, password_server.port, password="server-secret"
     )
 
     assert session.server_instance_id == password_server.server.instance_id
+    assert isinstance(session.server_library_version, str)
+    assert session.server_library_version
 
 
 def test_a_session_starts_disconnected(session: FrontendSession) -> None:

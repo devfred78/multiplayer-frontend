@@ -50,6 +50,8 @@
   "server_info.confirm_change_server": "Do you really want to leave this server?",
   "server_info.confirm_change_server_pages": "{count} other window(s) use this frontend too: they will switch to the new server as well. Do you really want to leave this server?",
   "server_info.title": "Server",
+  "server_info.version": "Version",
+  "server_info.version_unknown": "3.6.0 or lower",
   "server_info.name": "Name",
   "server_info.address": "IP address",
   "server_info.connected_users": "Connected users",

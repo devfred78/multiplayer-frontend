@@ -43,6 +43,22 @@ def _name_line(state: ApplicationState) -> str:
     return f"{state.translate('server_info.name')}: {state.server_display_name}"
 
 
+def _version_line(state: ApplicationState) -> str:
+    """Returns the line of the server area giving the library version.
+
+    Args:
+        state (ApplicationState): The state providing the localised texts.
+
+    Returns:
+        str: The text of the line.
+    """
+    version = (
+        state.session.server_library_version
+        or state.translate("server_info.version_unknown")
+    )
+    return f"{state.translate('server_info.version')}: {version}"
+
+
 def _address_line(state: ApplicationState) -> str:
     """Returns the line of the server area giving the address of the server.
 
@@ -179,6 +195,7 @@ async def test_the_server_area_shows_everything_to_an_administrator(
     ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
     await ui_user.open("/")
 
+    await ui_user.should_see(_version_line(ui_state))
     await ui_user.should_see(_name_line(ui_state))
     await ui_user.should_see(_address_line(ui_state))
     await ui_user.should_see(
@@ -188,6 +205,21 @@ async def test_the_server_area_shows_everything_to_an_administrator(
     assert shows_button(ui_user, ui_state.translate("server_info.disconnect"))
     assert shows_button(ui_user, ui_state.translate("server_info.restart"))
     assert shows_button(ui_user, ui_state.translate("server_info.save"))
+
+
+async def test_the_server_area_shows_a_fallback_version_when_missing(
+    ui_user: User, ui_state: ApplicationState, running_server: ServerHandle
+) -> None:
+    """An old server without library version shows the fallback label."""
+    ui_state.connect(running_server.host, running_server.port)
+    ui_state.login(ADMIN_USERNAME, ADMIN_PASSWORD)
+    ui_state.session.server_library_version = None
+    await ui_user.open("/")
+
+    await ui_user.should_see(
+        f"{ui_state.translate('server_info.version')}: "
+        f"{ui_state.translate('server_info.version_unknown')}"
+    )
 
 
 async def test_the_server_area_asks_the_server_to_save_persistence(

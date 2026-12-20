@@ -135,6 +135,10 @@ class FrontendSession:
         server_instance_id (str | None): The permanent identifier of the
             server, announced before any authentication. It is `None` while
             disconnected, or when the server is too old to announce one.
+        server_library_version (str | None): The version of the `multiplayer`
+            library used by the server, announced before any authentication.
+            It is `None` while disconnected, or when the server does not
+            provide this information.
     """
 
     def __init__(self, client_factory: Callable[..., GameClient] = _FrontendClient):
@@ -173,6 +177,7 @@ class FrontendSession:
         self.use_tls: bool = False
         self.server_name: str = ""
         self.server_instance_id: str | None = None
+        self.server_library_version: str | None = None
 
     # ------------------------------------------------------------------ #
     # Read-only properties
@@ -656,6 +661,10 @@ class FrontendSession:
         # A server older than revision 2.4 does not announce any identifier.
         instance_id = getattr(client, "server_instance_id", None)
         self.server_instance_id = instance_id if isinstance(instance_id, str) else None
+        library_version = getattr(client, "server_library_version", None)
+        self.server_library_version = (
+            library_version if isinstance(library_version, str) and library_version else None
+        )
         self.__access_level = AccessLevel.OPEN
         self.__user = None
         self._forget_players()
@@ -701,6 +710,7 @@ class FrontendSession:
         self.__client = None
         self.__connection_id = None
         self.server_instance_id = None
+        self.server_library_version = None
         self.__access_level = AccessLevel.OPEN
         self.__user = None
         self._forget_players()

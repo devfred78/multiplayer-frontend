@@ -41,6 +41,11 @@ class ServerInfoArea:
         with self.__container, ui.expansion(
             state.translate("server_info.title"), icon="dns", value=True
         ).classes("w-full"), ui.column().classes("gap-1"):
+            version = (
+                state.session.server_library_version
+                or state.translate("server_info.version_unknown")
+            )
+            ui.label(f"{state.translate('server_info.version')}: {version}")
             ui.label(
                 f"{state.translate('server_info.name')}: "
                 f"{state.server_display_name}"
