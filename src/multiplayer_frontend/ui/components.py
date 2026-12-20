@@ -221,6 +221,35 @@ STYLE_SHEET = """
 .mf-game-row td:last-child { border-top-right-radius: 0.375rem; border-bottom-right-radius: 0.375rem; }
 .mf-game-row-name { font-weight: 600; }
 .mf-count-current { font-size: 1.1em; font-weight: 700; }
+.mf-user-bar {
+    height: 3rem;
+    min-height: 3rem;
+    max-height: 3rem;
+    flex-wrap: nowrap !important;
+    overflow: hidden;
+    gap: clamp(0.25rem, 1.5vw, 0.75rem);
+}
+.mf-user-bar > .q-btn {
+    min-width: 0;
+    flex: 0 1 auto;
+}
+.mf-user-bar > .q-btn .q-btn__content {
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow: hidden;
+}
+.mf-user-bar > .q-btn .q-btn__content > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mf-user-bar .mf-user-label {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 </style>
 """
 

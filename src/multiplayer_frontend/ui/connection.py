@@ -50,7 +50,7 @@ class ConnectionArea:
         self.__state: ApplicationState = state
         self.__on_change: Callable[[], Any] = on_change
         self.__container = ui.row().classes(
-            "w-full items-center gap-3 px-4 py-2 text-gray-900"
+            "w-full items-center px-4 text-gray-900 mf-user-bar"
         )
         self.render()
 
@@ -64,8 +64,8 @@ class ConnectionArea:
         )
         with self.__container:
             if not connected:
-                ui.icon("person_off")
-                ui.label(state.translate("connection.not_connected"))
+                ui.icon("person_off").classes("shrink-0")
+                ui.label(state.translate("connection.not_connected")).classes("mf-user-label")
                 ui.button(
                     state.translate("connection.login"),
                     on_click=self._open_login_dialog,
@@ -82,13 +82,13 @@ class ConnectionArea:
                 size=32,
                 is_admin=state.role == UserRole.SERVER_ADMIN,
             )
-            name = ui.label(state.username or "").classes("font-medium")
+            name = ui.label(state.username or "").classes("font-medium mf-user-label")
             if state.role is not None:
                 name.tooltip(state.translate(role_label_key(state.role)))
             language = state.translator.language
             flag = state.translator.language_flag(language)
             if flag:
-                ui.image(flag).classes("mf-flag").tooltip(
+                ui.image(flag).classes("mf-flag shrink-0").tooltip(
                     state.translator.language_name(language)
                 )
             ui.button(
