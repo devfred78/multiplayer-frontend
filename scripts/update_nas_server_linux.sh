@@ -23,15 +23,17 @@
 #     file is intended to stay local and must never be committed or pushed
 #     (scripts/nas_config.json is ignored by git).
 #   - Connects to the Synology NAS over SSH.
-#   - Detects the Docker binary on the NAS and selects the most recently
-#     created Docker container ("docker ps -a --latest").
+#   - Detects the Docker binary on the NAS and targets ONLY the local Docker
+#     container named "multiplayer-frontend" (exact name match). It never
+#     selects another container automatically and never touches
+#     "multiplayer-server".
 #   - Inspects that container to capture its runtime settings (name, image,
 #     bind mounts/volumes, published ports, restart policy, env vars,
 #     command, etc.).
-#   - Pulls the latest version of the container image.
-#   - Stops and removes the old container, then recreates it with the same
-#     settings so NAS-mounted data folders (for example /data bind mounts)
-#     are preserved.
+#   - Pulls the latest version of the multiplayer-frontend image.
+#   - Stops and removes the "multiplayer-frontend" container, then recreates
+#     it with the same settings so NAS-mounted data folders (for example
+#     /data bind mounts) are preserved.
 #
 # Accepted options (forwarded to update_nas_server.py)
 #   --config <path>   Path to the private JSON config file.
@@ -58,6 +60,8 @@
 #   - The private config contains credentials; keep it out of source control.
 #   - The update recreates the Docker container but keeps host-mounted NAS
 #     folders intact (data is not deleted by "docker rm").
+#   - Only the "multiplayer-frontend" container is updated; "multiplayer-server"
+#     is never touched.
 # ---------------------------------------------------------------------------
 
 set -euo pipefail

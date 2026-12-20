@@ -26,15 +26,17 @@ rem     (Synology URL/host, SSH port, admin account, password). The real
 rem     config file is intended to stay local and must never be committed or
 rem     pushed (scripts/nas_config.json is ignored by git).
 rem   - Connects to the Synology NAS over SSH.
-rem   - Detects the Docker binary on the NAS and selects the most recently
-rem     created Docker container ("docker ps -a --latest").
+rem   - Detects the Docker binary on the NAS and targets ONLY the local Docker
+rem     container named "multiplayer-frontend" (exact name match). It never
+rem     selects another container automatically and never touches
+rem     "multiplayer-server".
 rem   - Inspects that container to capture its runtime settings (name, image,
 rem     bind mounts/volumes, published ports, restart policy, env vars,
 rem     command, etc.).
-rem   - Pulls the latest version of the container image.
-rem   - Stops and removes the old container, then recreates it with the same
-rem     settings so NAS-mounted data folders (for example /data bind mounts)
-rem     are preserved.
+rem   - Pulls the latest version of the multiplayer-frontend image.
+rem   - Stops and removes the "multiplayer-frontend" container, then recreates
+rem     it with the same settings so NAS-mounted data folders (for example
+rem     /data bind mounts) are preserved.
 rem
 rem Accepted options (forwarded to update_nas_server.py)
 rem   --config <path>   Path to the private JSON config file.
@@ -61,6 +63,8 @@ rem   - This script is intended for LOCAL use only. Do not run it in CI.
 rem   - The private config contains credentials; keep it out of source control.
 rem   - The update recreates the Docker container but keeps host-mounted NAS
 rem     folders intact (data is not deleted by "docker rm").
+rem   - Only the "multiplayer-frontend" container is updated; "multiplayer-server"
+rem     is never touched.
 rem ---------------------------------------------------------------------------
 
 set "SCRIPT_DIR=%~dp0"

@@ -1,8 +1,13 @@
-﻿"""Update the multiplayer-frontend server deployed on a Synology NAS over SSH.
+﻿"""Update the multiplayer-frontend container deployed on a Synology NAS over SSH.
 
 This script is intended for LOCAL use only.
 It reads connection information from a private (unversioned) config file,
-connects to the NAS over SSH, then updates the frontend Docker container.
+connects to the NAS over SSH, then updates the local multiplayer-frontend
+Docker container.
+
+Important:
+    - This script targets ONLY the 'multiplayer-frontend' container.
+    - It never touches the 'multiplayer-server' container.
 
 Prerequisites:
     pip install paramiko
@@ -46,8 +51,10 @@ except ImportError:  # pragma: no cover - optional local dependency
     sys.exit(2)
 
 DEFAULT_CONFIG = Path(__file__).with_name("nas_config.json")
+TARGET_CONTAINER = "multiplayer-frontend"
 TARGET_IMAGE = "ghcr.io/devfred78/multiplayer-frontend:latest"
 TARGET_NETWORK = "multiplayer-net"
+FORBIDDEN_CONTAINERS = {"multiplayer-server"}
 
 
 def load_config(path: Path) -> dict[str, Any]:
@@ -223,34 +230,54 @@ def _parse_json_output(raw: str, context: str) -> Any:
         raise RuntimeError(f"Invalid JSON for {context}: {exc}\n{text}") from exc
 
 
-def get_latest_container(session: SSHSession, docker: str) -> dict[str, str]:
-    """Get the most recently created Docker container on the NAS.
+def get_target_container(session: SSHSession, docker: str, name: str) -> dict[str, str]:
+    """Get a specific Docker container by exact name.
+
+    This intentionally does NOT select the "latest" container. It only returns
+    the container whose name exactly matches ``name``, to avoid touching any
+    other container (such as multiplayer-server).
 
     Args:
         session: Active SSH session.
         docker: Docker binary path.
+        name: Exact container name to target.
 
     Returns:
         Dictionary with id, name, image, created_at.
+
+    Raises:
+        RuntimeError: If the target container is not found.
     """
     fmt = "{{.ID}}|{{.Names}}|{{.Image}}|{{.CreatedAt}}"
     raw = session.run(
-        f"{docker} ps -a --latest --format {shlex.quote(fmt)}",
+        f"{docker} ps -a --format {shlex.quote(fmt)}",
         sudo=True,
     ).strip()
     if not raw:
-        raise RuntimeError("No Docker container found on the NAS.")
-    # Take the first non-empty line.
-    line = next((l for l in raw.splitlines() if l.strip()), "")
-    parts = line.split("|", 3)
-    if len(parts) < 4:
-        raise RuntimeError(f"Unexpected container format: {line}")
-    return {
-        "id": parts[0].strip(),
-        "name": parts[1].strip(),
-        "image": parts[2].strip(),
-        "created_at": parts[3].strip(),
-    }
+        raise RuntimeError(
+            f"No Docker containers found on the NAS (expected '{name}')."
+        )
+
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split("|", 3)
+        if len(parts) < 4:
+            continue
+        container = {
+            "id": parts[0].strip(),
+            "name": parts[1].strip(),
+            "image": parts[2].strip(),
+            "created_at": parts[3].strip(),
+        }
+        if container["name"] == name:
+            return container
+
+    raise RuntimeError(
+        f"Container '{name}' not found on the NAS. "
+        "Refusing to select another container automatically."
+    )
 
 
 def inspect_container(session: SSHSession, docker: str, container_id: str) -> dict[str, Any]:
@@ -303,7 +330,7 @@ def build_run_command(
     config = info.get("Config") or {}
     host_config = info.get("HostConfig") or {}
 
-    args: list[str] = ["run", "-d", "--name", name or "multiplayer-frontend"]
+    args: list[str] = ["run", "-d", "--name", name or TARGET_CONTAINER]
 
     restart = (host_config.get("RestartPolicy") or {}).get("Name") or ""
     if restart and restart != "no":
@@ -441,7 +468,9 @@ def main(argv: list[str] | None = None) -> int:
     if not config["password"] or config["password"] == "YOUR_PASSWORD":
         config["password"] = getpass("NAS account password: ")
 
-    print(f"Connecting over SSH to {config['username']}@{config['host']}:{config['ssh_port']} ...")
+    print(
+        f"Connecting over SSH to {config['username']}@{config['host']}:{config['ssh_port']} ..."
+    )
     session = SSHSession(
         host=config["host"],
         port=config["ssh_port"],
@@ -458,23 +487,39 @@ def main(argv: list[str] | None = None) -> int:
         docker = _docker_cmd(session)
         print(f"Docker detected: {docker}")
 
-        container = get_latest_container(session, docker)
-        print("Most recently created container (target):")
+        container = get_target_container(session, docker, TARGET_CONTAINER)
+        container_name = container["name"]
+
+        # Safety guard: never touch the game server container.
+        if container_name in FORBIDDEN_CONTAINERS or container_name != TARGET_CONTAINER:
+            raise RuntimeError(
+                f"Refusing to update unexpected container '{container_name}'. "
+                f"This script only manages '{TARGET_CONTAINER}'."
+            )
+
+        print(f"Target container (only this container will be updated):")
         print(f"  ID:         {container['id']}")
-        print(f"  Name:       {container['name']}")
+        print(f"  Name:       {container_name}")
         print(f"  Image:      {container['image']}")
         print(f"  Created at: {container['created_at']}")
 
         info = inspect_container(session, docker, container["id"])
+        inspected_name = (info.get("Name") or "").lstrip("/")
+        if inspected_name != TARGET_CONTAINER:
+            raise RuntimeError(
+                f"Refusing to update '{inspected_name}': expected '{TARGET_CONTAINER}'."
+            )
+
         image = TARGET_IMAGE
 
         run_cmd = build_run_command(info, image=image, network=TARGET_NETWORK)
         print("\nUpdate plan:")
+        print(f"  Target:     {TARGET_CONTAINER} (multiplayer-server will NOT be touched)")
         print(f"  1. Ensure Docker network exists: {TARGET_NETWORK}")
         print(f"  2. Pull image: {image}")
-        print(f"  3. Stop container: {container['name'] or container['id']}")
+        print(f"  3. Stop container: {container_name}")
         print("  4. Remove container (NAS-mounted volumes/folders are preserved)")
-        print(f"  5. Restart: {docker} {run_cmd}")
+        print(f"  5. Recreate container: {docker} {run_cmd}")
         print("\nNote: data folders mounted on the NAS are not deleted.")
 
         if not confirm("\nProceed with the update?", assume_yes=args.yes):
@@ -489,14 +534,13 @@ def main(argv: list[str] | None = None) -> int:
         if pull_out.strip():
             print(pull_out.strip())
 
-        container_ref = container["name"] or container["id"]
-        print(f"[3/5] Stopping container {container_ref} ...")
-        session.run(f"{docker} stop {shlex.quote(container_ref)}", sudo=True, check=False)
+        print(f"[3/5] Stopping container {container_name} ...")
+        session.run(f"{docker} stop {shlex.quote(container_name)}", sudo=True, check=False)
 
-        print(f"[4/5] Removing container {container_ref} ...")
-        session.run(f"{docker} rm {shlex.quote(container_ref)}", sudo=True)
+        print(f"[4/5] Removing container {container_name} ...")
+        session.run(f"{docker} rm {shlex.quote(container_name)}", sudo=True)
 
-        print("[5/5] Starting the updated server ...")
+        print(f"[5/5] Recreating container {container_name} ...")
         create_out = session.run(f"{docker} {run_cmd}", sudo=True)
         new_id = create_out.strip().splitlines()[-1] if create_out.strip() else ""
         if new_id:
@@ -504,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
 
         # Quick status check.
         status = session.run(
-            f"{docker} ps --filter id={shlex.quote(new_id or container_ref)} "
+            f"{docker} ps --filter id={shlex.quote(new_id or container_name)} "
             f"--format {shlex.quote('{{.ID}}|{{.Names}}|{{.Status}}')}",
             sudo=True,
             check=False,
