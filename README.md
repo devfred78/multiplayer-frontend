@@ -1,8 +1,8 @@
 # Multiplayer Frontend
 
-Multiplayer Frontend 1.4.0 provides a web interface for a multiplayer game
+Multiplayer Frontend 1.5.0 provides a web interface for a multiplayer game
 server. It requires the [`multiplayer` Python library](https://github.com/devfred78/multiplayer/releases)
-version 3.6.0 or newer.
+version 3.7.0 or newer.
 
 ## About
 
@@ -65,7 +65,7 @@ frontend repository root, run the following command if you do not already
 have a compatible checkout there.
 
 ```sh
-git clone --branch v3.6.0 https://github.com/devfred78/multiplayer.git ../multiplayer
+git clone --branch v3.7.0 https://github.com/devfred78/multiplayer.git ../multiplayer
 ```
 
 Then install the dependencies and start the frontend.
@@ -194,7 +194,7 @@ including uploaded avatars and illustrations.
 
 ### Building the Docker image locally
 
-Local builds use `multiplayer` version `v3.6.0` by default.
+Local builds use `multiplayer` version `v3.7.0` by default.
 
 ```sh
 docker build -t multiplayer-frontend .
