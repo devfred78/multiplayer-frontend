@@ -46,6 +46,8 @@ except ImportError:  # pragma: no cover - optional local dependency
     sys.exit(2)
 
 DEFAULT_CONFIG = Path(__file__).with_name("nas_config.json")
+TARGET_IMAGE = "ghcr.io/devfred78/multiplayer-frontend:latest"
+TARGET_NETWORK = "multiplayer-net"
 
 
 def load_config(path: Path) -> dict[str, Any]:
@@ -185,6 +187,23 @@ def _docker_cmd(session: SSHSession) -> str:
     raise RuntimeError("Unable to find the docker binary on the NAS.")
 
 
+def ensure_network(session: SSHSession, docker: str, network: str) -> None:
+    """Ensure a Docker network exists, creating it when missing.
+
+    Args:
+        session: Active SSH session.
+        docker: Docker binary path.
+        network: Docker network name.
+    """
+    try:
+        session.run(f"{docker} network inspect {shlex.quote(network)}", sudo=True)
+        print(f"  Network '{network}' already exists.")
+    except RuntimeError:
+        print(f"  Network '{network}' not found, creating it...")
+        session.run(f"{docker} network create {shlex.quote(network)}", sudo=True)
+        print(f"  Network '{network}' created.")
+
+
 def _parse_json_output(raw: str, context: str) -> Any:
     """Parse JSON output from a remote command.
 
@@ -261,7 +280,12 @@ def _shell_join(parts: list[str]) -> str:
     return " ".join(shlex.quote(part) for part in parts)
 
 
-def build_run_command(info: dict[str, Any], *, image: str) -> str:
+def build_run_command(
+    info: dict[str, Any],
+    *,
+    image: str,
+    network: str | None = None,
+) -> str:
     """Build the ``docker run`` command used to recreate the container.
 
     Data (bind mounts) stays on the NAS: existing container mounts are reused.
@@ -269,6 +293,8 @@ def build_run_command(info: dict[str, Any], *, image: str) -> str:
     Args:
         info: ``docker inspect`` result.
         image: Image to run.
+        network: Docker network to attach the container to. When provided, the
+            container is attached only to this network.
 
     Returns:
         Docker run command (without sudo/docker binary prefix).
@@ -287,9 +313,12 @@ def build_run_command(info: dict[str, Any], *, image: str) -> str:
         else:
             args += ["--restart", restart]
 
-    network_mode = host_config.get("NetworkMode") or ""
-    if network_mode and network_mode not in ("default", "bridge"):
-        args += ["--network", network_mode]
+    if network:
+        args += ["--network", network]
+    else:
+        network_mode = host_config.get("NetworkMode") or ""
+        if network_mode and network_mode not in ("default", "bridge"):
+            args += ["--network", network_mode]
 
     # Mounts (binds / named volumes). Prefer HostConfig.Binds for fidelity,
     # then fall back to Mounts.
@@ -437,36 +466,37 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  Created at: {container['created_at']}")
 
         info = inspect_container(session, docker, container["id"])
-        image = container["image"] or str((info.get("Config") or {}).get("Image") or "")
-        if not image:
-            print("Error: unable to determine the container image.", file=sys.stderr)
-            return 1
+        image = TARGET_IMAGE
 
-        run_cmd = build_run_command(info, image=image)
+        run_cmd = build_run_command(info, image=image, network=TARGET_NETWORK)
         print("\nUpdate plan:")
-        print(f"  1. Pull image: {image}")
-        print(f"  2. Stop container: {container['name'] or container['id']}")
-        print("  3. Remove container (NAS-mounted volumes/folders are preserved)")
-        print(f"  4. Restart: {docker} {run_cmd}")
+        print(f"  1. Ensure Docker network exists: {TARGET_NETWORK}")
+        print(f"  2. Pull image: {image}")
+        print(f"  3. Stop container: {container['name'] or container['id']}")
+        print("  4. Remove container (NAS-mounted volumes/folders are preserved)")
+        print(f"  5. Restart: {docker} {run_cmd}")
         print("\nNote: data folders mounted on the NAS are not deleted.")
 
         if not confirm("\nProceed with the update?", assume_yes=args.yes):
             print("Cancelled.")
             return 0
 
-        print(f"\n[1/4] Pulling image {image} ...")
+        print(f"\n[1/5] Ensuring Docker network {TARGET_NETWORK} ...")
+        ensure_network(session, docker, TARGET_NETWORK)
+
+        print(f"[2/5] Pulling image {image} ...")
         pull_out = session.run(f"{docker} pull {shlex.quote(image)}", sudo=True)
         if pull_out.strip():
             print(pull_out.strip())
 
         container_ref = container["name"] or container["id"]
-        print(f"[2/4] Stopping container {container_ref} ...")
+        print(f"[3/5] Stopping container {container_ref} ...")
         session.run(f"{docker} stop {shlex.quote(container_ref)}", sudo=True, check=False)
 
-        print(f"[3/4] Removing container {container_ref} ...")
+        print(f"[4/5] Removing container {container_ref} ...")
         session.run(f"{docker} rm {shlex.quote(container_ref)}", sudo=True)
 
-        print("[4/4] Starting the updated server ...")
+        print("[5/5] Starting the updated server ...")
         create_out = session.run(f"{docker} {run_cmd}", sudo=True)
         new_id = create_out.strip().splitlines()[-1] if create_out.strip() else ""
         if new_id:
