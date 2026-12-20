@@ -497,7 +497,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"This script only manages '{TARGET_CONTAINER}'."
             )
 
-        print(f"Target container (only this container will be updated):")
+        print("Target container (only this container will be updated):")
         print(f"  ID:         {container['id']}")
         print(f"  Name:       {container_name}")
         print(f"  Image:      {container['image']}")
