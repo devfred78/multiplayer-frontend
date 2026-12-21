@@ -1052,7 +1052,7 @@ def group_square(
     group: GroupSummary,
     on_click: Callable[[GroupSummary], Any],
     *,
-    illustration_size: int = 64,
+    illustration_size: int = 96,
 ) -> None:
     """Draws the square representing a group.
 
@@ -1069,7 +1069,10 @@ def group_square(
         illustration_size (int): Dimension of the illustration in pixels.
             Defaults to 64.
     """
-    square = ui.element("div").classes("mf-square mf-group")
+    dark, light = PALETTES.get(state.config.site_banner, PALETTES["blue"])
+    square = ui.element("div").classes("mf-square mf-group").style(
+        f"background: linear-gradient(180deg, {light}, {dark})"
+    )
     with square:
         ui.label(group.name).classes("mf-square-title")
         if group.requires_password:
