@@ -201,7 +201,7 @@ class SettingsArea:
             config (ServerConfig): The configuration read from the server.
         """
         state = self.__state
-        with ui.column().classes("mf-panel gap-3 w-[36rem]"):
+        with ui.column().classes("mf-panel gap-3 w-full max-w-[36rem] box-border"):
             ui.label(state.translate("settings.server_section")).classes(
                 "text-lg font-medium text-gray-700"
             )
@@ -550,7 +550,7 @@ class SettingsArea:
     def _render_frontend_settings(self) -> None:
         """Draws the settings stored by the frontend in its preferences file."""
         state = self.__state
-        with ui.column().classes("mf-panel gap-3 w-[36rem]"):
+        with ui.column().classes("mf-panel gap-3 w-full max-w-[36rem] box-border"):
             ui.label(state.translate("settings.frontend_section")).classes(
                 "text-lg font-medium text-gray-700"
             )

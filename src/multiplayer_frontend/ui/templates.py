@@ -157,7 +157,7 @@ class TemplatesArea:
         """Draws the templates of the server, with their buttons."""
         state = self.__state
         templates = state.templates(self.__kind)
-        with ui.column().classes("mf-panel gap-1 w-[36rem]"):
+        with ui.column().classes("mf-panel gap-1 w-full max-w-[36rem] box-border"):
             ui.label(self._text("list")).classes("text-lg font-medium text-gray-700")
             if not templates:
                 ui.label(self._text("no_template")).classes("text-sm text-gray-600")
@@ -173,12 +173,13 @@ class TemplatesArea:
         """
         state = self.__state
         icon = "dashboard_customize" if self.__kind is TemplateKind.GAME else "assignment_ind"
-        with ui.row().classes("w-full items-center gap-2 no-wrap"):
-            ui.icon(icon).classes("text-gray-500")
-            ui.label(template.name).classes("grow")
+        with ui.row().classes("w-full min-w-0 items-center gap-2 no-wrap mf-shrinkable-actions"):
+            ui.icon(icon).classes("text-gray-500 shrink-0")
+            with ui.row().classes("flex-1 min-w-0 items-center no-wrap"):
+                ui.label(template.name).classes("mf-name-hide")
             ui.label(
                 state.translate("templates.options_count", count=template.options_count)
-            ).classes("text-sm text-gray-600")
+            ).classes("text-sm text-gray-600 shrink-0 whitespace-nowrap")
             ui.button(
                 state.translate("templates.edit"),
                 icon="edit",

@@ -202,7 +202,7 @@ def open_profile_dialog(
 
     def choose_avatar() -> None:
         """Edit a copy so dismissing the picker leaves the draft intact."""
-        with ui.dialog() as picker, ui.card().classes("w-96"):
+        with ui.dialog() as picker, ui.card().classes("w-full max-w-96"):
             picker.on("hide", picker.delete)
             ui.label(state.translate("account.choose_avatar")).classes("text-lg font-medium")
             selection = AvatarPicker(state, None, value=avatar, upload=upload)
@@ -219,7 +219,7 @@ def open_profile_dialog(
         picker.open()
 
     # Keep the form alive across periodic redraws of the connection area.
-    with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-[34rem]"):
+    with ui.context.client.layout, ui.dialog() as dialog, ui.card().classes("w-full max-w-[34rem]"):
         dialog.on("hide", dialog.delete)
         ui.label(state.translate(title)).classes("text-lg font-medium")
         with ui.row().classes("w-full items-start no-wrap gap-4"):

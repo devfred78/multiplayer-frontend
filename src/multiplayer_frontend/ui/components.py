@@ -245,7 +245,28 @@ STYLE_SHEET = """
 }
 .mf-user-bar .mf-user-label {
     min-width: 0;
+    flex: 0 99999 auto;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: nowrap;
+}
+.mf-name-hide {
+    min-width: 0;
+    flex: 0 99999 auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: clip;
+}
+.mf-shrinkable-actions > .q-btn {
+    min-width: 0;
     flex: 0 1 auto;
+}
+.mf-shrinkable-actions > .q-btn .q-btn__content {
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow: hidden;
+}
+.mf-shrinkable-actions > .q-btn .q-btn__content > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -515,7 +536,7 @@ class PasswordPicker:
     def _open(self) -> None:
         """Dismissal leaves the previous confirmed value unchanged."""
         state = self.state
-        with ui.dialog() as editor, ui.card().classes("w-96"):
+        with ui.dialog() as editor, ui.card().classes("w-full max-w-96"):
             editor.on("hide", editor.delete)
             ui.label(self.label).classes("text-lg font-medium")
             new_password = ui.input(

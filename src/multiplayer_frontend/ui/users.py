@@ -68,7 +68,7 @@ class UsersArea:
     def _render_accounts(self) -> None:
         """Draws the accounts registered on the server, with their role."""
         state = self.__state
-        with ui.column().classes("mf-panel gap-1 w-[36rem]"):
+        with ui.column().classes("mf-panel gap-1 w-full max-w-[36rem] box-border"):
             ui.label(state.translate("users.accounts")).classes(
                 "text-lg font-medium text-gray-700"
             )
@@ -88,7 +88,7 @@ class UsersArea:
         """
         state = self.__state
         is_self = account.username == state.username
-        with ui.row().classes("w-full items-center gap-2 no-wrap"):
+        with ui.row().classes("w-full min-w-0 items-center gap-2 no-wrap mf-shrinkable-actions"):
             render_avatar(
                 state.assets,
                 state.config.account_avatar(account.username) or state.assets.default_avatar,
@@ -96,14 +96,15 @@ class UsersArea:
                 is_admin=account.role == UserRole.SERVER_ADMIN,
             )
             with ui.row().classes("flex-1 min-w-0 items-center no-wrap gap-1"):
-                ui.label(account.username).classes("break-all")
-                if account.email:
-                    with ui.icon("mail_outline", size="18px").classes(
-                        "shrink-0 text-gray-600 cursor-help"
-                    ):
-                        ui.tooltip(account.email)
+                with ui.row().classes("mf-name-hide items-center no-wrap gap-1"):
+                    ui.label(account.username).classes("whitespace-nowrap")
+                    if account.email:
+                        with ui.icon("mail_outline", size="18px").classes(
+                            "shrink-0 text-gray-600 cursor-help"
+                        ):
+                            ui.tooltip(account.email)
             ui.label(state.translate(role_label_key(account.role))).classes(
-                "text-sm text-gray-600"
+                "text-sm text-gray-600 min-w-0 truncate"
             )
             ui.button(
                 state.translate("users.edit"),
