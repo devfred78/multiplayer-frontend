@@ -95,14 +95,16 @@ class UsersArea:
                 size=32,
                 is_admin=account.role == UserRole.SERVER_ADMIN,
             )
-            with ui.row().classes("flex-1 min-w-0 items-center no-wrap gap-1"):
-                with ui.row().classes("mf-name-hide items-center no-wrap gap-1"):
-                    ui.label(account.username).classes("whitespace-nowrap")
-                    if account.email:
-                        with ui.icon("mail_outline", size="18px").classes(
-                            "shrink-0 text-gray-600 cursor-help"
-                        ):
-                            ui.tooltip(account.email)
+            with (
+                ui.row().classes("flex-1 min-w-0 items-center no-wrap gap-1"),
+                ui.row().classes("mf-name-hide items-center no-wrap gap-1"),
+            ):
+                ui.label(account.username).classes("whitespace-nowrap")
+                if account.email:
+                    with ui.icon("mail_outline", size="18px").classes(
+                        "shrink-0 text-gray-600 cursor-help"
+                    ):
+                        ui.tooltip(account.email)
             ui.label(state.translate(role_label_key(account.role))).classes(
                 "text-sm text-gray-600 min-w-0 truncate"
             )
