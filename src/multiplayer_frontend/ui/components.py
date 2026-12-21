@@ -1067,7 +1067,7 @@ def group_square(
         on_click (Callable[[GroupSummary], Any]): The handler called when the
             square is clicked.
         illustration_size (int): Dimension of the illustration in pixels.
-            Defaults to 64.
+            Defaults to 96.
     """
     dark, light = PALETTES.get(state.config.site_banner, PALETTES["blue"])
     square = ui.element("div").classes("mf-square mf-group").style(

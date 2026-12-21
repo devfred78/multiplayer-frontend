@@ -495,8 +495,8 @@ async def test_a_group_square_shows_the_group(ui_state: ApplicationState) -> Non
                 images[0]._props.get("src")
                 == f"{IMAGES_URL_PREFIX}/illustrations/game_group_default.png"
             )
-            assert images[0]._style.get("width") == "64px"
-            assert images[0]._style.get("height") == "64px"
+            assert images[0]._style.get("width") == "96px"
+            assert images[0]._style.get("height") == "96px"
 
 
 async def test_a_group_square_custom_illustration_size(
