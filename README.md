@@ -1,6 +1,6 @@
 # Multiplayer Frontend
 
-Multiplayer Frontend 1.5.0 provides a web interface for a multiplayer game
+Multiplayer Frontend 1.5.1 provides a web interface for a multiplayer game
 server. It requires the [`multiplayer` Python library](https://github.com/devfred78/multiplayer/releases)
 version 3.7.0 or newer.
 
